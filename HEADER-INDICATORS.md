@@ -23,16 +23,26 @@ in their page settings.
 1. Choose **Kopwaarde toevoegen** and select a numeric sensor.
 2. Leave **Naam** empty for the measurement name (e.g. CO₂, PM2.5, VOC or AQI),
    or choose your own label. Unknown measurement types use the entity's name.
-3. Optionally set **Ondergrens** and/or **Bovengrens**. For example, CO₂ above
-   `1000`, or humidity below `30` or above `60`. These are examples, not medical
-   thresholds or changes to the air-quality card's ratings.
+3. For air-quality entities, the rating is automatic: the header is shown only
+   when the air-quality card would rate that value **Matig** or **Slecht**.
+   Manual lower/upper fields are not offered. Other numeric entities retain
+   optional **Ondergrens** and **Bovengrens** fields.
 4. Save the settings. Values update immediately when Home Assistant updates.
 
-Empty bounds mean always show valid values. With two bounds the check is
+Air-quality detection uses `attributes.device_class`, like the air card, not
+the entity name or label. It covers CO₂, VOC (both classes), PM2.5, PM10, PM1,
+AQI, NO₂, ozone and humidity. For example CO₂ is good through 800 ppm,
+moderate through 1200 ppm, then poor; humidity is good from 30% through 60%.
+Previously saved manual air bounds are ignored, including invalid bounds.
+The card and header import the same table and rating function from
+`air-quality.js`, so future changes to that table affect both. The card's
+existing ratings and interpretation of raw units are unchanged.
+
+For non-air sensors, empty bounds mean always show valid values. With two bounds the check is
 `value < lower OR value > upper`; equality is inside the range. Zero and negative
 bounds work. The lower bound must be smaller than the upper. Missing, unknown,
 unavailable, empty and non-numeric states are hidden, including without bounds.
-Invalid bounds also hide the reading. Bounds use the raw entity unit; there is
+Invalid manual bounds hide non-air readings. Bounds use the raw entity unit; there is
 no ppm/ppb/µg/m³ conversion. The air card keeps its existing rating logic.
 
 Readings are calculated by `buildHome` and `buildRooms`, alongside `temp` and
@@ -50,29 +60,27 @@ Home settings follow the same location as `home.temperature` and `home.humidity`
     "headerSensors": [
       {
         "id": "co2",
-        "entity": "sensor.living_room_co2",
-        "thresholdAbove": 1000
+        "entity": "sensor.living_room_co2"
       },
       {
         "id": "pm25",
         "entity": "sensor.living_room_pm25",
-        "label": "PM2.5",
-        "thresholdAbove": 12
+        "label": "PM2.5"
       }
     ]
   },
   "pages": {
     "bedroom": {
       "headerSensors": [
-        { "id": "co2", "entity": "sensor.bedroom_co2", "thresholdAbove": 1000 }
+        { "id": "co2", "entity": "sensor.bedroom_co2" }
       ]
     }
   }
 }
 ```
 
-Each reading has `entity`, optional `label`, `thresholdBelow`, `thresholdAbove`
-and `hidden`. An empty array explicitly disables additional readings. Room
+Each reading has `entity`, optional `label` and `hidden`. `thresholdBelow` and
+`thresholdAbove` are used only for non-air entities. An empty array explicitly disables additional readings. Room
 settings follow the existing `pages[areaId].temperature`/`humidity` structure.
 The home does not average extra room readings: choose the desired home sensor
 explicitly. More/settings pages do not have the temperature header.
@@ -81,7 +89,8 @@ explicitly. More/settings pages do not have the temperature header.
 
 Simple entity header pills from the initial extension are automatically migrated
 once into native `home.headerSensors` or `pages[areaId].headerSensors`. The entity,
-label, bounds and hidden state are retained. Header-only items leave the pill row;
+label, saved bounds and hidden state are retained; automatic air ratings now
+take precedence over those bounds. Header-only items leave the pill row;
 items formerly marked `both` retain their ordinary pill as well. The migration
 is saved under the same fork settings key and is idempotent.
 
@@ -179,7 +188,8 @@ Do not deploy the stable build `dist/hacasa-nova.js`. Generated files stay ignor
 
 The **Header indicators** workflow runs the unit tests, translation checks,
 Chromium integration tests, JS syntax check and artifact upload. Tests verify
-native home/room model updates, upper/lower bounds, exact span/separator/style
+native home/room model updates, shared air-card ratings, automatic air fields,
+manual non-air bounds, exact span/separator/style
 parity with humidity, settings save/removal, persistent migration, independence
 from pills and widths of 320, 390, 900 and 1280 pixels. Local tests may use
 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to select an installed Chromium. Registration
@@ -241,7 +251,7 @@ git rebase --onto VERIFIED_RELEASE_SOURCE_COMMIT edc5385236df94c71836f022e26b8a5
 Use `git rebase --abort` to abandon that attempt. Keep published/shared history
 and avoid force pushing the main feature branch. Rebuild generated JS after an
 update. The new production logic is isolated in `header-sensors.js`,
-`header-settings.js` and `sensor-threshold.js`; model, renderer and settings hooks
+`header-settings.js`, `air-quality.js` and `sensor-threshold.js`; model, renderer and settings hooks
 are small. Existing stable/fork builds and air-card logic are retained. The
 standalone header build adds an independent element name and keeps settings
 identity separate from element identity through `SETTINGS_SUFFIX`.
