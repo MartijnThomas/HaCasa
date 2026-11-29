@@ -4,10 +4,12 @@
 <title>Header indicator integration fixture</title>
 <style>html,body{margin:0;height:100%;background:#222}</style>
 <script type="module">
-  import "../dist-fork/hacasa-nova-fork.js";
   import { makeHass } from "../dev/mock-hass.js";
 
-  const panel = document.createElement("hacasa-nova-fork");
+  if (new URLSearchParams(location.search).has("forkFirst")) await import("../dist-fork/hacasa-nova-fork.js");
+  await import("../dist-header/hacasa-nova-header.js");
+
+  const panel = document.createElement("hacasa-nova-header");
   panel.loadConfig = async () => {};
   panel.loadUser = async () => {};
   panel._userLoaded = true;

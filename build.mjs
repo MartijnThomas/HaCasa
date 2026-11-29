@@ -14,7 +14,7 @@ import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } fro
 import { resolve } from "node:path";
 
 const watch = process.argv.includes("--watch");
-const variant = process.argv.includes("--dev") ? "dev" : process.argv.includes("--fork") ? "fork" : "";   // a variant runs next to the HACS install
+const variant = process.argv.includes("--header") ? "header" : process.argv.includes("--dev") ? "dev" : process.argv.includes("--fork") ? "fork" : "";   // a variant runs next to the HACS install
 const dev = !!variant;
 const local = watch || process.argv.includes("--local");
 const pkg = JSON.parse(readFileSync("package.json", "utf8"));
@@ -102,7 +102,7 @@ const stamp = {
 
 const ctx = await esbuild.context({
   entryPoints: ["src/panel.js"],
-  define: { __VERSION__: JSON.stringify(version), __SUFFIX__: JSON.stringify(variant ? `-${variant}` : "") },
+  define: { __VERSION__: JSON.stringify(version), __SUFFIX__: JSON.stringify(variant ? `-${variant}` : ""), __SETTINGS_SUFFIX__: JSON.stringify(variant === "header" ? "-fork" : variant ? `-${variant}` : "") },
   bundle: true,
   format: "esm",
   target: "es2020",

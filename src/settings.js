@@ -6,7 +6,7 @@ import { situationOf, SITUATION_LABEL } from "./situation.js";
 import { tickerCalendars } from "./extras2.js";
 import { t, locale, LANGUAGES } from "./i18n.js";
 import { html, nothing } from "lit";
-import { domain, slug, roomSlug, SUFFIX, VERSION } from "./util.js";
+import { domain, slug, roomSlug, SUFFIX, SETTINGS_SUFFIX, VERSION } from "./util.js";
 import { QUICK_TYPES, QUICK_DOMAINS, triggerCandidates, selfUpdate } from "./features.js";
 import { headerSensorFields } from "./header-settings.js";
 import { PAGES } from "./pages.js";
@@ -16,7 +16,7 @@ import { iconInput } from "./iconpicker.js";
 import { solarSettings } from "./cards2.js";
 import { timerScriptId, installTimerScript } from "./plugtimer.js";
 
-export const USER_DATA_KEY = "hacasa_nova" + SUFFIX.replace("-", "_");   // hacasa_nova, hacasa_nova_dev, hacasa_nova_fork
+export const USER_DATA_KEY = "hacasa_nova" + SETTINGS_SUFFIX.replace("-", "_");   // hacasa_nova, hacasa_nova_dev, hacasa_nova_fork
 
 // carried over once when the key is empty: pre-release names, or (dev build) a copy of the real settings
 const OLD_USER_DATA_KEYS = SUFFIX ? ["hacasa_nova"] : ["kamer_panel", "homio_panel"];

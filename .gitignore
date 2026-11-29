@@ -14,6 +14,7 @@ REDDIT_POST.md
 dev/build/
 dist-dev/
 dist-fork/
+dist-header/
 deploy.local.json
 playwright-report/
 test-results/
