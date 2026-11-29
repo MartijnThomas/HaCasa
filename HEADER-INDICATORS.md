@@ -1,148 +1,155 @@
-# Header indicators on Coasting's fork
+# Native header sensor readings
 
-This extension follows the **latest release download file**, as requested.
-The checked release is **`fork-3.2.0-beta.5-1`** from `coasting24/HaCasa`.
-Its source tag points to `6db81069bdf91eb7706446d61aacfaaaf791eb54`, but the
-downloaded JS was rebuilt from newer source: a clean fork build of
-`edc5385236df94c71836f022e26b8a56316c6ba5` matches that download **byte for byte**.
-The extension therefore includes those intervening five Coasting commits and
-adds the header changes in isolated commits. This preserves the release file's
-existing features rather than rolling them back to the older source tag.
-The feature branch is `feature/header-indicators` in `MartijnThomas/HaCasa`, also
-selected as this new fork's default branch so its homepage shows the extension.
-The fork's inherited `main` branch is not the extension branch: use the branch link
-or explicitly select `feature/header-indicators` when cloning.
+CO₂ and other numeric readings are implemented through the same home/room model
+and temperature-header rendering as the existing temperature and humidity. They
+are ordinary text spans in the same array, with the same separators, colour,
+typography and responsive wrapping. There are no pill elements, icons, actions,
+highlight styles or template subscriptions in this header implementation.
 
-Checked on 29 November 2026: Coasting's default branch is `main`
-(`70795463b4da5bb652f3b2081269c8c53177c82c`), but the installed fork release comes
-from **`fork-improvements`**. Its current head is
-`edc5385236df94c71836f022e26b8a56316c6ba5`, five commits ahead of the installed tag.
-The original download's SHA-256 is
-`3ec1db86147ab10a0d1645d028a67b90462a9558604745d541841ccd952902e6`.
-For comparison, rebuilding the source tag alone produces
-`4f7afa968cf01ccac789be4452dd93deb867a5e0f91e7ebe8b34ab7993b9d82a`.
-Future updates must follow Coasting's newest **release download**, checking its
-tag, target branch, asset digest and matching source commit each time; the newest
-branch tip alone is not enough evidence. This source identification is recorded
-in `RELEASE-BASE.json` and the delivered provenance file. No access to the JS currently cached on your
-Home Assistant client was available; the comparison uses the current published
-release file.
+The source is in `feature/header-indicators`, the default branch of
+[MartijnThomas/HaCasa](https://github.com/MartijnThomas/HaCasa). Panel element
+`hacasa-nova-fork`, card `hacasa-nova-fork-card` and per-user settings key
+`hacasa_nova_fork` are retained.
 
-## Configure in Home Assistant
+## Configure beside temperature and humidity
 
-Open the page's **Statuspillen** editor (hold a pill, or use the page settings).
-Add or edit a custom pill:
+For the home page: **HaCasa instellingen → Startpagina → Kop → Extra kopwaarden**.
+Alternatively open **Pagina instellen**, where these controls are directly below
+the existing temperature/humidity selectors. Room pages have the same controls
+in their page settings.
 
-1. Select the entity, for example your CO₂ sensor, and the icon `mdi:molecule-co2`.
-2. Set **Tekst** to `CO₂` and **Waarde bij tekst** to **aan**.
-3. Set **Plaatsing** to **Bovenin** to put it next to the date, indoor temperature
-   and humidity, or **Beide** to also keep it in the existing pill row.
-4. For CO₂, leave **Ondergrens** blank and set **Bovengrens**, for example `1000`.
-5. Save. It appears when the raw sensor value is strictly above the upper bound.
+1. Choose **Kopwaarde toevoegen** and select a numeric sensor.
+2. Leave **Naam** empty for the measurement name (e.g. CO₂, PM2.5, VOC or AQI),
+   or choose your own label. Unknown measurement types use the entity's name.
+3. Optionally set **Ondergrens** and/or **Bovengrens**. For example, CO₂ above
+   `1000`, or humidity below `30` or above `60`. These are examples, not medical
+   thresholds or changes to the air-quality card's ratings.
+4. Save the settings. Values update immediately when Home Assistant updates.
 
-For humidity, use a lower bound of `30` and upper bound of `60` to show it only
-outside that range. These are examples, not changes to the air-quality card's
-ratings. Any numeric entity works: PM2.5, VOC, AQI, humidity, battery or temperature.
-Thresholds are expressed in the entity's raw state unit; there is no conversion
-between ppm, ppb, µg/m³ or any other units.
+Empty bounds mean always show valid values. With two bounds the check is
+`value < lower OR value > upper`; equality is inside the range. Zero and negative
+bounds work. The lower bound must be smaller than the upper. Missing, unknown,
+unavailable, empty and non-numeric states are hidden, including without bounds.
+Invalid bounds also hide the reading. Bounds use the raw entity unit; there is
+no ppm/ppb/µg/m³ conversion. The air card keeps its existing rating logic.
 
-Both bounds are optional. If both are empty, existing visibility rules apply.
-If both are present, the check is `value < lower OR value > upper`. Equality is
-inside the range. Zero and negative thresholds are supported. The lower bound
-must be smaller than the upper bound. Missing, empty, unknown, unavailable and
-non-numeric states, or invalid threshold settings, hide threshold-controlled
-indicators. Values such as `1200ppm` are not numbers; units belong in attributes.
+Readings are calculated by `buildHome` and `buildRooms`, alongside `temp` and
+`hum`. `renderTitle` appends their text to the existing header array. Updates use
+the existing reactive `hass`/`config` model refresh, with no polling or extra timers.
+The normal pill row is independent and remains optional.
 
-The existing hidden toggle, simple visibility conditions and Jinja visibility
-conditions still apply as additional requirements. Existing template error
-handling is preserved. The indicator recalculates on Home Assistant state updates
-and template subscription results; no extra timer or polling is added. Long labels
-wrap and multiple indicators flow onto another line on small screens.
+## Settings structure
 
-Placement is per page, using the existing `pages[pageKey].pills` array. Home and
-room pages have a temperature header. More/settings pages do not render one.
-Choose pill placement on pages without a temperature header.
-
-## Configuration example
-
-Use your own entity IDs. This is a fragment of the existing settings object,
-not a separate top-level sensor configuration:
+Home settings follow the same location as `home.temperature` and `home.humidity`:
 
 ```json
 {
+  "home": {
+    "headerSensors": [
+      {
+        "id": "co2",
+        "entity": "sensor.living_room_co2",
+        "thresholdAbove": 1000
+      },
+      {
+        "id": "pm25",
+        "entity": "sensor.living_room_pm25",
+        "label": "PM2.5",
+        "thresholdAbove": 12
+      }
+    ]
+  },
   "pages": {
-    "home": {
-      "pills": [
-        {
-          "id": "co2-header",
-          "entity": "sensor.living_room_co2",
-          "icon": "mdi:molecule-co2",
-          "text": "CO₂",
-          "showValue": true,
-          "placement": "header",
-          "thresholdAbove": 1000
-        },
-        {
-          "id": "humidity-header",
-          "entity": "sensor.living_room_humidity",
-          "icon": "mdi:water-percent",
-          "text": "Vocht",
-          "showValue": true,
-          "placement": "both",
-          "thresholdBelow": 30,
-          "thresholdAbove": 60
-        }
+    "bedroom": {
+      "headerSensors": [
+        { "id": "co2", "entity": "sensor.bedroom_co2", "thresholdAbove": 1000 }
       ]
     }
   }
 }
 ```
 
-New optional fields:
+Each reading has `entity`, optional `label`, `thresholdBelow`, `thresholdAbove`
+and `hidden`. An empty array explicitly disables additional readings. Room
+settings follow the existing `pages[areaId].temperature`/`humidity` structure.
+The home does not average extra room readings: choose the desired home sensor
+explicitly. More/settings pages do not have the temperature header.
 
-| Field | Default | Effect |
-| --- | --- | --- |
-| `placement` | `pill` | `pill`, `header` or `both`; unknown values fall back to pill |
-| `thresholdBelow` | absent | Show below this numeric state value |
-| `thresholdAbove` | absent | Show above this numeric state value |
-| `showValue` | false | Append the formatted entity value to nonempty custom text |
+## Upgrade from the initial pill-based implementation
 
-Blank text still uses the entity state. Templates, navigation, lists, toggles and
-more-info actions use the same existing pill resolver. Built-in pills can also be
-placed in the header; numeric thresholds are offered for custom entity pills.
-No automatic discovery or migration changes an existing installation.
+Simple entity header pills from the initial extension are automatically migrated
+once into native `home.headerSensors` or `pages[areaId].headerSensors`. The entity,
+label, bounds and hidden state are retained. Header-only items leave the pill row;
+items formerly marked `both` retain their ordinary pill as well. The migration
+is saved under the same fork settings key and is idempotent.
 
-## Install and roll back
+Legacy template texts or extra simple/Jinja visibility conditions are not
+converted automatically: those entries remain ordinary pills to avoid silently
+discarding their behaviour. Recreate their numeric reading under **Kop** and
+remove the old pill if appropriate. Native header sensors deliberately have the
+same straightforward numeric-sensor model as temperature/humidity. Ordinary
+pills retain the initial extension's optional numeric bounds and value text for
+compatibility; they cannot be moved into the header through a placement setting.
 
-1. Export HaCasa settings for each relevant user and save your current resource
-   URL or panel `module_url`. Keep the original release JS file.
-2. Copy the verified `hacasa-nova-fork.js` into
-   `/config/www/hacasa-header/hacasa-nova-fork.js` on your Home Assistant server.
-3. Replace the existing fork resource URL with
-   `/local/hacasa-header/hacasa-nova-fork.js?v=header-1` and keep its type
-   **JavaScript module**. For `panel_custom`, change that panel's `module_url`
-   instead and retain `name: hacasa-nova-fork`. Restart Home Assistant if changing
-   YAML panel registration; reload the browser after changing a dashboard resource.
-4. Keep the existing `custom:hacasa-nova-fork-card` card type if using a dashboard.
-   Load only one fork bundle per browser page: remove/replace the old fork URL,
-   because the original and this extension intentionally register the same elements.
-5. Hard reload the browser/app. Configure the pills as described above. The normal
-   stable HaCasa resource may remain alongside the fork because its elements differ.
+## Install or replace the previous extension
 
-The fork retains `hacasa-nova-fork`, `hacasa-nova-fork-card` and the existing
-`hacasa_nova_fork` per-user settings key. The upstream package version and fork
-version string remain `3.2.0-beta.5` / `3.2.0-beta.5-fork`; identify this extension
-by its source commit and SHA-256 manifest rather than that shared version string.
+Export settings first, since the upgrade migrates saved simple header entries.
+Save your previous JS file and resource URL for rollback.
 
-Rollback: restore your previous URL (the installed release was
-`https://github.com/coasting24/HaCasa/releases/download/fork-3.2.0-beta.5-1/hacasa-nova-fork.js`),
-then hard reload. New optional settings are ignored by the old code, so header
-items reappear in its pill row and its numeric threshold fields have no effect.
-Restore the exported settings to return to the exact previous configuration.
-Editing/saving pills in old code can discard fields it does not understand; keep
-the backup. A dashboard/panel configuration change must also be reverted if used.
+The delivered native package names the JS file `hacasa-nova-header-fork.js`,
+matching the user's existing installation path. Copy it to:
 
-## Build and verify
+```text
+/config/www/hacasa-fork/hacasa-nova-header-fork.js
+```
+
+Use this panel registration, updating the cache suffix for each new build:
+
+```yaml
+panel_custom:
+  - name: hacasa-nova-fork
+    url_path: hacasa-header
+    sidebar_title: HaCasa Header
+    sidebar_icon: hacasa:logo
+    module_url: /local/hacasa-fork/hacasa-nova-header-fork.js?v=native-header-1
+```
+
+The registered name must remain `hacasa-nova-fork`. A different filename does
+not change it. Do not also register/load the old Coasting fork bundle or the
+earlier header bundle: they register the same elements, and the first loaded
+version wins. The normal stable `hacasa-nova` may remain alongside this fork.
+For a dashboard, replace the existing fork JavaScript-module resource URL and
+keep `custom:hacasa-nova-fork-card`. Check `extra_module_url` for old fork URLs too.
+
+Restart Home Assistant after changing `panel_custom` YAML, then hard reload or
+open a fresh private window. For an existing working panel, replacing the JS
+and changing its cache suffix is sufficient once the browser loads the new URL.
+
+Rollback: restore the saved previous JS/URL, restore the exported settings, then
+hard reload. Restore both for an exact rollback because native settings differ
+from the initial pill settings. The original Coasting release download is:
+
+`https://github.com/coasting24/HaCasa/releases/download/fork-3.2.0-beta.5-1/hacasa-nova-fork.js`
+
+## Verified release base
+
+The policy is to follow Coasting's latest published **release download**, including
+prereleases. Checked again on 29 November 2026: the latest is
+`fork-3.2.0-beta.5-1`. Its source tag points at
+`6db81069bdf91eb7706446d61aacfaaaf791eb54`, but its JS asset matches a clean fork
+build of `edc5385236df94c71836f022e26b8a56316c6ba5` byte for byte. Those five
+intervening Coasting commits are included in this extension.
+
+The original release asset SHA-256 is
+`3ec1db86147ab10a0d1645d028a67b90462a9558604745d541841ccd952902e6`.
+A clean rebuild of just the older source tag instead gives
+`4f7afa968cf01ccac789be4452dd93deb867a5e0f91e7ebe8b34ab7993b9d82a`.
+See `RELEASE-BASE.json` for provenance. The checked `fork-improvements` branch
+head is that same verified release-source commit. Coasting's default `main`
+(`70795463b4da5bb652f3b2081269c8c53177c82c`) is not the release-source branch.
+No access to the user's cached Home Assistant JS was required or available.
+
+## Build, test and release
 
 ```sh
 git clone --branch feature/header-indicators https://github.com/MartijnThomas/HaCasa.git
@@ -156,41 +163,52 @@ npm run test:browser
 node --check dist-fork/hacasa-nova-fork.js
 ```
 
-`npm run build:fork` uses Coasting's unchanged `--fork` variant. Do not install
-`dist/hacasa-nova.js`, which is the stable variant with a different settings key.
-The fork output is ignored by Git, so rebuilding never creates a large bundle
-diff in an upstream merge. `version.json` contains build time information; the
-JS bundle is deterministic for the same sources and locked dependencies.
+`npm run build:fork` uses Coasting's unchanged `--fork` variant and canonical
+output `dist-fork/hacasa-nova-fork.js`. Renaming that file for deployment is fine;
+the registered element stays `hacasa-nova-fork`. Do not deploy the stable build
+`dist/hacasa-nova.js`. Generated fork files stay ignored by Git.
 
-The dedicated **Header indicators** CI workflow runs the unit tests, translations,
-Chromium integration tests, builds the fork, checks JS syntax and uploads the
-`hacasa-header-indicators` artifact with source commit and SHA-256. Local tests
-can use an installed Chromium via `PLAYWRIGHT_CHROMIUM_EXECUTABLE`; CI installs
-Playwright's matching Chromium. The fixture simulates Home Assistant; test the
-resource change on your own installation before relying on it daily.
+The **Header indicators** workflow runs the unit tests, translation checks,
+Chromium integration tests, JS syntax check and artifact upload. Tests verify
+native home/room model updates, upper/lower bounds, exact span/separator/style
+parity with humidity, settings save/removal, persistent migration, independence
+from pills and widths of 320, 390, 900 and 1280 pixels. Local tests may use
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE` to select an installed Chromium. The integration
+fixture simulates Home Assistant; the user's actual installation is not modified.
 
-## Easy future merges
+The inherited version string stays `3.2.0-beta.5-fork`; identify extension builds
+by source commit and SHA-256. Before a release, rerun the checks above, use a new
+immutable tag (for example `header-native-1`), then publish the build in this fork:
 
-Keep the feature changes separate from Coasting's history. Do not rename panel
-elements, settings keys, the package, or all upstream files. The only production
-integration points are the pill editor/resolver, one temperature-header call,
-scoped header styles and English fallback translations. Threshold/placement
-logic lives in its own small module. Air-card ratings stay unchanged.
+```sh
+git tag header-native-1
+git push origin header-native-1
+git rev-parse HEAD > dist-fork/source-commit.txt
+cd dist-fork
+shasum -a 256 hacasa-nova-fork.js > SHA256SUMS
+cd ..
+gh release create header-native-1 --repo MartijnThomas/HaCasa --prerelease \
+  --title 'Native header readings 1' --generate-notes \
+  dist-fork/hacasa-nova-fork.js dist-fork/version.json \
+  dist-fork/source-commit.txt dist-fork/SHA256SUMS
+```
 
-The initial update from the source tag to the verified release-asset source
-merged without conflicts. Local verification passed five unit tests and eleven
-browser tests, including widths of 320, 390, 900 and 1280 pixels. The browser
-tests use the actual fork bundle and a simulated Home Assistant connection.
-Each header value participates individually in the same inline flow as the
-temperature and humidity; the indicators do not occupy a separate grouped row.
+No GitHub release is published merely by building or pushing the source branch.
+HACS metadata still points to the original stable project, so use the manual
+fork-resource installation rather than HACS to update this extension.
+
+## Future Coasting updates
+
+Keep a clean checkout, fetch `upstream`, inspect the newest release and download
+its JS. Verify the asset digest, rebuild the candidate source with its lockfile
+and compare bytes. Do not assume its source tag or latest branch tip matches the
+download. If no source commit reproduces the asset, investigate before updating.
 
 ```sh
 git switch feature/header-indicators
-git status --short
 git fetch upstream --tags
 gh release list --repo coasting24/HaCasa
 gh release view RELEASE_TAG --repo coasting24/HaCasa
-git log --oneline HEAD..upstream/fork-improvements
 git merge-tree --write-tree HEAD VERIFIED_RELEASE_SOURCE_COMMIT
 git merge VERIFIED_RELEASE_SOURCE_COMMIT
 npm ci
@@ -200,54 +218,17 @@ npm run test:browser
 git push origin feature/header-indicators
 ```
 
-Start with a clean working tree. `merge-tree` checks conflicts without changing
-your checkout. Replace `RELEASE_TAG` and `VERIFIED_RELEASE_SOURCE_COMMIT` with the
-newest release and the commit that reproduces its JS asset. Download its bundle,
-check its published digest, build candidate source commits with their lockfiles
-and compare the resulting JS with `cmp`. If there is no reproducible match, keep
-the current extension build and investigate the provenance before updating.
-Review every new upstream commit before the real merge. Use a merge on the
-published/shared branch to preserve history. Do not blindly merge a release tag
-or the branch tip: this release demonstrates why they may differ from its asset.
-
-For a private/unpublished copy, rebasing is an alternative:
+Replace the uppercase placeholders with verified values. `merge-tree` previews
+conflicts without changing files. Use `git merge --abort` to abandon conflicts.
+On a private preview branch, rebasing is an alternative:
 
 ```sh
 git switch -c header-rebase-preview feature/header-indicators
 git rebase --onto VERIFIED_RELEASE_SOURCE_COMMIT edc5385236df94c71836f022e26b8a56316c6ba5
 ```
 
-The preview replays the extension commits after the currently verified release
-source. Review the result before adopting it. Use `git rebase --abort` or
-`git merge --abort` to abandon conflicts. Do not force
-push the published feature branch; first review and test the preview branch.
-After either update, rebuild rather than merging generated JS files.
-
-## Release workflow
-
-After tests and installation checks pass, create an immutable feature tag and
-publish the fork bundle as a prerelease in your fork, not Coasting's repository:
-
-```sh
-git tag header-1
-git push origin header-1
-npm ci
-npm test
-npm run i18n:check
-npm run test:browser
-node --check dist-fork/hacasa-nova-fork.js
-git rev-parse HEAD > dist-fork/source-commit.txt
-cd dist-fork
-shasum -a 256 hacasa-nova-fork.js > SHA256SUMS
-cd ..
-gh release create header-1 --repo MartijnThomas/HaCasa --prerelease \
-  --title 'Header indicators 1 (Coasting beta.5-1)' --generate-notes \
-  dist-fork/hacasa-nova-fork.js dist-fork/version.json \
-  dist-fork/source-commit.txt dist-fork/SHA256SUMS
-```
-
-Choose a new tag and cache-busting URL for each subsequent release. Do not move
-released tags or replace assets under an existing release. This task provides
-the verified local bundle and source branch; the commands above are the explicit
-publication step. HACS metadata still identifies the original stable project;
-use the manual fork resource installation, not HACS as an extension updater.
+Use `git rebase --abort` to abandon that attempt. Keep published/shared history
+and avoid force pushing the main feature branch. Rebuild generated JS after an
+update. The new production logic is isolated in `header-sensors.js`,
+`header-settings.js` and `sensor-threshold.js`; model, renderer and settings hooks
+are small. Existing stable/fork panel identities and air-card logic are retained.
