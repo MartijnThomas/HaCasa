@@ -3,6 +3,7 @@ import { situationStyles } from "./situation.js";
 import { eqStyles } from "./visualizer.js";
 import { css, unsafeCSS } from "lit";
 import { settingsStyles } from "./settings.js";
+import { headerSettingsStyles } from "./header-settings.js";
 import { iconPickerStyles } from "./iconpicker.js";
 import { pageStyles } from "./pages.js";
 import { extraStyles } from "./extras.js";
@@ -1057,4 +1058,5 @@ export const styles = css`
   ${unsafeCSS(liveStyles)}
   ${unsafeCSS(weatherStyles)}
   ${unsafeCSS(motionStyles)}
+  ${unsafeCSS(headerSettingsStyles)}
 `;
