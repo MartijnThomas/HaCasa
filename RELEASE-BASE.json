@@ -1,0 +1,15 @@
+{
+  "checked_date": "2026-11-29",
+  "upstream": "https://github.com/coasting24/HaCasa",
+  "release_tag": "fork-3.2.0-beta.5-1",
+  "release_asset": "hacasa-nova-fork.js",
+  "release_asset_url": "https://github.com/coasting24/HaCasa/releases/download/fork-3.2.0-beta.5-1/hacasa-nova-fork.js",
+  "release_asset_sha256": "3ec1db86147ab10a0d1645d028a67b90462a9558604745d541841ccd952902e6",
+  "source_tag_commit": "6db81069bdf91eb7706446d61aacfaaaf791eb54",
+  "source_tag_rebuild_sha256": "4f7afa968cf01ccac789be4452dd93deb867a5e0f91e7ebe8b34ab7993b9d82a",
+  "verified_release_source_commit": "edc5385236df94c71836f022e26b8a56316c6ba5",
+  "verified_release_source_branch": "fork-improvements",
+  "verified_release_source_rebuild_sha256": "3ec1db86147ab10a0d1645d028a67b90462a9558604745d541841ccd952902e6",
+  "verification": "A clean build with node build.mjs --fork at the verified source commit matches the published release asset byte for byte. The older source tag does not.",
+  "update_policy": "Follow the latest published Coasting fork release download, including prereleases. Verify its asset digest and reproduce it from source before merging. Do not assume that its tag or the newest branch tip matches its downloadable JS."
+}

@@ -8,7 +8,8 @@ downloaded JS was rebuilt from newer source: a clean fork build of
 The extension therefore includes those intervening five Coasting commits and
 adds the header changes in isolated commits. This preserves the release file's
 existing features rather than rolling them back to the older source tag.
-The feature branch is `feature/header-indicators` in `MartijnThomas/HaCasa`.
+The feature branch is `feature/header-indicators` in `MartijnThomas/HaCasa`, also
+selected as this new fork's default branch so its homepage shows the extension.
 The fork's inherited `main` branch is not the extension branch: use the branch link
 or explicitly select `feature/header-indicators` when cloning.
 
@@ -23,7 +24,7 @@ For comparison, rebuilding the source tag alone produces
 Future updates must follow Coasting's newest **release download**, checking its
 tag, target branch, asset digest and matching source commit each time; the newest
 branch tip alone is not enough evidence. This source identification is recorded
-in the delivered provenance file. No access to the JS currently cached on your
+in `RELEASE-BASE.json` and the delivered provenance file. No access to the JS currently cached on your
 Home Assistant client was available; the comparison uses the current published
 release file.
 
@@ -175,6 +176,11 @@ elements, settings keys, the package, or all upstream files. The only production
 integration points are the pill editor/resolver, one temperature-header call,
 scoped header styles and English fallback translations. Threshold/placement
 logic lives in its own small module. Air-card ratings stay unchanged.
+
+The initial update from the source tag to the verified release-asset source
+merged without conflicts. Local verification passed five unit tests and ten
+browser tests, including widths of 320, 390, 900 and 1280 pixels. The browser
+tests use the actual fork bundle and a simulated Home Assistant connection.
 
 ```sh
 git switch feature/header-indicators
