@@ -1,5 +1,7 @@
 <div align="center">
 
+**Header indicator extension:** use branch `feature/header-indicators` of `MartijnThomas/HaCasa`, based on Coasting's `fork-3.2.0-beta.5-1`. See [configuration, installation, rollback and upstream updates](HEADER-INDICATORS.md).
+
 <img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/header.webp" alt="HaCasa Nova: a modern, room-first panel for your Home Assistant" width="100%">
 
 **The HaCasa reboot.** A room-first Home Assistant panel, built on the [Homio](https://github.com/iamtherufus/Homio) design by [iamtherufus](https://github.com/iamtherufus).
