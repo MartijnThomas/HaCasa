@@ -33,11 +33,11 @@ jobs:
       - run: npm run test:browser
       - name: Verify artifact and record source
         run: |
-          node --check dist-fork/hacasa-nova-fork.js
-          git rev-parse HEAD > dist-fork/source-commit.txt
-          cd dist-fork
-          sha256sum hacasa-nova-fork.js > SHA256SUMS
+          node --check dist-header/hacasa-nova-header.js
+          git rev-parse HEAD > dist-header/source-commit.txt
+          cd dist-header
+          sha256sum hacasa-nova-header.js > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: hacasa-header-indicators
-          path: dist-fork/
+          path: dist-header/

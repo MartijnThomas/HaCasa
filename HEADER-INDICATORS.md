@@ -8,8 +8,10 @@ highlight styles or template subscriptions in this header implementation.
 
 The source is in `feature/header-indicators`, the default branch of
 [MartijnThomas/HaCasa](https://github.com/MartijnThomas/HaCasa). Panel element
-`hacasa-nova-fork`, card `hacasa-nova-fork-card` and per-user settings key
-`hacasa_nova_fork` are retained.
+`hacasa-nova-header` and card `hacasa-nova-header-card` are distinct from
+Coasting's fork, so loading that fork first cannot hide the new settings.
+The per-user settings key remains `hacasa_nova_fork`, preserving the existing
+fork settings. Both panels share those settings; changes apply after reloading.
 
 ## Configure beside temperature and humidity
 
@@ -96,34 +98,40 @@ compatibility; they cannot be moved into the header through a placement setting.
 Export settings first, since the upgrade migrates saved simple header entries.
 Save your previous JS file and resource URL for rollback.
 
-The delivered native package names the JS file `hacasa-nova-header-fork.js`,
-matching the user's existing installation path. Copy it to:
+The standalone header package names the JS file `hacasa-nova-header.js`.
+Copy this new file to:
 
 ```text
-/config/www/hacasa-fork/hacasa-nova-header-fork.js
+/config/www/hacasa-fork/hacasa-nova-header.js
 ```
 
 Use this panel registration, updating the cache suffix for each new build:
 
 ```yaml
 panel_custom:
-  - name: hacasa-nova-fork
+  - name: hacasa-nova-header
     url_path: hacasa-header
     sidebar_title: HaCasa Header
     sidebar_icon: hacasa:logo
-    module_url: /local/hacasa-fork/hacasa-nova-header-fork.js?v=native-header-1
+    module_url: /local/hacasa-fork/hacasa-nova-header.js?v=standalone-header-1
 ```
 
-The registered name must remain `hacasa-nova-fork`. A different filename does
-not change it. Do not also register/load the old Coasting fork bundle or the
-earlier header bundle: they register the same elements, and the first loaded
-version wins. The normal stable `hacasa-nova` may remain alongside this fork.
-For a dashboard, replace the existing fork JavaScript-module resource URL and
-keep `custom:hacasa-nova-fork-card`. Check `extra_module_url` for old fork URLs too.
+The registered name for this standalone file is `hacasa-nova-header`, not
+`hacasa-nova-fork`. The stable `hacasa-nova` and original `hacasa-nova-fork`
+may now remain alongside it. For a dashboard, use this file as a JavaScript
+module resource and choose `custom:hacasa-nova-header-card`.
+
+The earlier extension files registered `hacasa-nova-fork`, sharing a name with
+Coasting's file. Local reproduction confirmed that loading Coasting's file first
+keeps its constructor active and hides the new controls even after loading the
+newer extension. Renaming the JS or changing only the query string cannot
+replace an already registered element. This standalone build fixes the collision.
 
 Restart Home Assistant after changing `panel_custom` YAML, then hard reload or
-open a fresh private window. For an existing working panel, replacing the JS
-and changing its cache suffix is sufficient once the browser loads the new URL.
+open a fresh private window. Replace the header entry's `name` and `module_url`
+together. In settings, version `3.2.0-beta.5-header` identifies this build; a
+version ending in `-fork` means the old pane is still being viewed. In page
+settings, **Extra kopwaarden** appears immediately below **Luchtvochtigheid**.
 
 Rollback: restore the saved previous JS/URL, restore the exported settings, then
 hard reload. Restore both for an exact rollback because native settings differ
@@ -160,37 +168,40 @@ npm test
 npm run i18n:check
 npx playwright install chromium
 npm run test:browser
-node --check dist-fork/hacasa-nova-fork.js
+node --check dist-header/hacasa-nova-header.js
 ```
 
-`npm run build:fork` uses Coasting's unchanged `--fork` variant and canonical
-output `dist-fork/hacasa-nova-fork.js`. Renaming that file for deployment is fine;
-the registered element stays `hacasa-nova-fork`. Do not deploy the stable build
-`dist/hacasa-nova.js`. Generated fork files stay ignored by Git.
+`npm run build:header` outputs `dist-header/hacasa-nova-header.js`. This variant
+registers the unique header elements while retaining the fork settings key.
+`npm run build:fork` remains available for compatibility, but registers the old
+shared fork name. Use the header output for a reliable side-by-side installation.
+Do not deploy the stable build `dist/hacasa-nova.js`. Generated files stay ignored.
 
 The **Header indicators** workflow runs the unit tests, translation checks,
 Chromium integration tests, JS syntax check and artifact upload. Tests verify
 native home/room model updates, upper/lower bounds, exact span/separator/style
 parity with humidity, settings save/removal, persistent migration, independence
 from pills and widths of 320, 390, 900 and 1280 pixels. Local tests may use
-`PLAYWRIGHT_CHROMIUM_EXECUTABLE` to select an installed Chromium. The integration
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE` to select an installed Chromium. Registration
+tests also cover loading the fork first, preserving an existing fork constructor
+and showing the header version. The integration
 fixture simulates Home Assistant; the user's actual installation is not modified.
 
-The inherited version string stays `3.2.0-beta.5-fork`; identify extension builds
+The standalone version string is `3.2.0-beta.5-header`; identify exact builds
 by source commit and SHA-256. Before a release, rerun the checks above, use a new
 immutable tag (for example `header-native-1`), then publish the build in this fork:
 
 ```sh
 git tag header-native-1
 git push origin header-native-1
-git rev-parse HEAD > dist-fork/source-commit.txt
-cd dist-fork
-shasum -a 256 hacasa-nova-fork.js > SHA256SUMS
+git rev-parse HEAD > dist-header/source-commit.txt
+cd dist-header
+shasum -a 256 hacasa-nova-header.js > SHA256SUMS
 cd ..
 gh release create header-native-1 --repo MartijnThomas/HaCasa --prerelease \
   --title 'Native header readings 1' --generate-notes \
-  dist-fork/hacasa-nova-fork.js dist-fork/version.json \
-  dist-fork/source-commit.txt dist-fork/SHA256SUMS
+  dist-header/hacasa-nova-header.js dist-header/version.json \
+  dist-header/source-commit.txt dist-header/SHA256SUMS
 ```
 
 No GitHub release is published merely by building or pushing the source branch.
@@ -231,4 +242,6 @@ Use `git rebase --abort` to abandon that attempt. Keep published/shared history
 and avoid force pushing the main feature branch. Rebuild generated JS after an
 update. The new production logic is isolated in `header-sensors.js`,
 `header-settings.js` and `sensor-threshold.js`; model, renderer and settings hooks
-are small. Existing stable/fork panel identities and air-card logic are retained.
+are small. Existing stable/fork builds and air-card logic are retained. The
+standalone header build adds an independent element name and keeps settings
+identity separate from element identity through `SETTINGS_SUFFIX`.

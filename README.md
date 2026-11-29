@@ -1,6 +1,6 @@
 <div align="center">
 
-**Native header readings:** use branch `feature/header-indicators` of `MartijnThomas/HaCasa`, based on Coasting's latest verified release download. CO₂ and other readings use the same model and text rendering as temperature and humidity. See [configuration, installation, rollback and upstream updates](HEADER-INDICATORS.md).
+**Native header readings:** use branch `feature/header-indicators` of `MartijnThomas/HaCasa`, based on Coasting's latest verified release download. CO₂ and other readings use the same model and text rendering as temperature and humidity. Build with `npm run build:header` and use panel `hacasa-nova-header` alongside Coasting's fork. See [configuration, installation, rollback and upstream updates](HEADER-INDICATORS.md).
 
 <img src="https://raw.githubusercontent.com/damianeickhoff/HaCasa/main/docs/assets/header.webp" alt="HaCasa Nova: a modern, room-first panel for your Home Assistant" width="100%">
 
