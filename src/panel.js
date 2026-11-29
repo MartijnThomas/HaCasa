@@ -902,7 +902,7 @@ class HacasaNova extends LitElement {
     const eyebrow = [date, temp != null ? tw(t("{t}° binnen", { t: temp.toFixed(1) })) : "", hum != null ? t("{h}% luchtvochtigheid", { h: Math.round(hum) }) : ""].filter(Boolean);
     return html`<section class=${classMap({ title: true, aside: aside !== nothing, editing: this.editing(pageKey) })} ${pressDir(this, { tap: () => {}, hold: () => canEdit(this) ? this.startEdit(pageKey) : this.openPopup({ type: "page", key: pageKey }) })}>
       <div class="tl">
-        <div class="temp">${eyebrow.map((x, k) => html`${k ? html`<i class="dt"></i>` : nothing}<span>${x}</span>`)}</div>
+        <div class="temp">${eyebrow.map((x, k) => html`${k ? html`<i class="dt"></i>` : nothing}<span>${x}</span>`)}${renderPills(this, pageKey, pageKey === "home" ? this.home : null, { placement: "header" })}</div>
         <h1>${title}</h1>
         ${sub ? html`<div class="sub">${sub}</div>` : nothing}
         ${items.length ? html`<div class="ticker">

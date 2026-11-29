@@ -1,6 +1,16 @@
 // English. Keys are the Dutch text used in the source; see src/i18n.js for how to add a language.
 export const meta = { name: "English", locale: "en-GB" };
 export default {
+  "Plaatsing": "Placement",
+  "Pil": "Pill",
+  "Bovenin": "Header",
+  "bovenin: naast de binnentemperatuur": "header: next to the indoor temperature",
+  "Waarde bij tekst": "Value with text",
+  "voeg de actuele entiteitswaarde toe aan de tekst": "append the current entity value to the text",
+  "Ondergrens": "Lower threshold",
+  "Bovengrens": "Upper threshold",
+  "leeg = geen grens; toon onder de ondergrens OF boven de bovengrens, in de eenheid van de entiteit. Andere voorwaarden gelden ook.": "blank = no threshold; show below the lower OR above the upper threshold, in the entity's unit. Other conditions also apply.",
+  "Gebruik geldige getallen en een ondergrens kleiner dan de bovengrens.": "Use valid numbers and a lower threshold smaller than the upper threshold.",
   // states and short words
   "Aan": "On", "Uit": "Off", "Open": "Open", "Dicht": "Closed", "Onbereikbaar": "Unavailable", "Onreachable": "Unavailable", "Offline": "Offline", "Live": "Live",
   "Alles dicht": "All closed", "Alles uit": "All off", "Alles aan": "All on", "Alle lampen uit": "All lights off", "Alle lampen zijn al uit": "All lights are already off",

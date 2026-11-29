@@ -185,6 +185,12 @@ export const styles = css`
   .pills button.padd ha-icon{width:18px;height:18px;--mdc-icon-size:18px}
   .pills button ha-icon.pedit{width:14px;height:14px;--mdc-icon-size:14px;opacity:.7;margin-left:-2px}
   .title .pills + .quick{margin-top:10px}
+  .header-indicators.pills{display:inline-flex;flex-wrap:wrap;gap:6px 12px;margin:0;min-width:0;max-width:100%}
+  .header-indicators.pills button{height:auto;min-height:24px;max-width:100%;padding:2px 0;border:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left}
+  .header-indicators.pills button.on{background:none;color:#ffd38a}
+  .header-indicators.pills button span{white-space:normal;overflow-wrap:anywhere;min-width:0}
+  .header-indicators.pills button img.ico,.header-indicators.pills button ha-icon{flex:none}
+  .header-indicators.pills button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
   .ticker div{position:absolute;left:0;top:0;height:24px;display:flex;align-items:center;gap:10px;opacity:0;transform:translateY(100%);transition:opacity .45s var(--ease),transform .45s var(--ease);white-space:nowrap}
   .ticker div.show{opacity:1;transform:none}
   .ticker div.out{opacity:0;transform:translateY(-100%)}
