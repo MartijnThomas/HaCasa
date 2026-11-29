@@ -30,6 +30,12 @@
     panel.applyConfig();
     await panel.updateComplete;
   };
+  window.setHeaderSensors = async (sensors, key = "home") => {
+    panel.userConfig = key === "home" ? { ...panel.userConfig, home: { ...panel.userConfig.home, headerSensors: sensors } }
+      : { ...panel.userConfig, pages: { ...panel.userConfig.pages, [key]: { ...panel.userConfig.pages[key], headerSensors: sensors } } };
+    panel.applyConfig();
+    await panel.updateComplete;
+  };
   window.setState = async (state, entity = "sensor.living_room_co2") => {
     panel.hass = { ...panel.hass, states: { ...panel.hass.states, [entity]: { ...panel.hass.states[entity], state } } };
     await panel.updateComplete;

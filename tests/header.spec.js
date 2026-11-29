@@ -1,133 +1,164 @@
 import { test, expect } from "@playwright/test";
 
-const co2 = { id: "co2", entity: "sensor.living_room_co2", icon: "mdi:molecule-co2", text: "CO₂", showValue: true, placement: "header", thresholdAbove: 1000 };
-const header = page => page.locator(".title .temp .header-indicators");
+const co2 = { id: "co2", entity: "sensor.living_room_co2", thresholdAbove: 1000 };
+const header = page => page.locator(".title .temp");
+const co2Text = page => header(page).locator(":scope > span").filter({ hasText: "CO₂" });
 const row = page => page.locator(".title .tl > .pills");
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/tests/header.html");
-  await page.waitForFunction(() => window.setPills && window.panel.home);
+  await page.waitForFunction(() => window.setHeaderSensors && window.panel.home);
 });
 
-test("live threshold transitions, equality, unavailable and recovery", async ({ page }) => {
-  await page.evaluate(config => window.setPills([config]), co2);
-  await expect(header(page)).toHaveCount(0);
+test("native model updates upper thresholds, equality, unavailable and recovery", async ({ page }) => {
+  await page.evaluate(config => window.setHeaderSensors([config]), co2);
+  await expect(co2Text(page)).toHaveCount(0);
   await page.evaluate(() => window.setState("1201"));
-  await expect(header(page)).toContainText("CO₂ 1201 ppm");
+  await expect(co2Text(page)).toHaveText("1201 ppm CO₂");
   await expect(row(page)).not.toContainText("CO₂");
+  await expect.poll(() => page.evaluate(() => window.panel.home.headerSensors[0]?.value)).toBe(1201);
   for (const state of ["1000", "unknown", "unavailable", ""]) {
     await page.evaluate(value => window.setState(value), state);
-    await expect(header(page)).toHaveCount(0);
+    await expect(co2Text(page)).toHaveCount(0);
   }
   await page.evaluate(() => window.setState("1300"));
-  await expect(header(page)).toContainText("1300 ppm");
+  await expect(co2Text(page)).toHaveText("1300 ppm CO₂");
   await page.evaluate(() => window.setState("800"));
-  await expect(header(page)).toHaveCount(0);
+  await expect(co2Text(page)).toHaveCount(0);
 });
 
-test("legacy pills, both placement, hidden and existing conditions", async ({ page }) => {
-  await page.evaluate(config => window.setPills([{ ...config, placement: undefined, thresholdAbove: undefined }]), co2);
-  await expect(header(page)).toHaveCount(0);
-  await expect(row(page)).toContainText("CO₂ 940 ppm");
-  await page.evaluate(config => window.setPills([{ ...config, placement: "both", thresholdAbove: undefined }]), co2);
-  await expect(header(page)).toContainText("940 ppm");
-  await expect(row(page)).toContainText("940 ppm");
-  await page.evaluate(config => window.setPills([{ ...config, thresholdAbove: 800, visEntity: "light.floor_lamp", visValue: "off" }]), co2);
-  await expect(header(page)).toHaveCount(0);
-  await page.evaluate(config => window.setPills([{ ...config, thresholdAbove: 800, hidden: true }]), co2);
-  await expect(header(page)).toHaveCount(0);
+test("header uses the same spans, separators and styling as temperature and humidity", async ({ page }) => {
+  await page.evaluate(config => window.setHeaderSensors([{ ...config, thresholdAbove: undefined }]), co2);
+  await expect(co2Text(page)).toHaveText("940 ppm CO₂");
+  await expect(header(page).locator("button,ha-icon,.pills,.header-indicators")).toHaveCount(0);
+  const styles = await header(page).evaluate(element => {
+    const humidity = [...element.children].find(child => child.tagName === "SPAN" && child.textContent.includes("luchtvochtigheid"));
+    const reading = [...element.children].find(child => child.tagName === "SPAN" && child.textContent.includes("CO₂"));
+    const css = node => { const style = getComputedStyle(node); return [style.font, style.color, style.letterSpacing, style.textTransform]; };
+    return { humidity: css(humidity), reading: css(reading), separator: reading.previousElementSibling.className };
+  });
+  expect(styles.reading).toEqual(styles.humidity);
+  expect(styles.separator).toBe("dt");
 });
 
-test("template text and visibility still update", async ({ page }) => {
+test("header and ordinary pills are independent", async ({ page }) => {
   await page.evaluate(async config => {
-    await window.setPills([{ ...config, text: "{{ states('sensor.living_room_co2') }}", showValue: false, tplVisible: "{{ true }}", thresholdAbove: 800 }]);
-    window.templateCallbacks.get("{{ states('sensor.living_room_co2') }}")({ result: "CO₂ 940 ppm" });
-    window.templateCallbacks.get("{{ true }}")({ result: false });
+    await window.setHeaderSensors([{ ...config, thresholdAbove: 800 }]);
+    await window.setPills([{ id: "normal", entity: config.entity, text: "Gewone pil" }]);
+  }, co2);
+  await expect(co2Text(page)).toContainText("940 ppm");
+  await expect(row(page)).toContainText("Gewone pil");
+  await page.evaluate(() => window.setPills([]));
+  await expect(co2Text(page)).toContainText("940 ppm");
+  await page.evaluate(() => window.setHeaderSensors([]));
+  await expect(co2Text(page)).toHaveCount(0);
+});
+
+test("old header entity settings migrate without a duplicate pill", async ({ page }) => {
+  await page.evaluate(config => window.setPills([{ ...config, placement: "header", text: "CO₂", showValue: true, thresholdAbove: 800 }]), co2);
+  await expect(co2Text(page)).toHaveText("940 ppm CO₂");
+  await expect(row(page)).not.toContainText("CO₂");
+  await expect.poll(() => page.evaluate(() => window.panel.config.home.headerSensors[0]?.entity)).toBe(co2.entity);
+});
+
+test("loading old user settings persists the native migration under the same fork key", async ({ page }) => {
+  await page.evaluate(async config => {
+    const old = { setupDone: true, kept30: true, hintSeen: true, language: "nl", rooms: ["living_room"], pages: { home: { pills: [{ ...config, placement: "header", text: "CO₂", thresholdAbove: 800 }] } } };
+    localStorage.setItem("mock:hacasa_nova_fork", JSON.stringify(old));
+    await Object.getPrototypeOf(window.panel).loadUser.call(window.panel);
     await window.panel.updateComplete;
   }, co2);
-  await expect(header(page)).toHaveCount(0);
-  await page.evaluate(async () => {
-    window.templateCallbacks.get("{{ states('sensor.living_room_co2') }}")({ result: "CO₂ 1100 ppm" });
-    window.templateCallbacks.get("{{ true }}")({ result: true });
-    await window.panel.updateComplete;
-  });
-  await expect(header(page)).toContainText("CO₂ 1100 ppm");
+  await expect(co2Text(page)).toHaveText("940 ppm CO₂");
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("mock:hacasa_nova_fork")));
+  expect(saved.home.headerSensors[0]).toMatchObject({ entity: co2.entity, thresholdAbove: 800 });
+  expect(saved.pages.home.pills).toEqual([]);
 });
 
-test("lower thresholds and room scope work without weather", async ({ page }) => {
+test("lower thresholds and room model work without weather", async ({ page }) => {
   await page.evaluate(async () => {
-    await window.setPills([{ id: "humidity", entity: "sensor.living_room_humidity", text: "Vocht", showValue: true, placement: "header", thresholdBelow: 30 }], "living_room");
+    await window.setHeaderSensors([{ id: "humidity", entity: "sensor.living_room_humidity", label: "Vocht", thresholdBelow: 30 }], "living_room");
     window.panel.route = { path: "/living-room", prefix: "" };
     await window.panel.updateComplete;
   });
-  await expect(header(page)).toHaveCount(0);
+  await expect(header(page)).not.toContainText("Vocht");
   await page.evaluate(() => window.setState("20", "sensor.living_room_humidity"));
-  await expect(header(page)).toContainText("Vocht 20 %");
+  await expect(header(page)).toContainText("20% Vocht");
+  await expect.poll(() => page.evaluate(() => window.panel.room.headerSensors[0]?.value)).toBe(20);
   await page.evaluate(async () => { window.panel.route = { path: "/", prefix: "" }; await window.panel.updateComplete; });
-  await expect(header(page)).toHaveCount(0);
+  await expect(header(page)).not.toContainText("Vocht");
 });
 
-test("header actions work with pointer and keyboard", async ({ page }) => {
-  await page.evaluate(async config => {
-    window.actions = [];
-    window.panel.moreInfo = entity => window.actions.push(entity);
-    await window.setPills([{ ...config, thresholdAbove: 800 }]);
-  }, co2);
-  const button = header(page).getByRole("button");
-  await button.click();
-  await button.press("Enter");
-  await button.press("Space");
-  await expect.poll(() => page.evaluate(() => window.actions)).toEqual(Array(3).fill(co2.entity));
-});
-
-test("editor can save placement and zero thresholds in the fork settings", async ({ page }) => {
-  await page.evaluate(async config => {
-    await window.setPills([{ ...config, placement: undefined, thresholdAbove: undefined }]);
-    window.panel.openPopup({ type: "pilledit", key: "home", pill: "co2" });
-  }, co2);
-  const editor = page.locator(".ped");
-  await editor.getByRole("button", { name: "Bovenin", exact: true }).click();
+test("page sensor settings save to home next to temperature and humidity and can be removed", async ({ page }) => {
+  await page.evaluate(() => window.panel.openPopup({ type: "page", key: "home" }));
+  await page.getByRole("button", { name: "Kopwaarde toevoegen", exact: true }).click();
+  const editor = page.locator(".header-sensor");
+  await editor.locator("select").selectOption(co2.entity);
+  await editor.locator('input[type="text"]').fill("CO₂");
+  await editor.locator('input[type="text"]').blur();
   await editor.getByRole("spinbutton", { name: "Ondergrens", exact: true }).fill("0");
   await editor.getByRole("spinbutton", { name: "Ondergrens", exact: true }).blur();
-  await editor.getByRole("spinbutton", { name: "Bovengrens", exact: true }).fill("1000");
+  await editor.getByRole("spinbutton", { name: "Bovengrens", exact: true }).fill("800");
   await editor.getByRole("spinbutton", { name: "Bovengrens", exact: true }).blur();
-  await editor.getByRole("button", { name: "Klaar", exact: true }).click();
   await page.getByRole("button", { name: "Opslaan", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("mock:hacasa_nova_fork"))?.pages.home.pills[0])).toMatchObject({ placement: "header", thresholdBelow: 0, thresholdAbove: 1000 });
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("mock:hacasa_nova_fork"))?.home.headerSensors[0])).toMatchObject({ entity: co2.entity, thresholdBelow: 0, thresholdAbove: 800 });
+  await expect(co2Text(page)).toContainText("940 ppm");
+  await page.evaluate(() => window.panel.openPopup({ type: "page", key: "home" }));
+  await page.locator(".header-sensor").getByRole("button", { name: "Verwijderen", exact: true }).click();
+  await page.getByRole("button", { name: "Opslaan", exact: true }).click();
+  await expect(co2Text(page)).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("mock:hacasa_nova_fork"))?.home.headerSensors)).toEqual([]);
 });
 
-test("individual indicators flow inline with humidity on a narrow screen", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.evaluate(config => window.setPills([
-    { ...config, thresholdAbove: 800 },
-    { ...config, id: "voc", text: "VOC", showValue: false, thresholdAbove: undefined },
-  ]), co2);
-  const boxes = await page.locator(".title .temp").evaluate(element => {
-    const humidity = [...element.children].find(child => child.tagName === "SPAN" && child.textContent.includes("luchtvochtigheid"));
-    const co2 = element.querySelector(".header-indicators button");
-    return { humidity: humidity.getBoundingClientRect().toJSON(), co2: co2.getBoundingClientRect().toJSON() };
+test("room page editor stores sensor selection in room settings", async ({ page }) => {
+  await page.evaluate(() => window.panel.openPopup({ type: "page", key: "living_room" }));
+  await page.getByRole("button", { name: "Kopwaarde toevoegen", exact: true }).click();
+  await page.locator(".header-sensor select").selectOption(co2.entity);
+  await page.getByRole("button", { name: "Opslaan", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("mock:hacasa_nova_fork"))?.pages.living_room.headerSensors[0]?.entity)).toBe(co2.entity);
+});
+
+test("home Kop settings expose header sensors beside the native sensor selectors", async ({ page }) => {
+  await page.evaluate(async () => {
+    window.panel.route = { path: "/-/settings", prefix: "" };
+    window.panel.stab = "startpagina";
+    await window.panel.updateComplete;
   });
-  expect(Math.abs(boxes.humidity.y + boxes.humidity.height / 2 - boxes.co2.y - boxes.co2.height / 2)).toBeLessThan(2);
-  expect(boxes.co2.left).toBeGreaterThan(boxes.humidity.right);
+  await page.getByRole("button", { name: "Kopwaarde toevoegen", exact: true }).click();
+  await page.locator(".header-sensor select").selectOption(co2.entity);
+  await page.getByRole("button", { name: /^Opslaan/ }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("mock:hacasa_nova_fork"))?.home.headerSensors[0]?.entity)).toBe(co2.entity);
+});
+
+test("each native value flows inline with humidity on a narrow screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(config => window.setHeaderSensors([{ ...config, thresholdAbove: 800 }]), co2);
+  const boxes = await header(page).evaluate(element => {
+    const spans = [...element.querySelectorAll(":scope > span")];
+    const humidity = spans.find(child => child.textContent.includes("luchtvochtigheid"));
+    const reading = spans.find(child => child.textContent.includes("CO₂"));
+    return { humidity: humidity.getBoundingClientRect().toJSON(), reading: reading.getBoundingClientRect().toJSON() };
+  });
+  expect(Math.abs(boxes.humidity.y - boxes.reading.y)).toBeLessThan(2);
+  expect(boxes.reading.left).toBeGreaterThan(boxes.humidity.right);
 });
 
 for (const width of [320, 390, 900, 1280]) {
-  test(`header fits at ${width}px with multiple indicators and long labels`, async ({ page }) => {
+  test(`native header fits at ${width}px with multiple sensors and long labels`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.evaluate(config => window.setPills([
+    await page.evaluate(config => window.setHeaderSensors([
       { ...config, thresholdAbove: 800 },
-      { ...config, id: "humidity", entity: "sensor.living_room_humidity", text: "Luchtvochtigheid", thresholdAbove: undefined },
-      { ...config, id: "long", text: "Eenheelerglangeluchtkwaliteitsindicatorzonderwoordafbreking".repeat(2), thresholdAbove: undefined },
+      { id: "voc", entity: "sensor.living_room_voc" },
+      { ...config, id: "long", label: "Eenheelerglangeluchtkwaliteitsindicatorzonderwoordafbreking".repeat(2), thresholdAbove: undefined },
     ]), co2);
-    await expect(header(page).getByRole("button")).toHaveCount(3);
-    const bounds = await header(page).getByRole("button").evaluateAll(elements => elements.map(element => {
+    await expect(header(page).locator(":scope > span")).toHaveCount(6);
+    const bounds = await header(page).locator(":scope > span").evaluateAll(elements => elements.map(element => {
       const rect = element.getBoundingClientRect();
       return { left: rect.left, right: rect.right, scroll: element.scrollWidth, width: element.clientWidth };
     }));
-    for (const boundsOfButton of bounds) {
-      expect(boundsOfButton.left).toBeGreaterThanOrEqual(0);
-      expect(boundsOfButton.right).toBeLessThanOrEqual(width);
-      expect(boundsOfButton.scroll).toBeLessThanOrEqual(boundsOfButton.width + 1);
+    for (const reading of bounds) {
+      expect(reading.left).toBeGreaterThanOrEqual(0);
+      expect(reading.right).toBeLessThanOrEqual(width);
+      expect(reading.scroll).toBeLessThanOrEqual(reading.width + 1);
     }
   });
 }
