@@ -178,9 +178,11 @@ scoped header styles and English fallback translations. Threshold/placement
 logic lives in its own small module. Air-card ratings stay unchanged.
 
 The initial update from the source tag to the verified release-asset source
-merged without conflicts. Local verification passed five unit tests and ten
+merged without conflicts. Local verification passed five unit tests and eleven
 browser tests, including widths of 320, 390, 900 and 1280 pixels. The browser
 tests use the actual fork bundle and a simulated Home Assistant connection.
+Each header value participates individually in the same inline flow as the
+temperature and humidity; the indicators do not occupy a separate grouped row.
 
 ```sh
 git switch feature/header-indicators

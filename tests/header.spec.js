@@ -96,6 +96,21 @@ test("editor can save placement and zero thresholds in the fork settings", async
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("mock:hacasa_nova_fork"))?.pages.home.pills[0])).toMatchObject({ placement: "header", thresholdBelow: 0, thresholdAbove: 1000 });
 });
 
+test("individual indicators flow inline with humidity on a narrow screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(config => window.setPills([
+    { ...config, thresholdAbove: 800 },
+    { ...config, id: "voc", text: "VOC", showValue: false, thresholdAbove: undefined },
+  ]), co2);
+  const boxes = await page.locator(".title .temp").evaluate(element => {
+    const humidity = [...element.children].find(child => child.tagName === "SPAN" && child.textContent.includes("luchtvochtigheid"));
+    const co2 = element.querySelector(".header-indicators button");
+    return { humidity: humidity.getBoundingClientRect().toJSON(), co2: co2.getBoundingClientRect().toJSON() };
+  });
+  expect(Math.abs(boxes.humidity.y + boxes.humidity.height / 2 - boxes.co2.y - boxes.co2.height / 2)).toBeLessThan(2);
+  expect(boxes.co2.left).toBeGreaterThan(boxes.humidity.right);
+});
+
 for (const width of [320, 390, 900, 1280]) {
   test(`header fits at ${width}px with multiple indicators and long labels`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -105,12 +120,14 @@ for (const width of [320, 390, 900, 1280]) {
       { ...config, id: "long", text: "Eenheelerglangeluchtkwaliteitsindicatorzonderwoordafbreking".repeat(2), thresholdAbove: undefined },
     ]), co2);
     await expect(header(page).getByRole("button")).toHaveCount(3);
-    const bounds = await header(page).evaluate(element => {
+    const bounds = await header(page).getByRole("button").evaluateAll(elements => elements.map(element => {
       const rect = element.getBoundingClientRect();
       return { left: rect.left, right: rect.right, scroll: element.scrollWidth, width: element.clientWidth };
-    });
-    expect(bounds.left).toBeGreaterThanOrEqual(0);
-    expect(bounds.right).toBeLessThanOrEqual(width);
-    expect(bounds.scroll).toBeLessThanOrEqual(bounds.width + 1);
+    }));
+    for (const boundsOfButton of bounds) {
+      expect(boundsOfButton.left).toBeGreaterThanOrEqual(0);
+      expect(boundsOfButton.right).toBeLessThanOrEqual(width);
+      expect(boundsOfButton.scroll).toBeLessThanOrEqual(boundsOfButton.width + 1);
+    }
   });
 }
