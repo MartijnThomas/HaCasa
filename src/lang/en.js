@@ -1,6 +1,8 @@
 // English. Keys are the Dutch text used in the source; see src/i18n.js for how to add a language.
 export const meta = { name: "English", locale: "en-GB" };
 export default {
+  "Sensorwaarden naast temperatuur en luchtvochtigheid. Luchtkwaliteit wordt automatisch beoordeeld zoals op de luchtkwaliteitskaart.": "Sensor readings alongside temperature and humidity. Air quality is automatically rated like the air quality card.",
+  "Automatisch volgens de luchtkwaliteitskaart: alleen zichtbaar bij Matig of Slecht.": "Automatic air quality card rating: only visible when Moderate or Poor.",
   "Extra kopwaarden": "Additional header readings",
   "Sensorwaarden naast temperatuur en luchtvochtigheid. Lege grenzen = altijd tonen.": "Sensor readings alongside temperature and humidity. Empty thresholds = always show.",
   "leeg = de naam van de meting": "empty = the measurement name",

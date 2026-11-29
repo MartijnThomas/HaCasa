@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-const co2 = { id: "co2", entity: "sensor.living_room_co2", thresholdAbove: 1000 };
+const co2 = { id: "co2", entity: "sensor.living_room_co2" };
 const header = page => page.locator(".title .temp");
 const co2Text = page => header(page).locator(":scope > span").filter({ hasText: "CO₂" });
 const row = page => page.locator(".title .tl > .pills");
@@ -10,14 +10,15 @@ test.beforeEach(async ({ page }) => {
   await page.waitForFunction(() => window.setHeaderSensors && window.panel.home);
 });
 
-test("native model updates upper thresholds, equality, unavailable and recovery", async ({ page }) => {
+test("native air readings update automatically at the card boundary, equality and recovery", async ({ page }) => {
+  await page.evaluate(() => window.setState("800"));
   await page.evaluate(config => window.setHeaderSensors([config]), co2);
   await expect(co2Text(page)).toHaveCount(0);
   await page.evaluate(() => window.setState("1201"));
   await expect(co2Text(page)).toHaveText("1201 ppm CO₂");
   await expect(row(page)).not.toContainText("CO₂");
   await expect.poll(() => page.evaluate(() => window.panel.home.headerSensors[0]?.value)).toBe(1201);
-  for (const state of ["1000", "unknown", "unavailable", ""]) {
+  for (const state of ["800", "unknown", "unavailable", ""]) {
     await page.evaluate(value => window.setState(value), state);
     await expect(co2Text(page)).toHaveCount(0);
   }
@@ -74,7 +75,7 @@ test("loading old user settings persists the native migration under the same for
   expect(saved.pages.home.pills).toEqual([]);
 });
 
-test("lower thresholds and room model work without weather", async ({ page }) => {
+test("automatic humidity and room model work without weather", async ({ page }) => {
   await page.evaluate(async () => {
     await window.setHeaderSensors([{ id: "humidity", entity: "sensor.living_room_humidity", label: "Vocht", thresholdBelow: 30 }], "living_room");
     window.panel.route = { path: "/living-room", prefix: "" };
@@ -95,18 +96,55 @@ test("page sensor settings save to home next to temperature and humidity and can
   await editor.locator("select").selectOption(co2.entity);
   await editor.locator('input[type="text"]').fill("CO₂");
   await editor.locator('input[type="text"]').blur();
-  await editor.getByRole("spinbutton", { name: "Ondergrens", exact: true }).fill("0");
-  await editor.getByRole("spinbutton", { name: "Ondergrens", exact: true }).blur();
-  await editor.getByRole("spinbutton", { name: "Bovengrens", exact: true }).fill("800");
-  await editor.getByRole("spinbutton", { name: "Bovengrens", exact: true }).blur();
+  await expect(editor.getByRole("spinbutton")).toHaveCount(0);
+  await expect(editor).toContainText("Automatisch volgens de luchtkwaliteitskaart");
   await page.getByRole("button", { name: "Opslaan", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("mock:hacasa_nova_fork"))?.home.headerSensors[0])).toMatchObject({ entity: co2.entity, thresholdBelow: 0, thresholdAbove: 800 });
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("mock:hacasa_nova_fork"))?.home.headerSensors[0])).toMatchObject({ entity: co2.entity, label: "CO₂" });
   await expect(co2Text(page)).toContainText("940 ppm");
   await page.evaluate(() => window.panel.openPopup({ type: "page", key: "home" }));
   await page.locator(".header-sensor").getByRole("button", { name: "Verwijderen", exact: true }).click();
   await page.getByRole("button", { name: "Opslaan", exact: true }).click();
   await expect(co2Text(page)).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("mock:hacasa_nova_fork"))?.home.headerSensors)).toEqual([]);
+});
+
+test("manual fields are available only for non-air entities in home and room editors", async ({ page }) => {
+  for (const key of ["home", "living_room"]) {
+    await page.evaluate(async pageKey => {
+      await window.setHeaderSensors([{ id: "co2", entity: "sensor.living_room_co2", thresholdBelow: 2000, thresholdAbove: 0 }], pageKey);
+      window.panel.openPopup({ type: "page", key: pageKey });
+    }, key);
+    const editor = page.locator(".header-sensor");
+    await expect(editor.getByRole("spinbutton")).toHaveCount(0);
+    await expect(editor.getByRole("alert")).toHaveCount(0);
+    await editor.locator("select").selectOption("sensor.living_room_temperature");
+    await expect(editor.getByRole("spinbutton")).toHaveCount(2);
+    await editor.getByRole("spinbutton", { name: "Ondergrens", exact: true }).fill("0");
+    await editor.getByRole("spinbutton", { name: "Ondergrens", exact: true }).blur();
+    await page.getByRole("button", { name: "Opslaan", exact: true }).click();
+    const saved = await page.evaluate(pageKey => {
+      const config = JSON.parse(localStorage.getItem("mock:hacasa_nova_fork"));
+      return (pageKey === "home" ? config.home : config.pages[pageKey]).headerSensors[0];
+    }, key);
+    expect(saved).toMatchObject({ entity: "sensor.living_room_temperature", thresholdBelow: 0 });
+    expect(saved.thresholdAbove).toBeUndefined();
+  }
+});
+
+test("room air card and header agree when CO2 moves between good, moderate and poor", async ({ page }) => {
+  await page.evaluate(async config => {
+    await window.setHeaderSensors([{ ...config, thresholdAbove: 999999 }], "living_room");
+    const panel = window.panel;
+    panel.userConfig = { ...panel.userConfig, pages: { ...panel.userConfig.pages, living_room: { ...panel.userConfig.pages.living_room, add: ["air"] } } };
+    panel.applyConfig();
+    window.panel.route = { path: "/living-room", prefix: "" };
+    await window.panel.updateComplete;
+  }, co2);
+  for (const [value, rating, visible] of [["800", "Goed", false], ["801", "Matig", true], ["1200", "Matig", true], ["1201", "Slecht", true]]) {
+    await page.evaluate(state => window.setState(state), value);
+    await expect(page.locator(".card.air .rt")).toHaveText(rating);
+    await expect(co2Text(page)).toHaveCount(visible ? 1 : 0);
+  }
 });
 
 test("room page editor stores sensor selection in room settings", async ({ page }) => {
@@ -145,11 +183,11 @@ test("each native value flows inline with humidity on a narrow screen", async ({
 for (const width of [320, 390, 900, 1280]) {
   test(`native header fits at ${width}px with multiple sensors and long labels`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.evaluate(config => window.setHeaderSensors([
+    await page.evaluate(async config => { await window.setState("300", "sensor.living_room_voc"); await window.setHeaderSensors([
       { ...config, thresholdAbove: 800 },
       { id: "voc", entity: "sensor.living_room_voc" },
       { ...config, id: "long", label: "Eenheelerglangeluchtkwaliteitsindicatorzonderwoordafbreking".repeat(2), thresholdAbove: undefined },
-    ]), co2);
+    ]); }, co2);
     await expect(header(page).locator(":scope > span")).toHaveCount(6);
     const bounds = await header(page).locator(":scope > span").evaluateAll(elements => elements.map(element => {
       const rect = element.getBoundingClientRect();
