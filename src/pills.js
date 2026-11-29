@@ -10,7 +10,7 @@ import { dragRows } from "./drag.js";
 import { condFields } from "./settings.js";
 import { iconInput } from "./iconpicker.js";
 import { options, entityIds, numericIds, serviceNames } from "./lists.js";
-import { pillInPlacement, pillPlacement, pillThreshold } from "./pill-placement.js";
+import { sensorThreshold } from "./sensor-threshold.js";
 
 export const BUILTIN_PILLS = { lights: { name: "Lampen", icon: "mdi:lightbulb-outline" }, doors: { name: "Deuren & ramen", icon: "mdi:door" }, attention: { name: "Aandacht", icon: "mdi:alert-circle-outline" } };
 const isTpl = s => /\{[{%]/.test(s || "");
@@ -69,7 +69,7 @@ function resolve(p, key, x, h, preview) {
   const s = x.entity ? p.hass.states[x.entity] : null, m = x.tap === "list" ? pillMatches(p, x) : null;
   if (m && !m.length && !isTpl(x.text)) return preview ? { text: x.text || t("niets"), icon: anyIco(x.icon || "mdi:format-list-bulleted"), cond: true } : null;   // a list pill only shows while something matches
   const rendered = p.templates?.[tplKey(key, x)]?.state;
-  let text = isTpl(x.text) ? (rendered != null && String(rendered).trim() !== "" ? String(rendered) : preview ? x.text : "") : (x.text || (m ? listText(p, x, m) : stateText(p, s, pillPlacement(x) !== "pill")));
+  let text = isTpl(x.text) ? (rendered != null && String(rendered).trim() !== "" ? String(rendered) : preview ? x.text : "") : (x.text || (m ? listText(p, x, m) : stateText(p, s)));
   if (x.showValue && x.text && String(text).trim() && s) text = `${text} ${stateText(p, s, true)}`;
   if (!String(text).trim()) return preview ? { text: t("Nieuwe pil"), icon: anyIco(x.icon || "mdi:information-outline"), cond: true } : null;
   const on = x.active === "always" ? true : x.active === "never" ? false : m ? m.length > 0 : !!s && isOn(s);
@@ -79,25 +79,24 @@ function resolve(p, key, x, h, preview) {
 }
 
 /** the pill row of a page; `list` overrides the saved list (the editor's draft), `preview` also shows condition-hidden pills, dimmed */
-export function renderPills(p, key, h, { list, preview = false, placement = "pill" } = {}) {
+export function renderPills(p, key, h, { list, preview = false } = {}) {
   const out = [];
   for (const x of list || pillList(p, key)) {
-    if (x.hidden || !pillInPlacement(x, placement)) continue;
-    const threshold = pillThreshold(x, p.hass.states);
+    if (x.hidden) continue;
+    const threshold = sensorThreshold(x, p.hass.states);
     const cond = condHiddenBy(p, x, tplKey(key, x)) || !threshold.visible;
     if (cond && !preview) continue;
     const r = resolve(p, key, x, h, preview); if (!r) continue;
     out.push({ ...r, on: threshold.configured ? threshold.visible : r.on, cond: cond || r.cond, id: x.id });
   }
   const admin = !!p.hass?.user?.is_admin;
-  const header = placement === "header", classes = { pills: true, "header-indicators": header };
-  if (!out.length && (header || preview || !admin)) return preview ? html`<div class="pills"><span class="none">${t("Geen pillen zichtbaar")}</span></div>` : nothing;
-  if (preview) return html`<div class=${classMap(classes)}>${out.map(x => html`<button class=${classMap({ on: !!x.on, cond: !!x.cond, tap: !!x.tap })} @click=${ev => ev.stopPropagation()}>${x.icon}<span>${x.text}</span></button>`)}</div>`;
+  if (!out.length && (preview || !admin)) return preview ? html`<div class="pills"><span class="none">${t("Geen pillen zichtbaar")}</span></div>` : nothing;
+  if (preview) return html`<div class="pills">${out.map(x => html`<button class=${classMap({ on: !!x.on, cond: !!x.cond, tap: !!x.tap })} @click=${ev => ev.stopPropagation()}>${x.icon}<span>${x.text}</span></button>`)}</div>`;
   // admins edit a pill right here: hold it, or tap it while the page is in edit mode (popup "pilledit" in popups.js)
   const editing = admin && p.editing?.(key), edit = x => () => p.openPopup({ type: "pilledit", key, pill: x.id });
   const add = () => { const id = "p" + Date.now().toString(36); p.openPopup({ type: "pilledit", key, pill: id, draft: { pills: [...pillList(p, key), { id, icon: "mdi:information-outline", text: "" }] } }); };
-  return html`<div class=${classMap({ ...classes, editable: !!editing })}>${out.map(x => html`<button class=${classMap({ on: !!x.on, cond: !!x.cond, tap: !!x.tap || editing })} @click=${ev => ev.stopPropagation()}
-    ${pressDir(p, { tap: editing ? edit(x) : () => x.tap?.(), hold: admin ? edit(x) : null })}>${x.icon}<span>${x.text}</span>${editing ? html`<ha-icon class="pedit" icon="mdi:pencil-outline"></ha-icon>` : nothing}</button>`)}${admin && !header ? html`<button class="padd" title=${t("Pil toevoegen")} @click=${ev => { ev.stopPropagation(); add(); }}><ha-icon icon="mdi:plus"></ha-icon></button>` : nothing}</div>`;
+  return html`<div class=${classMap({ pills: true, editable: !!editing })}>${out.map(x => html`<button class=${classMap({ on: !!x.on, cond: !!x.cond, tap: !!x.tap || editing })} @click=${ev => ev.stopPropagation()}
+    ${pressDir(p, { tap: editing ? edit(x) : () => x.tap?.(), hold: admin ? edit(x) : null })}>${x.icon}<span>${x.text}</span>${editing ? html`<ha-icon class="pedit" icon="mdi:pencil-outline"></ha-icon>` : nothing}</button>`)}${admin ? html`<button class="padd" title=${t("Pil toevoegen")} @click=${ev => { ev.stopPropagation(); add(); }}><ha-icon icon="mdi:plus"></ha-icon></button>` : nothing}</div>`;
 }
 
 /* ---------- editor (page settings popup) ---------- */
@@ -147,11 +146,10 @@ export function pillEditor(p, pop, key, d, upd) {
     if (!opts.length) return inp(x, "listService", "cover.close_cover");
     return html`<select @change=${e => patch(x.id, { listService: e.target.value || undefined })}><option value="" ?selected=${!cur}>${t("geen")}</option>${opts.map(v => html`<option value=${v} ?selected=${cur === v}>${v}</option>`)}</select>`; };
   const title = x => BUILTIN_PILLS[x.id] ? t(BUILTIN_PILLS[x.id].name) : x.listTitle && x.tap === "list" ? x.listTitle : (x.text && !isTpl(x.text) ? x.text : x.entity ? (p.hass.states[x.entity]?.attributes.friendly_name || x.entity) : isTpl(x.text) ? t("Eigen pil (Jinja)") : t("Nieuwe pil"));
-  const sub = x => [BUILTIN_PILLS[x.id] ? t("automatisch") : isTpl(x.text) ? x.text : x.entity || "", pillPlacement(x) !== "pill" && t("Bovenin"), x.onlyActive && t("alleen als er iets aan of open is"), condSummary(x) && t("als {c}", { c: condSummary(x) })].filter(Boolean).join(" · ");
+  const sub = x => [BUILTIN_PILLS[x.id] ? t("automatisch") : isTpl(x.text) ? x.text : x.entity || "", x.onlyActive && t("alleen als er iets aan of open is"), condSummary(x) && t("als {c}", { c: condSummary(x) })].filter(Boolean).join(" · ");
   const editor = x => { const b = !!BUILTIN_PILLS[x.id], mode = pop.pillVis || (x.tplVisible ? "tpl" : "simple");
     return html`<li class="ped"><div class="form">
       ${row(t("Icoon"), iconInput(p, x.icon, v => patch(x.id, { icon: v }), b ? BUILTIN_PILLS[x.id].icon : "mdi:information-outline"), b ? t("leeg = het standaardicoon") : "")}
-      ${row(t("Plaatsing"), seg(x, "placement", [["pill", t("Pil")], ["header", t("Bovenin")], ["both", t("Beide")]], "pill"), t("bovenin: naast de binnentemperatuur"))}
       ${b ? row(t("Tonen"), seg(x, "onlyActive", [[undefined, t("altijd")], [true, t("alleen als er iets aan of open is")]], undefined))
         : html`${row(t("Tekst"), inp(x, "text", t("bv. Wasmachine {{ states('sensor.wasmachine') }}")), t("vaste tekst of Jinja; leeg = de staat van de entiteit"))}
           ${row(t("Entiteit"), html`<input type="text" list="hcn-pill-entities" .value=${x.entity || ""} placeholder="switch.x" @change=${e => patch(x.id, { entity: e.target.value || undefined })}>`, t("optioneel: voor de tekst, tikken en oplichten"))}
@@ -173,7 +171,7 @@ export function pillEditor(p, pop, key, d, upd) {
       <div class="sh" style="margin-top:12px">${t("Zichtbaar")}</div>
       ${!b ? html`${[ ["thresholdBelow", t("Ondergrens")], ["thresholdAbove", t("Bovengrens")] ].map(([field, label]) => row(label, html`<input type="number" step="any" aria-label=${label} .value=${String(x[field] ?? "")} @change=${e => patch(x.id, { [field]: e.target.value === "" ? undefined : Number(e.target.value) })}>`))}
         <div class="sub">${t("leeg = geen grens; toon onder de ondergrens OF boven de bovengrens, in de eenheid van de entiteit. Andere voorwaarden gelden ook.")}</div>
-        ${!pillThreshold(x, p.hass.states).valid ? html`<div role="alert">${t("Gebruik geldige getallen en een ondergrens kleiner dan de bovengrens.")}</div>` : nothing}` : nothing}
+        ${!sensorThreshold(x, p.hass.states).valid ? html`<div role="alert">${t("Gebruik geldige getallen en een ondergrens kleiner dan de bovengrens.")}</div>` : nothing}` : nothing}
       ${condFields(x, ch => patch(x.id, ch), mode, (v, ch) => p.openPopup({ ...pop, pillVis: v, draft: { ...d, pills: list.map(y => y.id === x.id ? { ...y, ...ch } : y) } }), row, t("leeg = altijd zichtbaar"), "hcn-pill-entities")}
       <div class="modes n2" style="margin-top:10px"><button class="on" @click=${() => p.openPopup({ ...pop, pill: undefined, pillVis: undefined, draft: d })}>${t("Klaar")}</button>
         ${b ? html`<button @click=${() => p.openPopup({ ...pop, pill: undefined, pillVis: undefined, draft: { ...d, pills: list.map(y => y.id === x.id ? { id: x.id, hidden: x.hidden } : y) } })}>${t("Herstel")}</button>`
@@ -181,7 +179,7 @@ export function pillEditor(p, pop, key, d, upd) {
     </div></li>`; };
   return html`
     <div class="prow" style="margin-top:18px"><span>${t("Statuspillen")}</span><b>${t("sleep om te ordenen · tik om te wijzigen")}</b></div>
-    <div class="pillpv"><div class="sub">${t("Bovenin")}</div>${renderPills(p, key, h, { list, preview: true, placement: "header" })}<div class="sub">${t("Statuspillen")}</div>${renderPills(p, key, h, { list, preview: true })}</div>
+    <div class="pillpv">${renderPills(p, key, h, { list, preview: true })}</div>
     <ul class="plist" data-drag>${list.map(x => html`<li data-k=${x.id} class=${classMap({ off: !!x.hidden, drag: pop.drag === x.id, open: open === x })}>
         <span class="grip" @pointerdown=${ev => drag(ev, x.id)}><ha-icon icon="mdi:drag"></ha-icon></span>
         <div class="pt" @click=${() => p.openPopup({ ...pop, pill: open === x ? undefined : x.id, pillVis: undefined, draft: d })}>${anyIco(x.icon || (BUILTIN_PILLS[x.id]?.icon) || "mdi:information-outline")}<div>${title(x)}<small>${sub(x)}</small></div></div>

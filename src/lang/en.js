@@ -1,10 +1,11 @@
 // English. Keys are the Dutch text used in the source; see src/i18n.js for how to add a language.
 export const meta = { name: "English", locale: "en-GB" };
 export default {
-  "Plaatsing": "Placement",
-  "Pil": "Pill",
-  "Bovenin": "Header",
-  "bovenin: naast de binnentemperatuur": "header: next to the indoor temperature",
+  "Extra kopwaarden": "Additional header readings",
+  "Sensorwaarden naast temperatuur en luchtvochtigheid. Lege grenzen = altijd tonen.": "Sensor readings alongside temperature and humidity. Empty thresholds = always show.",
+  "leeg = de naam van de meting": "empty = the measurement name",
+  "toon onder de ondergrens OF boven de bovengrens, in de eenheid van de sensor": "show below the lower OR above the upper threshold, in the sensor's unit",
+  "Kopwaarde toevoegen": "Add header reading",
   "Waarde bij tekst": "Value with text",
   "voeg de actuele entiteitswaarde toe aan de tekst": "append the current entity value to the text",
   "Ondergrens": "Lower threshold",
