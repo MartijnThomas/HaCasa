@@ -1,5 +1,9 @@
 # Native header sensor readings
 
+The icon picker also supports the installed
+[Custom Brand Icons pack](CUSTOM-BRAND-ICONS.md), including search and previews
+for `phu:` icons alongside MDI and HaCasa icons.
+
 The build also supports [direct KNMI warnings via NL Weather](WEATHER-WARNINGS.md),
 with automatic source discovery and ordinary source selection in settings.
 

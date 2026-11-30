@@ -1,6 +1,10 @@
 // English. Keys are the Dutch text used in the source; see src/i18n.js for how to add a language.
 export const meta = { name: "English", locale: "en-GB" };
 export default {
+  "De iconencatalogus kon niet worden geladen. Controleer of alle bestanden van het iconenpakket aanwezig zijn.": "The icon catalogue could not be loaded. Check that all icon-pack files are present.",
+  "Iconenpakket niet beschikbaar": "Icon pack unavailable",
+  "Installeer Custom Brand Icons en laad het pakket via frontend.extra_module_url.": "Install Custom Brand Icons and load the pack through frontend.extra_module_url.",
+  "Opnieuw laden": "Reload",
   "Waarschuwingen niet beschikbaar": "Warnings unavailable",
   "Controleer de waarschuwingsbron": "Check the warning source",
   "automatisch = KNMI via NL Weather, anders DWD; kies bij meerdere locaties de gewenste bron": "automatic = KNMI via NL Weather, otherwise DWD; select the desired source for multiple locations",
