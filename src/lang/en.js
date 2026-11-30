@@ -1,6 +1,9 @@
 // English. Keys are the Dutch text used in the source; see src/i18n.js for how to add a language.
 export const meta = { name: "English", locale: "en-GB" };
 export default {
+  "Waarschuwingen niet beschikbaar": "Warnings unavailable",
+  "Controleer de waarschuwingsbron": "Check the warning source",
+  "automatisch = KNMI via NL Weather, anders DWD; kies bij meerdere locaties de gewenste bron": "automatic = KNMI via NL Weather, otherwise DWD; select the desired source for multiple locations",
   "een AQI-sensor": "an AQI sensor",
   "Weerinfo: pollen": "Weather info: pollen",
   "automatisch = rechtstreeks uit Kleenex; kies bij meerdere locaties de gewenste bron, zonder bridge of export": "automatic = directly from Kleenex; select the source for multiple locations, without a bridge or export",

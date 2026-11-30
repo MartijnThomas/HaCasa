@@ -87,14 +87,14 @@ and [Home Assistant's display registry](https://github.com/home-assistant/fronte
 ## Updating the existing header installation
 
 1. Export HaCasa settings and save your previous JS for rollback.
-2. Download `hacasa-nova-header.js` from release `header-3.2.0-beta.5-5`.
+2. Download `hacasa-nova-header.js` from release `header-3.2.0-beta.5-6`.
 3. Replace the existing file at its current location, typically
    `/config/www/hacasa-fork/hacasa-nova-header.js`.
 4. Keep panel name `hacasa-nova-header`, the current sidebar entry and current
    settings. Change only the resource cache suffix, e.g.:
 
    ```yaml
-   module_url: /local/hacasa-fork/hacasa-nova-header.js?v=pollen-5
+   module_url: /local/hacasa-fork/hacasa-nova-header.js?v=weather-native-6
    ```
 
 5. Restart Home Assistant if its panel configuration was changed, and hard
@@ -102,9 +102,9 @@ and [Home Assistant's display registry](https://github.com/home-assistant/fronte
 
 No bridge reinstall, new sensor IDs, pollen export or settings import is needed.
 Once native cards work, HaCasa Bridge is no longer needed **for pollen**.
-Do not remove it if `outWarn` still uses its NL Weather/KNMI adapter, or if other
-dashboard entities or automations still depend on it. This update does not
-remove integrations or reconfigure warning sources.
+This build also reads [KNMI warnings directly from NL Weather](WEATHER-WARNINGS.md).
+Check native warning/AQI selections and other entity or automation dependencies
+before removing the bridge. The dashboard never deletes integrations itself.
 This is the same standalone header build as the preceding release,
 not an automatic update of HACS's original `hacasa-nova.js` resource. See
 [the installation guide](HEADER-INDICATORS.md) if a different panel is still
