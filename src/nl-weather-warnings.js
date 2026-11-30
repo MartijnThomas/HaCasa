@@ -1,18 +1,13 @@
 const LEVELS = { yellow: [1, "#ffeb3b"], orange: [2, "#ff9800"], red: [3, "#f44336"] };
 const available = source => source && !["unknown", "unavailable"].includes(source.state);
 const native = entry => entry?.platform === "nl_weather" && entry.translation_key === "weather_alert";
-const bridge = (state, entry) => entry?.platform === "hacasa_bridge" || state?.attributes?.data_source === "KNMI via NL Weather";
 
 export function warningSource(states, entities = {}, preferred, weather) {
   const candidates = Object.values(entities).filter(entry => native(entry) && states[entry.entity_id] && !entry.disabled_by);
-  const selected = states[preferred];
-  if (preferred && selected && !bridge(selected, entities[preferred])) return preferred;
-  const linked = selected?.attributes?.source_entity;
-  if (linked && (native(entities[linked]) || Array.isArray(states[linked]?.attributes?.alerts))) return linked;
+  if (preferred) return preferred;
   const device = entities[weather]?.device_id;
   candidates.sort((left, right) => Number(right.device_id === device && !!device) - Number(left.device_id === device && !!device) || left.entity_id.localeCompare(right.entity_id));
   if (candidates.length) return candidates[0].entity_id;
-  if (preferred) return preferred;
   const dwd = Object.values(entities).find(entry => entry.platform === "dwd_weather_warnings" && entry.translation_key === "current_warning_level" && states[entry.entity_id]);
   return dwd?.entity_id || Object.keys(states).sort().find(id => id.startsWith("sensor.") && states[id].attributes?.warning_count != null && !/vorwarn|advance|prewarn/.test(id)) || null;
 }

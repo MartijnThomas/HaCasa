@@ -15,13 +15,14 @@ test("native groups are auto-discovered and value/level pairs are deduplicated",
   assert.equal(cards(fixture)[0].details[0].name, "Synthetic tree");
 });
 
-test("native data replaces live or deleted bridge selections without an export", () => {
+test("unrecognized sources cannot supply pollen data", () => {
   const fixture = nativeFixture();
-  fixture.states["sensor.old_bridge"] = { entity_id: "sensor.old_bridge", state: "1", attributes: { data_source: "Kleenex Pollen Radar / Scottex", pollen_species: "trees" } };
-  for (const selection of [["sensor.old_bridge"], ["sensor.deleted_bridge"]]) assert.deepEqual(pollenSources(fixture.states, fixture.entities, selection), [fixture.ids.trees, fixture.ids.grass, fixture.ids.weeds]);
-  assert.deepEqual(pollenSources(fixture.states, fixture.entities, []), []);
-  fixture.states["sensor.dwd"] = { entity_id: "sensor.dwd", state: "1", attributes: {} };
-  assert.deepEqual(pollenSources(fixture.states, fixture.entities, ["sensor.dwd"]), ["sensor.dwd"]);
+  const entity_id = "sensor.unrelated";
+  fixture.states[entity_id] = { entity_id, state: "3", attributes: { pollen_species: "trees", state_tomorrow: 3 } };
+  fixture.entities[entity_id] = { entity_id, platform: "unrelated_provider", translation_key: "trees" };
+  assert.deepEqual(pollenSources(fixture.states, fixture.entities, entity_id), []);
+  assert.deepEqual(kleenexStates([fixture.states[entity_id]], fixture.states, fixture.entities, now, "UTC"), []);
+  assert.deepEqual(pollenSources({ [entity_id]: fixture.states[entity_id] }, { [entity_id]: fixture.entities[entity_id] }), []);
 });
 
 test("arbitrary detail species are read from group attributes, without individual entities", () => {
@@ -72,7 +73,7 @@ test("multiple devices never mix groups and a source can be selected without exp
   delete states["sensor.a_grass_level"];
   delete entities["sensor.a_grass_level"];
   assert.deepEqual(kleenexSources(states, entities), [first.ids.trees, first.ids.weeds]);
-  assert.deepEqual(pollenSources(states, entities, undefined, second.ids.trees), [second.ids.trees, second.ids.grass, second.ids.weeds]);
+  assert.deepEqual(pollenSources(states, entities, second.ids.trees), [second.ids.trees, second.ids.grass, second.ids.weeds]);
   assert.deepEqual(kleenexSources(states, entities, "sensor.deleted"), ["sensor.deleted"]);
 });
 

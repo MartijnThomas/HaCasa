@@ -1,7 +1,7 @@
 // "Outside": the weather card for when the background photo already shows the weather and the block next to the greeting
 // says how it feels (config.wxAnim = "outside"). It holds what is worth knowing and shown nowhere else, the most pressing
 // first: an official warning (DWD), pollen while they fly, UV from 3, the air when it is poor; then today's high / low, the
-// wind and sunrise / sunset. The sensors are found by their integration (dwd_weather_warnings, dwd_pollenflug, openuv, an
+// wind and sunrise / sunset. The sensors are found by their integration (nl_weather, kleenex_pollenradar, openuv, an
 // "aqi" sensor); the settings can pick others.
 import { html, nothing } from "lit";
 import { t, locale, timeOpts } from "./i18n.js";
@@ -23,7 +23,7 @@ const byPlatform = (p, platform, tk) => reg(p).find(e => e.platform === platform
 export function outsideSources(p) {
   const c = p.config || {}, hass = p.hass;
   const warn = warningSource(hass.states, hass.entities, c.outWarn, p.home?.weather?.entity_id);
-  const pollen = pollenSources(hass.states, hass.entities, c.outPollen, c.outPollenNative);
+  const pollen = pollenSources(hass.states, hass.entities, c.outPollenNative);
   const uv = c.outUv || byPlatform(p, "openuv", "current_uv_index") || null;
   const aqi = c.outAqi || Object.keys(hass.states).filter(id => id.startsWith("sensor.") && hass.states[id].attributes.device_class === "aqi").sort((a, b) => /u_?s_/.test(b) - /u_?s_/.test(a))[0] || null;
   return { warn, pollen, uv, aqi };
@@ -37,7 +37,7 @@ const warningFailed = (p, src) => src.warn && warningData(st(p, src.warn), Date.
 /** the pollen kinds flying today or tomorrow: [{ name, today, tomorrow }], the strongest first */
 export function pollenToday(p, src) {
   const states = kleenexStates(src.pollen.map(id => st(p, id)), p.hass.states, p.hass.entities, new Date(), p.hass.config?.time_zone);
-  const cards = pollenCards(states, locale(), p.hass.states);
+  const cards = pollenCards(states, locale());
   return cards.length || !src.pollen.length ? cards : [{ name: t("Pollen"), today: null, tomorrow: null, details: [] }];
 }
 /** UV and air quality as numbers (null when unknown); UV falls back to the weather's own index */

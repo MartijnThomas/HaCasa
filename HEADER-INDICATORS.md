@@ -1,10 +1,10 @@
 # Native header sensor readings
 
 The build also supports [direct KNMI warnings via NL Weather](WEATHER-WARNINGS.md),
-with automatic discovery and migration away from HaCasa Bridge.
+with automatic source discovery and ordinary source selection in settings.
 
 The same build now includes [direct Kleenex pollen in Weather info](POLLEN-DISPLAY.md):
-automatic native discovery without a bridge or settings export, three fixed-height
+automatic native discovery, three fixed-height
 cards with vertical detail dividers, species only at moderate/high levels today
 or tomorrow, and short labels without device/provider prefixes.
 

@@ -55,13 +55,12 @@ test("native discovery uses registry metadata and the weather device, not count 
   assert.equal(warningSource(states, registry, "sensor.a", "weather.synthetic"), "sensor.a");
   assert.equal(warningSource({}, registry), null);
 });
-test("bridge migration follows its linked source before another location", () => {
-  const legacy = { state: "1", attributes: { source_entity: "sensor.a", data_source: "KNMI via NL Weather", warning_count: 1 } };
-  assert.equal(warningSource({ ...states, "sensor.bridge": legacy }, registry, "sensor.bridge", "weather.synthetic"), "sensor.a");
-  assert.equal(warningSource(states, registry, "sensor.deleted_bridge", "weather.synthetic"), "sensor.b");
+test("explicit sources are not silently changed when they become unavailable", () => {
+  assert.equal(warningSource(states, registry, "sensor.a", "weather.synthetic"), "sensor.a");
+  assert.equal(warningSource(states, registry, "sensor.missing", "weather.synthetic"), "sensor.missing");
   assert.equal(warningSource({ ...states, "sensor.b": source([], "unavailable") }, registry, undefined, "weather.synthetic"), "sensor.b");
 });
-test("explicit non-bridge sources and DWD fallback remain supported", () => {
+test("explicit sources and DWD weather warning fallback remain supported", () => {
   const dwd = { entity_id: "sensor.dwd", state: "1", attributes: { warning_count: 1, warning_1_name: "DWD Wind", warning_1_level: 2, warning_1_end: "2026-01-10T13:00:00Z" } };
   assert.equal(warningSource({ ...states, "sensor.dwd": dwd }, registry, "sensor.dwd"), "sensor.dwd");
   assert.equal(warningSource({ "sensor.dwd": dwd }, {}), "sensor.dwd");

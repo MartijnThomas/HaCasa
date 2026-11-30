@@ -1,136 +1,55 @@
-# Direct Kleenex pollen in Weather info
+# Kleenex pollen in Weather info
 
-This extends the existing `feature/header-indicators` build of
-`MartijnThomas/HaCasa`, preserving its header readings, panel identity and
-`hacasa_nova_fork` settings. It does not introduce another fork or integration.
+HaCasa reads pollen exclusively from the installed Kleenex Pollen Radar
+integration. No other pollen provider, fixed species catalogue, concentration
+threshold table or manually imported pollen sensor list is used.
 
-## Display rules
+## Sources
 
-- Kleenex totals appear as three cards among the weather figures at the bottom:
-  Trees, Grasses, Weeds (Bomen, Grassen, Kruiden in Dutch). Each card shows
-  today's level and tomorrow's forecast on the left, with elevated species on
-  the right of a vertical divider. Weather cards have a fixed 96px height.
-  Long detail lists scroll within the card (touch, mouse or keyboard focus),
-  so alerts cannot increase card or grid-row height. Long species names use
-  ellipsis with the full name available as a tooltip and accessible label.
-- HaCasa discovers Kleenex directly from Home Assistant's display registry
-  (`platform: kleenex_pollenradar` and group `translation_key`). Renaming
-  sensors or devices does not affect discovery. No bridge, settings export,
-  extra API request, admin-only registry request or location setting is needed.
-- Existing bridge-only selections, including deleted bridge entities, are
-  automatically superseded when native Kleenex sources exist. An explicit
-  non-Kleenex selection still wins; an empty `outPollen` disables pollen.
-- Without native Kleenex, existing bridge discovery and DWD remain fallbacks.
-- Detail species appear only when today **or tomorrow** is moderate/high:
-  normalized values 2 or 3. A low value of 1 remains a real low value; it is
-  not rewritten to zero or marked unavailable to hide the row.
-- Elevated details sort by the worst of today/tomorrow and name within each
-  group. Once both days are low again, the detail disappears automatically.
-- Grouping uses explicit metadata, source summary details, or the existing
-  bridge's Kleenex species names. Unrecognized elevated species get their own
-  card rather than being hidden or assigned an invented group.
-- Labels come from pollen metadata, not the full Home Assistant friendly name.
-  Renaming the device to Pollen or HaCasa Bridge therefore does not add that
-  prefix. Species labels are e.g. Berk and Hazelaar; Poaceae becomes Grassen.
-- Unknown/unavailable totals remain visible with a dash, never a fabricated
-  low level. Missing tomorrow information is also a dash. If explicitly
-  configured sensors no longer exist, a Pollen card with dashes remains visible
-  so the failure does not silently hide the section. An absent group total is
-  not calculated from individual species; it stays unknown.
-- Non-Kleenex pollen integrations retain their existing names and low-level
-  visibility. The compact filtering is specific to recognizable Kleenex data.
+Discovery uses Home Assistant's display registry: platform `kleenex_pollenradar`
+and the Trees, Grass and Weeds group translation keys. Renaming sensors or
+devices does not affect it. Enable the three numeric group sensors for their
+`level`, `details` and dated `forecast` attributes. Individual species sensors
+do not have to be enabled: every species supplied in the group attributes is
+read dynamically, with its group provided by Kleenex.
 
-## Data and source selection
+With multiple devices, automatic mode uses one device sorted by registry ID,
+never combining locations. Choose another device's Trees sensor under
+**Settings → General → Weather info: pollen**. The optional `outPollenNative`
+setting stores that selection; no manual configuration is otherwise required.
+A deleted selection stays unknown until cleared or changed in settings.
+Only native Kleenex sources are accepted. Previous imported pollen lists are
+not read. Missing Kleenex data never causes a switch to another pollen provider.
 
-Enable Kleenex's three numeric group sensors (Trees, Grass, Weeds); they are
-enabled by default upstream. Their `level`, `details` and dated `forecast`
-attributes already include the provider classifications and species forecasts.
-HaCasa reads every species supplied in these group attributes, including when
-individual species entities are disabled. Enabling all individual concentration
-and level sensors is therefore unnecessary. Value/level pairs are deduplicated.
-If only a group level sensor is enabled, its current classification is usable,
-but missing details and tomorrow's forecast are not invented.
+## Display and conversion
 
-Classifications map as follows: `low` → 1, `moderate` → 2,
-`high` / `very-high` → 3, matching the existing card scale. The upstream numeric
-concentrations (whose unit is currently `ppm`) are **never** interpreted as risk
-scores or converted using invented thresholds. Unknown labels stay unknown.
-Tomorrow is matched by its exact date in Home Assistant's configured timezone,
-not by forecast-array position. If the device's date sensor shows a stale or
-unknown current date, today's classification becomes unknown. Unavailable
-sources do not reuse cached attributes as live forecasts.
+- Three total cards: Trees, Grasses, Weeds (Bomen, Grassen, Kruiden in Dutch).
+- Provider levels map to the card scale: low → 1, moderate → 2,
+  high/very-high → 3. Raw concentrations are never treated as risk scores.
+- Only details elevated today or tomorrow appear. They are grouped using the
+  source's metadata, not a local species-name mapping or allowlist. Names come
+  from Kleenex, without the Home Assistant device-name prefix.
+- Match tomorrow by exact date in Home Assistant's configured timezone.
+  A stale date sensor makes today's value unknown. Missing/unknown/unavailable
+  data is a dash, not a fabricated low value. With only a group level sensor,
+  show its current classification without inventing details or a forecast.
+- All weather figure cards have a fixed 96px height. The summary is left of a
+  vertical divider, with elevated details on the right. Long lists scroll
+  internally using touch, mouse or keyboard; long names use ellipsis with a
+  full-name tooltip and accessible text.
 
-For multiple Kleenex devices, automatic mode deterministically uses one device
-(sorted by registry device ID), never combining groups from different locations.
-Choose a different source through **Settings → General → Weather info: pollen**
-(`Instellingen → Algemeen → Weerinfo: pollen` in Dutch). Select the desired
-device's Trees sensor; all three groups are then read from that same device.
-Return to automatic with the first dropdown option. Changing this selector
-clears old `outPollen` imports; no JSON editing is needed. A deleted explicitly
-chosen source stays unknown rather than silently switching location.
+The source contract is documented in
+[Kleenex's sensor implementation](https://github.com/MarcoGos/kleenex_pollenradar/blob/main/custom_components/kleenex_pollenradar/sensor.py).
+Native normalization lives in `src/kleenex-pollen.js`; presentation rules are in
+`src/pollen.js`. Fixtures are synthetic and tests cover arbitrary species,
+timezone boundaries, source isolation, unavailable values, live updates and
+fixed layout at mobile and desktop widths.
 
-Native discovery takes priority over legacy bridge-only imports. A live explicit
-non-Kleenex selection can be reset by choosing automatic in the pollen selector.
-For manual configuration, the optional `outPollenNative` stores a group sensor
-ID; normal use requires no configuration at all.
+## Updating
 
-The fallback works with existing HaCasa Bridge pollen attributes (`pollen_species`,
-`data_source`, `state_tomorrow`). It also accepts explicit `pollen_display_name`,
-`pollen_provider`, `pollen_kind` and `pollen_group` metadata when provided.
-All selected sensor IDs remain in `outPollen`; filtering is reactive in the
-dashboard, not a one-time export. These fallback rules do not create new entities.
-
-The upstream contracts were checked against
-[Kleenex's sensor implementation](https://github.com/MarcoGos/kleenex_pollenradar/blob/main/custom_components/kleenex_pollenradar/sensor.py)
-and [Home Assistant's display registry](https://github.com/home-assistant/frontend/blob/dev/src/data/entity/entity_registry.ts).
-
-## Updating the existing header installation
-
-1. Export HaCasa settings and save your previous JS for rollback.
-2. Download `hacasa-nova-header.js` from release `header-3.2.0-beta.5-6`.
-3. Replace the existing file at its current location, typically
-   `/config/www/hacasa-fork/hacasa-nova-header.js`.
-4. Keep panel name `hacasa-nova-header`, the current sidebar entry and current
-   settings. Change only the resource cache suffix, e.g.:
-
-   ```yaml
-   module_url: /local/hacasa-fork/hacasa-nova-header.js?v=weather-native-6
-   ```
-
-5. Restart Home Assistant if its panel configuration was changed, and hard
-   reload HaCasa or open a fresh private window. Open Weather info.
-
-No bridge reinstall, new sensor IDs, pollen export or settings import is needed.
-Once native cards work, HaCasa Bridge is no longer needed **for pollen**.
-This build also reads [KNMI warnings directly from NL Weather](WEATHER-WARNINGS.md).
-Check native warning/AQI selections and other entity or automation dependencies
-before removing the bridge. The dashboard never deletes integrations itself.
-This is the same standalone header build as the preceding release,
-not an automatic update of HACS's original `hacasa-nova.js` resource. See
-[the installation guide](HEADER-INDICATORS.md) if a different panel is still
-being loaded. Rollback by restoring the previous JS and resource URL.
-
-## Validation
-
-`npm test` covers native schema normalization, concentration-vs-risk separation,
-arbitrary species, missing/stale dates, timezone boundaries, device isolation,
-source selection, bridge migration and fallback, alongside compact totals,
-today/tomorrow alerts, short metadata labels,
-missing values, detail ordering, recovery and compatibility with other pollen
-integrations, alongside existing air-quality/header rules.
-
-`npm run test:browser` checks the actual built header panel at 390px and 1280px:
-three automatically discovered low total cards, live expansion for a moderate
-detail inside its group, a high forecast only tomorrow, recovery, and an
-unavailable total that stays visible. It also checks a nine-species alert list,
-unchanged card height, a vertical divider, no horizontal overflow and keyboard
-scrolling at both widths. It verifies labels without device/provider
-prefixes. Native browser fixtures contain no bridge entities, use upstream-shaped
-attributes, and verify that deleted bridge imports need no re-import. Ordinary
-settings tests verify source selection and persistence. Existing header layout,
-registration and settings tests remain active.
-
-The native adapter is in `src/kleenex-pollen.js`, the display rules are in
-`src/pollen.js`; `src/outside.js` has small
-hooks for the popup and weather-card summary. This keeps future Coasting merges
-small. The underlying ILM, AQI, Kleenex and NL Weather values are unchanged.
+Download release `header-3.2.0-beta.5-7` and replace your existing
+`hacasa-nova-header.js` at its current location. Keep the panel identity and
+settings. Change the resource cache suffix to `?v=native-clean-7`, restart
+Home Assistant if panel YAML changed and hard-refresh the browser. Keep Kleenex
+installed. See [KNMI warning support](WEATHER-WARNINGS.md) for the other weather
+source. Restore the previous JS/resource URL to roll back.

@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 for (const width of [390, 1280]) {
-  test(`native warnings update and expire without a bridge at ${width}px`, async ({ page }) => {
+  test(`native warnings update and expire at ${width}px`, async ({ page }) => {
     await page.clock.install();
     await page.setViewportSize({ width, height: 1000 });
     await page.goto("/tests/header.html");
@@ -10,7 +10,7 @@ for (const width of [390, 1280]) {
       const panel = window.panel, entity_id = "sensor.synthetic_knmi";
       const alert = code => ({ code, headline: "KNMI Windstoten", description: "Pas op voor wind.", details: "Synthetic warning details.", onset: new Date(Date.now() - 3600000).toISOString(), expires: new Date(Date.now() + 10000).toISOString() });
       panel.hass = { ...panel.hass, entities: { ...panel.hass.entities, [entity_id]: { entity_id, platform: "nl_weather", translation_key: "weather_alert", device_id: "synthetic_device" } }, states: { ...panel.hass.states, [entity_id]: { entity_id, state: "Windstoten", attributes: { alert_count: 3, alerts: [alert("yellow"), alert("orange"), alert("red")] } } } };
-      panel.userConfig = { ...panel.userConfig, wxAnim: "outside", outWarn: "sensor.deleted_bridge", home: { ...panel.userConfig.home, weather: "weather.home" } };
+      panel.userConfig = { ...panel.userConfig, wxAnim: "outside", home: { ...panel.userConfig.home, weather: "weather.home" } };
       panel.applyConfig();
       panel.addEventListener("hass-more-info", event => { window.warningInfoEntity = event.detail.entityId; });
       await panel.updateComplete;

@@ -5,6 +5,7 @@ const groupOf = entry => entry?.platform === "kleenex_pollenradar" && GROUPS.fin
 const level = value => typeof value === "string" && Object.hasOwn(LEVELS, value) ? LEVELS[value] : null;
 
 export function kleenexSources(states, entities = {}, preferred) {
+  if (preferred && entities[preferred] && !groupOf(entities[preferred])) return [];
   const entries = Object.values(entities).filter(entry => groupOf(entry) && states[entry.entity_id] && !entry.disabled_by);
   if (preferred && !entries.some(entry => entry.entity_id === preferred)) return [preferred];
   const device = preferred ? entities[preferred]?.device_id : entries.map(entry => entry.device_id || "").sort()[0];
@@ -21,7 +22,7 @@ export function kleenexStates(selected, states, entities = {}, now = new Date(),
   return selected.flatMap(state => {
     if (!state) return [];
     const entry = entities[state.entity_id], group = groupOf(entry);
-    if (!group) return [state];
+    if (!group) return [];
     const attributes = state.attributes || {};
     const dateEntry = Object.values(entities).find(candidate => candidate.platform === "kleenex_pollenradar" && candidate.device_id === entry.device_id && candidate.translation_key === "date");
     const current = available(state) && (!dateEntry || states[dateEntry.entity_id]?.state === today);

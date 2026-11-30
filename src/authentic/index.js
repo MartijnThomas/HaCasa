@@ -1,6 +1,6 @@
 // "Authentic Weather" for the weather card (config.wxText): the blunt
 // one-liners of the GlassHome Authentic Weather widget (the files next to this one, taken over unchanged), with an optional
-// family-friendly set. Only this bridge is HaCasa's own.
+// family-friendly set. Only this adapter is HaCasa's own.
 import { weatherEntries, localize } from "./entries.ts";
 import { toFamilyFriendly } from "./entries-mild.ts";
 
