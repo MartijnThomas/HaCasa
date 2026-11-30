@@ -8,7 +8,11 @@ This extends the existing `feature/header-indicators` build of
 
 - Kleenex totals appear as three cards among the weather figures at the bottom:
   Trees, Grasses, Weeds (Bomen, Grassen, Kruiden in Dutch). Each card shows
-  today's level and tomorrow's forecast, with elevated species beneath it.
+  today's level and tomorrow's forecast on the left, with elevated species on
+  the right of a vertical divider. Weather cards have a fixed 96px height.
+  Long detail lists scroll within the card (touch, mouse or keyboard focus),
+  so alerts cannot increase card or grid-row height. Long species names use
+  ellipsis with the full name available as a tooltip and accessible label.
 - If `outPollen` is absent, bridge sensors are discovered automatically from
   their pollen metadata. An explicit selection takes precedence; an empty
   selection disables pollen. No API calls or new integrations are needed.
@@ -40,14 +44,14 @@ dashboard, not a one-time export. Keep desired Kleenex detail sensors enabled.
 ## Updating the existing header installation
 
 1. Export HaCasa settings and save your previous JS for rollback.
-2. Download `hacasa-nova-header.js` from release `header-3.2.0-beta.5-3`.
+2. Download `hacasa-nova-header.js` from release `header-3.2.0-beta.5-4`.
 3. Replace the existing file at its current location, typically
    `/config/www/hacasa-fork/hacasa-nova-header.js`.
 4. Keep panel name `hacasa-nova-header`, the current sidebar entry and current
    settings. Change only the resource cache suffix, e.g.:
 
    ```yaml
-   module_url: /local/hacasa-fork/hacasa-nova-header.js?v=pollen-3
+   module_url: /local/hacasa-fork/hacasa-nova-header.js?v=pollen-4
    ```
 
 5. Restart Home Assistant if its panel configuration was changed, and hard
@@ -72,7 +76,9 @@ integrations, alongside existing air-quality/header rules.
 `npm run test:browser` checks the actual built header panel at 390px and 1280px:
 three automatically discovered low total cards, live expansion for a moderate
 detail inside its group, a high forecast only tomorrow, recovery, and an
-unavailable total that stays visible. It verifies labels without device/provider
+unavailable total that stays visible. It also checks a nine-species alert list,
+unchanged card height, a vertical divider, no horizontal overflow and keyboard
+scrolling at both widths. It verifies labels without device/provider
 prefixes. Existing header layout, registration and settings tests remain active.
 
 The implementation is isolated in `src/pollen.js`; `src/outside.js` has small

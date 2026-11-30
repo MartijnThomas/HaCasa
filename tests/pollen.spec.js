@@ -33,9 +33,11 @@ for (const width of [390, 1280]) {
     await expect(titles).toHaveText(["Pollen · Bomen", "Pollen · Grassen", "Pollen · Kruiden"]);
     await expect(table).not.toContainText("Kleenex");
     await expect(table).not.toContainText("Pollen trees");
+    const initialHeight = await table.locator(".pollen-card").first().evaluate(card => card.getBoundingClientRect().height);
     await page.evaluate(() => window.setState("2", "sensor.synthetic_berk"));
     await expect(table.locator(".pollen-detail strong")).toHaveText(["Berk"]);
-    await expect(table.locator(".pollen-card").first().locator(".pollen-detail")).toContainText("vandaag: matig");
+    await expect(table.locator(".pollen-card").first().locator(".pollen-detail small")).toHaveAttribute("aria-label", /vandaag matig/);
+    expect(await table.locator(".pollen-card").first().evaluate(card => card.getBoundingClientRect().height)).toBe(initialHeight);
     await page.evaluate(async () => {
       const panel = window.panel;
       const original = panel.hass.states["sensor.synthetic_berk"];
@@ -63,6 +65,32 @@ for (const width of [390, 1280]) {
     await page.evaluate(() => window.setState("unavailable", "sensor.synthetic_trees"));
     await expect(table.locator(".pollen-card").first().locator("b")).toHaveText("—");
     await expect(titles).toHaveCount(3);
+    await page.evaluate(async () => {
+      const panel = window.panel;
+      const original = panel.hass.states["sensor.synthetic_hazelaar"];
+      const states = { ...panel.hass.states };
+      for (const species of ["Hazelaar", "Iep", "Pijnboom", "Els", "Populier", "Eik", "Plataan", "Berk", "Cipres"]) {
+        const entity_id = `sensor.synthetic_${species.toLowerCase()}`;
+        states[entity_id] = { ...original, entity_id, state: "2", attributes: { ...original.attributes, pollen_species: species } };
+      }
+      panel.hass = { ...panel.hass, states };
+      await panel.updateComplete;
+    });
+    const card = table.locator(".pollen-card").first();
+    await expect(card.locator(".pollen-detail")).toHaveCount(9);
+    expect(await card.evaluate(element => element.getBoundingClientRect().height)).toBe(initialHeight);
+    const layout = await card.locator(".pollen-details").evaluate(element => ({
+      scrolls: element.scrollHeight > element.clientHeight,
+      borderLeft: getComputedStyle(element).borderLeftWidth,
+      borderTop: getComputedStyle(element).borderTopWidth,
+      fits: element.scrollWidth <= element.clientWidth,
+    }));
+    expect(layout).toEqual({ scrolls: true, borderLeft: "1px", borderTop: "0px", fits: true });
+    expect(await card.locator(".pollen-summary").evaluate(element => element.scrollHeight <= element.clientHeight)).toBe(true);
+    await card.locator(".pollen-details").focus();
+    await page.keyboard.press("End");
+    await expect.poll(() => card.locator(".pollen-details").evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+    await table.screenshot({ path: `test-results/pollen-scroll-${width}.png` });
   });
 }
 

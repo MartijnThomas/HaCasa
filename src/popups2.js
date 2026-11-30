@@ -100,9 +100,13 @@ export function weatherPopup(p, pop, ui) {
     ${!hourly.length && !dfc.length ? html`<div class="sub">${pop.loading ? t("Laden…") : t("Geen verwachting beschikbaar")}</div>` : nothing}
     ${kpis.length || pollen.length ? html`<div class="wkpi">${kpis.map(k => html`<div data-sec=${`kpi-${k.k}`}><b>${k.v}<small>${k.u}</small></b><span>${k.n}</span></div>`)}
       ${pollen.map((card, index) => html`<div class="pollen-card" data-sec=${index === 0 ? "pollen" : `pollen-${index}`}>
-        <b class=${card.today >= 1.5 ? "hot" : ""}>${POLLEN_WORD(card.today)}</b><span class="pollen-title">${t("Pollen")} · ${card.name}</span>
-        <p class="pollen-forecast">${t("morgen")}: <em class=${card.tomorrow >= 1.5 ? "hot" : ""}>${POLLEN_WORD(card.tomorrow)}</em></p>
-        ${card.details.map(detail => html`<p class="pollen-detail"><strong>${detail.name}</strong><small>${t("vandaag")}: <em class=${detail.today >= 1.5 ? "hot" : ""}>${POLLEN_WORD(detail.today)}</em> · ${t("morgen")}: <em class=${detail.tomorrow >= 1.5 ? "hot" : ""}>${POLLEN_WORD(detail.tomorrow)}</em></small></p>`)}
+        <div class="pollen-summary"><b class=${card.today >= 1.5 ? "hot" : ""}>${POLLEN_WORD(card.today)}</b><span class="pollen-title">${t("Pollen")} · ${card.name}</span>
+          <p class="pollen-forecast">${t("morgen")}: <em class=${card.tomorrow >= 1.5 ? "hot" : ""}>${POLLEN_WORD(card.tomorrow)}</em></p>
+        </div>
+        ${card.details.length ? html`<div class="pollen-details" tabindex="0" role="region" aria-label=${`${t("Pollen")} · ${card.name}`}>
+          <small class="pollen-days">${t("vandaag")} · ${t("morgen")}</small>
+          ${card.details.map(detail => html`<p class="pollen-detail"><strong title=${detail.name}>${detail.name}</strong><small aria-label=${`${detail.name}: ${t("vandaag")} ${POLLEN_WORD(detail.today)}, ${t("morgen")} ${POLLEN_WORD(detail.tomorrow)}`}><em class=${detail.today >= 1.5 ? "hot" : ""}>${POLLEN_WORD(detail.today)}</em> · <em class=${detail.tomorrow >= 1.5 ? "hot" : ""}>${POLLEN_WORD(detail.tomorrow)}</em></small></p>`)}
+        </div>` : nothing}
       </div>`)}
     </div>` : nothing}`, "wxsky");
 }
@@ -246,14 +250,20 @@ export const popup2Styles = `
   .popup .wd .range{height:5px;border-radius:3px;background:rgba(255,255,255,.12);position:relative}
   .popup .wd .range i{position:absolute;top:0;height:100%;border-radius:3px;background:linear-gradient(90deg,#7db8ff,#f2b63a)}
   .popup .wd em{font-style:normal;font-size:10px;color:#9cc7ff;text-align:right}
-  .popup .wkpi{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:14px}
-  .popup .wkpi>div{padding:10px 12px;border-radius:var(--r-sm);background:rgba(255,255,255,.08);border:1px solid var(--line);min-width:0}
+  .popup .wkpi{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:96px;gap:4px;margin-top:14px}
+  .popup .wkpi>div{box-sizing:border-box;padding:10px 12px;border-radius:var(--r-sm);background:rgba(255,255,255,.08);border:1px solid var(--line);min-width:0;min-height:0}
+  .popup .pollen-card{display:flex;gap:8px;overflow:hidden}
+  .popup .pollen-summary{flex:1;min-width:0;overflow:hidden}
+  .popup .wkpi .pollen-title{display:block;font-size:9px;letter-spacing:.4px;line-height:1.4;overflow-wrap:anywhere}
+  .popup .pollen-details{flex:1;min-width:0;min-height:0;border-left:1px solid var(--line);padding-left:8px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
+  .popup .pollen-details:focus-visible{outline:1px solid var(--fg-2);outline-offset:-1px}
+  .popup .pollen-days{display:block;font-size:9px;line-height:1.3;color:var(--fg-3)}
   .popup .pollen-card .hot{color:#ffd27a}
   .popup .pollen-card p{margin:6px 0 0;font-size:11px;color:var(--fg-3)}
+  .popup .pollen-card .pollen-forecast{margin-top:4px;font-size:9px;line-height:1.25}
   .popup .pollen-card em{font-style:normal}
-  .popup .pollen-card .pollen-detail{border-top:1px solid var(--line);padding-top:8px}
-  .popup .pollen-detail strong{display:block;color:var(--fg-2);font-size:12px}
-  .popup .pollen-detail small{display:block;margin-top:3px;line-height:1.6}
+  .popup .pollen-detail strong{display:block;color:var(--fg-2);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .popup .pollen-detail small{display:block;margin-top:2px;line-height:1.4;font-size:9px}
   .popup .wkpi b{display:block;font-size:18px;font-weight:700;letter-spacing:-.3px;white-space:nowrap}
   .popup .wkpi b small{font-size:11px;font-weight:600;color:var(--fg-3);margin-left:4px;letter-spacing:0}
   .popup .wkpi span{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--fg-3);font-weight:700}
