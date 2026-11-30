@@ -19,21 +19,23 @@ for (const width of [390, 1280]) {
         };
       }
       panel.userConfig = {
-        ...panel.userConfig, wxAnim: "outside", outPollen: Object.keys(states),
+        ...panel.userConfig, wxAnim: "outside",
         home: { ...panel.userConfig.home, weather: "weather.home" },
       };
+      delete panel.userConfig.outPollen;
       panel.applyConfig();
       panel.hass = { ...panel.hass, states: { ...panel.hass.states, ...states } };
       await panel.updateComplete;
       panel.openPopup({ type: "weather" });
     });
-    const table = page.locator(".popup .pollen");
-    await expect(table.locator("span")).toHaveText(["Bomen", "Grassen", "Kruiden"]);
+    const table = page.locator(".popup .wkpi");
+    const titles = table.locator(".pollen-title");
+    await expect(titles).toHaveText(["Pollen · Bomen", "Pollen · Grassen", "Pollen · Kruiden"]);
     await expect(table).not.toContainText("Kleenex");
     await expect(table).not.toContainText("Pollen trees");
     await page.evaluate(() => window.setState("2", "sensor.synthetic_berk"));
-    await expect(table.locator("span")).toHaveText(["Bomen", "Grassen", "Kruiden", "Berk"]);
-    await expect(table.locator("b").last()).toHaveText("matig");
+    await expect(table.locator(".pollen-detail strong")).toHaveText(["Berk"]);
+    await expect(table.locator(".pollen-card").first().locator(".pollen-detail")).toContainText("vandaag: matig");
     await page.evaluate(async () => {
       const panel = window.panel;
       const original = panel.hass.states["sensor.synthetic_berk"];
@@ -43,8 +45,8 @@ for (const width of [390, 1280]) {
       };
       await panel.updateComplete;
     });
-    await expect(table.locator("span")).toHaveText(["Bomen", "Grassen", "Kruiden", "Berk"]);
-    await expect(table.locator("em").last()).toHaveText("hoog");
+    await expect(table.locator(".pollen-detail strong")).toHaveText(["Berk"]);
+    await expect(table.locator(".pollen-detail em").last()).toHaveText("hoog");
     await table.screenshot({ path: `test-results/pollen-alert-${width}.png` });
     await page.evaluate(async () => {
       const panel = window.panel;
@@ -55,7 +57,34 @@ for (const width of [390, 1280]) {
       };
       await panel.updateComplete;
     });
-    await expect(table.locator("span")).toHaveText(["Bomen", "Grassen", "Kruiden"]);
+    await expect(titles).toHaveText(["Pollen · Bomen", "Pollen · Grassen", "Pollen · Kruiden"]);
+    await expect(table.locator(".pollen-detail")).toHaveCount(0);
     await table.screenshot({ path: `test-results/pollen-low-${width}.png` });
+    await page.evaluate(() => window.setState("unavailable", "sensor.synthetic_trees"));
+    await expect(table.locator(".pollen-card").first().locator("b")).toHaveText("—");
+    await expect(titles).toHaveCount(3);
   });
 }
+
+test("missing configured sources stay visible as unknown and an empty selection disables pollen", async ({ page }) => {
+  await page.goto("/tests/header.html");
+  await page.waitForFunction(() => window.panel?.home);
+  await page.evaluate(async () => {
+    const panel = window.panel;
+    panel.userConfig = { ...panel.userConfig, outPollen: ["sensor.no_longer_exists"], home: { ...panel.userConfig.home, weather: "weather.home" } };
+    panel.applyConfig();
+    await panel.updateComplete;
+    panel.openPopup({ type: "weather" });
+  });
+  const cards = page.locator(".popup .pollen-card");
+  await expect(cards).toHaveCount(1);
+  await expect(cards.locator("b")).toHaveText("—");
+  await expect(cards).not.toContainText("laag");
+  await page.evaluate(async () => {
+    const panel = window.panel;
+    panel.userConfig = { ...panel.userConfig, outPollen: [] };
+    panel.applyConfig();
+    await panel.updateComplete;
+  });
+  await expect(cards).toHaveCount(0);
+});

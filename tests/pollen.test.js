@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pollenLabel, pollenRows } from "../src/pollen.js";
+import { pollenLabel, pollenRows, pollenCards, pollenSources } from "../src/pollen.js";
 
 const make = (species, today = 1, tomorrow = 1) => ({
   entity_id: `sensor.synthetic_${species}`, state: String(today),
@@ -11,6 +11,43 @@ const make = (species, today = 1, tomorrow = 1) => ({
   },
 });
 const totals = () => [make("weeds"), make("trees"), make("grass")];
+
+test("bridge sources are discovered without a settings import, but explicit selections win", () => {
+  const state = make("trees");
+  const states = { [state.entity_id]: state };
+  assert.deepEqual(pollenSources(states, {}), [state.entity_id]);
+  assert.deepEqual(pollenSources(states, {}, []), []);
+  assert.deepEqual(pollenSources(states, {}, ["sensor.chosen"]), ["sensor.chosen"]);
+  assert.deepEqual(pollenSources({ "sensor.dwd": {} }, { dwd: { platform: "dwd_pollenflug", entity_id: "sensor.dwd" } }), ["sensor.dwd"]);
+});
+
+test("three cards contain only elevated details in their respective groups", () => {
+  const cards = pollenCards([...totals(), make("Berk", 2), make("Poaceae", 1, 3), make("Ambrosia", 3), make("Hazelaar")], "nl");
+  assert.deepEqual(cards.map(card => card.name), ["Bomen", "Grassen", "Kruiden"]);
+  assert.deepEqual(cards.map(card => card.details.map(detail => detail.name)), [["Berk"], ["Grassen"], ["Ambrosia"]]);
+  assert.equal(pollenCards([...totals(), make("Berk")], "nl")[0].details.length, 0);
+});
+
+test("missing totals and unavailable values never become low", () => {
+  const cards = pollenCards([make("trees", "unavailable"), make("grass", "unknown"), make("weeds", 1, null)], "nl");
+  assert.deepEqual(cards.map(card => card.today), [null, null, 1]);
+  assert.deepEqual(cards.map(card => card.tomorrow), [null, null, null]);
+  const orphan = pollenCards([make("Berk", 1, 3)], "nl")[0];
+  assert.equal(orphan.name, "Bomen");
+  assert.equal(orphan.today, null);
+  assert.equal(orphan.details[0].tomorrow, 3);
+});
+
+test("source details and explicit metadata support new species without dropping unknown kinds", () => {
+  const total = make("trees");
+  total.attributes.source_entity = "sensor.source";
+  const sources = { "sensor.source": { attributes: { details: [{ name: "New tree" }] } } };
+  assert.equal(pollenCards([total, make("New tree", 2)], "nl", sources)[0].details[0].name, "New tree");
+  const explicit = make("Different", 2);
+  explicit.attributes.pollen_group = "weeds";
+  assert.equal(pollenCards([explicit], "nl")[0].name, "Kruiden");
+  assert.equal(pollenCards([make("Unrecognized", 2)], "nl")[0].name, "Unrecognized");
+});
 
 test("low pollen shows only the three totals in fixed order", () => {
   assert.deepEqual(pollenRows([...totals(), make("Berk"), make("Hazelaar")], "nl").map(row => row.name), ["Bomen", "Grassen", "Kruiden"]);

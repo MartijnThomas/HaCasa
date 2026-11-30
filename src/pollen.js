@@ -8,6 +8,49 @@ const number = value => value == null || value === "" || typeof value === "boole
 const kleenex = state => state.attributes?.pollen_provider === "kleenex_pollenradar"
   || state.attributes?.data_source === "Kleenex Pollen Radar / Scottex";
 
+export function pollenSources(states, entities, selection) {
+  if (Array.isArray(selection)) return selection;
+  const bridge = Object.values(states).filter(state => state.entity_id?.startsWith("sensor.") && kleenex(state) && state.attributes.pollen_species).map(state => state.entity_id);
+  return bridge.length ? bridge : Object.values(entities || {}).filter(entity => entity.platform === "dwd_pollenflug" && states[entity.entity_id]).map(entity => entity.entity_id);
+}
+
+export function pollenCards(states, language = "en", allStates = {}) {
+  const labels = GROUP_NAMES[language.split(/[-_]/)[0]] || GROUP_NAMES.en;
+  const speciesGroups = new Map();
+  const legacy = {
+    trees: ["hazelaar", "iep", "pijnboom", "els", "populier", "eik", "plataan", "berk", "cipres"],
+    grass: ["poaceae"], weeds: ["bijvoet", "ganzevoet", "ganzenvoet", "ambrosia", "brandnetel"],
+  };
+  for (const group of GROUPS) for (const species of legacy[group]) speciesGroups.set(species, group);
+  for (const state of states.filter(Boolean)) {
+    const attributes = state.attributes || {};
+    const group = attributes.pollen_group || attributes.pollen_species;
+    if (!GROUPS.includes(group)) continue;
+    const source = allStates[attributes.source_entity];
+    const details = source?.attributes?.details;
+    if (Array.isArray(details)) for (const detail of details) if (detail.name) speciesGroups.set(String(detail.name).toLowerCase(), group);
+  }
+  const totals = new Map(), details = [];
+  for (const state of states) {
+    if (!state) continue;
+    const attributes = state.attributes || {};
+    const species = String(attributes.pollen_species || "");
+    const group = attributes.pollen_group || (GROUPS.includes(species) ? species : speciesGroups.get(species.toLowerCase()));
+    const row = { name: pollenLabel(state, language), today: valid(state) ? number(state.state) : null, tomorrow: valid(state) ? number(attributes.state_tomorrow) : null, details: [] };
+    if (kleenex(state) && (attributes.pollen_kind === "total" || (!attributes.pollen_kind && GROUPS.includes(species)))) {
+      totals.set(group, { ...row, name: labels[group] || row.name, group });
+    } else if (kleenex(state)) {
+      if (row.today >= 2 || row.tomorrow >= 2) details.push({ ...row, group });
+    } else if (row.today > 0 || row.tomorrow > 0) details.push(row);
+  }
+  details.sort((left, right) => Math.max(right.today ?? 0, right.tomorrow ?? 0) - Math.max(left.today ?? 0, left.tomorrow ?? 0) || left.name.localeCompare(right.name, language));
+  for (const row of details) {
+    if (row.group && !totals.has(row.group)) totals.set(row.group, { name: labels[row.group], group: row.group, today: null, tomorrow: null, details: [] });
+    if (totals.has(row.group)) totals.get(row.group).details.push(row);
+  }
+  return [...GROUPS.filter(group => totals.has(group)).map(group => totals.get(group)), ...details.filter(row => !totals.has(row.group))];
+}
+
 export function pollenLabel(state, language = "en") {
   const attributes = state.attributes || {};
   if (typeof attributes.pollen_display_name === "string" && attributes.pollen_display_name.trim()) return attributes.pollen_display_name.trim();

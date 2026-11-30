@@ -8,7 +8,7 @@ import { t, locale, timeOpts } from "./i18n.js";
 import { num, unavailable } from "./util.js";
 import { pressDir, wxDays } from "./cards.js";
 import { wxIcon, nightAt, nightCond } from "./sky.js";
-import { pollenLabel, pollenRows } from "./pollen.js";
+import { pollenLabel, pollenCards, pollenSources } from "./pollen.js";
 
 const hm = d => d.toLocaleTimeString(locale(), timeOpts());
 const st = (p, id) => (id && p.hass.states[id]) || null;
@@ -22,7 +22,7 @@ export function outsideSources(p) {
   const c = p.config || {}, hass = p.hass;
   const warn = c.outWarn || byPlatform(p, "dwd_weather_warnings", "current_warning_level")
     || Object.keys(hass.states).find(id => id.startsWith("sensor.") && hass.states[id].attributes.warning_count != null && !/vorwarn|advance|prewarn/.test(id)) || null;
-  const pollen = c.outPollen?.length ? c.outPollen : reg(p).filter(e => e.platform === "dwd_pollenflug" && hass.states[e.entity_id]).map(e => e.entity_id);
+  const pollen = pollenSources(hass.states, hass.entities, c.outPollen);
   const uv = c.outUv || byPlatform(p, "openuv", "current_uv_index") || null;
   const aqi = c.outAqi || Object.keys(hass.states).filter(id => id.startsWith("sensor.") && hass.states[id].attributes.device_class === "aqi").sort((a, b) => /u_?s_/.test(b) - /u_?s_/.test(a))[0] || null;
   return { warn, pollen, uv, aqi };
@@ -41,7 +41,8 @@ export function warnings(s) {
 }
 /** the pollen kinds flying today or tomorrow: [{ name, today, tomorrow }], the strongest first */
 export function pollenToday(p, src) {
-  return pollenRows(src.pollen.map(id => st(p, id)), locale());
+  const cards = pollenCards(src.pollen.map(id => st(p, id)), locale(), p.hass.states);
+  return cards.length || !src.pollen.length ? cards : [{ name: t("Pollen"), today: null, tomorrow: null, details: [] }];
 }
 /** UV and air quality as numbers (null when unknown); UV falls back to the weather's own index */
 export function uvAqi(p, src, w) {
