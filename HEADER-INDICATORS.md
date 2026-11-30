@@ -1,5 +1,9 @@
 # Native header sensor readings
 
+The same build now includes [compact Kleenex pollen in Weather info](POLLEN-DISPLAY.md):
+three totals, detail species only at moderate/high levels today or tomorrow,
+and short labels without device/provider prefixes.
+
 CO₂ and other numeric readings are implemented through the same home/room model
 and temperature-header rendering as the existing temperature and humidity. They
 are ordinary text spans in the same array, with the same separators, colour,

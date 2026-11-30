@@ -8,6 +8,7 @@ import { t, locale, timeOpts } from "./i18n.js";
 import { num, unavailable } from "./util.js";
 import { pressDir, wxDays } from "./cards.js";
 import { wxIcon, nightAt, nightCond } from "./sky.js";
+import { pollenLabel, pollenRows } from "./pollen.js";
 
 const hm = d => d.toLocaleTimeString(locale(), timeOpts());
 const st = (p, id) => (id && p.hass.states[id]) || null;
@@ -40,8 +41,7 @@ export function warnings(s) {
 }
 /** the pollen kinds flying today or tomorrow: [{ name, today, tomorrow }], the strongest first */
 export function pollenToday(p, src) {
-  return src.pollen.map(id => st(p, id)).filter(ok).map(s => ({ name: s.attributes.friendly_name || s.entity_id, today: num(s.state) ?? 0, tomorrow: num(s.attributes.state_tomorrow) ?? 0 }))
-    .filter(x => x.today > 0 || x.tomorrow > 0).sort((x, y) => y.today - x.today || y.tomorrow - x.tomorrow);
+  return pollenRows(src.pollen.map(id => st(p, id)), locale());
 }
 /** UV and air quality as numbers (null when unknown); UV falls back to the weather's own index */
 export function uvAqi(p, src, w) {
@@ -50,7 +50,7 @@ export function uvAqi(p, src, w) {
 }
 export const untilText = d => { const tom = new Date(); tom.setDate(tom.getDate() + 1); return d.toDateString() === new Date().toDateString() ? hm(d) : d.toDateString() === tom.toDateString() ? `${t("morgen")} ${hm(d)}` : d.toLocaleDateString(locale(), { weekday: "short" }) + " " + hm(d); };
 
-export const POLLEN_WORD = v => v >= 2.5 ? t("hoog") : v >= 1.5 ? t("matig") : t("laag");
+export const POLLEN_WORD = v => v == null ? "—" : v >= 2.5 ? t("hoog") : v >= 1.5 ? t("matig") : t("laag");
 export const UV_WORD = v => v >= 11 ? t("extreem") : v >= 8 ? t("zeer hoog") : v >= 6 ? t("hoog") : v >= 3 ? t("matig") : t("laag");
 export const AQI_WORD = v => v > 150 ? t("ongezond") : v > 100 ? t("bedenkelijk") : v > 50 ? t("matig") : t("goed");
 
@@ -59,7 +59,7 @@ function facts(p, w, src) {
   const out = [], hass = p.hass, a = w?.attributes || {};
   // pollen: the strongest kind flying today
   const pol = src.pollen.map(id => st(p, id)).filter(ok).map(s => ({ s, v: num(s.state) ?? 0 })).sort((x, y) => y.v - x.v)[0];
-  if (pol && pol.v > 0) out.push({ k: "pollen", icon: "mdi:flower-pollen-outline", label: t("Pollen"), value: `${pol.s.attributes.friendly_name || ""} · ${POLLEN_WORD(pol.v)}`, hot: pol.v >= 1.5 });
+  if (pol && pol.v > 0) out.push({ k: "pollen", icon: "mdi:flower-pollen-outline", label: t("Pollen"), value: `${pollenLabel(pol.s, locale())} · ${POLLEN_WORD(pol.v)}`, hot: pol.v >= 1.5 });
   const uvs = st(p, src.uv), uv = ok(uvs) ? num(uvs.state) : num(a.uv_index);
   if (uv != null && uv >= 3) out.push({ k: "uv", icon: "mdi:sun-wireless-outline", label: "UV", value: `${Math.round(uv)} · ${UV_WORD(uv)}`, hot: uv >= 6 });
   const aqs = st(p, src.aqi), aqi = ok(aqs) ? num(aqs.state) : null;
