@@ -1,3 +1,5 @@
+import { kleenexSources } from "./kleenex-pollen.js";
+
 const GROUPS = ["trees", "grass", "weeds"];
 const GROUP_NAMES = {
   nl: { trees: "Bomen", grass: "Grassen", weeds: "Kruiden", poaceae: "Grassen" },
@@ -8,7 +10,12 @@ const number = value => value == null || value === "" || typeof value === "boole
 const kleenex = state => state.attributes?.pollen_provider === "kleenex_pollenradar"
   || state.attributes?.data_source === "Kleenex Pollen Radar / Scottex";
 
-export function pollenSources(states, entities, selection) {
+export function pollenSources(states, entities = {}, selection, preferred) {
+  if (Array.isArray(selection) && !selection.length && !preferred) return [];
+  const selected = Array.isArray(selection) ? selection : [];
+  const native = kleenexSources(states, entities, preferred || selected.find(id => entities[id]?.platform === "kleenex_pollenradar"));
+  const manual = selected.some(id => states[id] && !kleenex(states[id]) && entities[id]?.platform !== "kleenex_pollenradar" && entities[id]?.platform !== "hacasa_bridge");
+  if (native.length && (preferred || !manual)) return native;
   if (Array.isArray(selection)) return selection;
   const bridge = Object.values(states).filter(state => state.entity_id?.startsWith("sensor.") && kleenex(state) && state.attributes.pollen_species).map(state => state.entity_id);
   return bridge.length ? bridge : Object.values(entities || {}).filter(entity => entity.platform === "dwd_pollenflug" && states[entity.entity_id]).map(entity => entity.entity_id);
@@ -36,7 +43,7 @@ export function pollenCards(states, language = "en", allStates = {}) {
     const attributes = state.attributes || {};
     const species = String(attributes.pollen_species || "");
     const group = attributes.pollen_group || (GROUPS.includes(species) ? species : speciesGroups.get(species.toLowerCase()));
-    const row = { name: pollenLabel(state, language), today: valid(state) ? number(state.state) : null, tomorrow: valid(state) ? number(attributes.state_tomorrow) : null, details: [] };
+    const row = { name: pollenLabel(state, language), today: valid(state) ? number(state.state) : null, tomorrow: valid(state) || attributes.pollen_forecast_available === true ? number(attributes.state_tomorrow) : null, details: [] };
     if (kleenex(state) && (attributes.pollen_kind === "total" || (!attributes.pollen_kind && GROUPS.includes(species)))) {
       totals.set(group, { ...row, name: labels[group] || row.name, group });
     } else if (kleenex(state)) {

@@ -1,6 +1,9 @@
 // English. Keys are the Dutch text used in the source; see src/i18n.js for how to add a language.
 export const meta = { name: "English", locale: "en-GB" };
 export default {
+  "een AQI-sensor": "an AQI sensor",
+  "Weerinfo: pollen": "Weather info: pollen",
+  "automatisch = rechtstreeks uit Kleenex; kies bij meerdere locaties de gewenste bron, zonder bridge of export": "automatic = directly from Kleenex; select the source for multiple locations, without a bridge or export",
   "Sensorwaarden naast temperatuur en luchtvochtigheid. Luchtkwaliteit wordt automatisch beoordeeld zoals op de luchtkwaliteitskaart.": "Sensor readings alongside temperature and humidity. Air quality is automatically rated like the air quality card.",
   "Automatisch volgens de luchtkwaliteitskaart: alleen zichtbaar bij Matig of Slecht.": "Automatic air quality card rating: only visible when Moderate or Poor.",
   "Extra kopwaarden": "Additional header readings",

@@ -8,7 +8,8 @@ import { t, locale, timeOpts } from "./i18n.js";
 import { num, unavailable } from "./util.js";
 import { pressDir, wxDays } from "./cards.js";
 import { wxIcon, nightAt, nightCond } from "./sky.js";
-import { pollenLabel, pollenCards, pollenSources } from "./pollen.js";
+import { pollenCards, pollenSources } from "./pollen.js";
+import { kleenexStates } from "./kleenex-pollen.js";
 
 const hm = d => d.toLocaleTimeString(locale(), timeOpts());
 const st = (p, id) => (id && p.hass.states[id]) || null;
@@ -22,7 +23,7 @@ export function outsideSources(p) {
   const c = p.config || {}, hass = p.hass;
   const warn = c.outWarn || byPlatform(p, "dwd_weather_warnings", "current_warning_level")
     || Object.keys(hass.states).find(id => id.startsWith("sensor.") && hass.states[id].attributes.warning_count != null && !/vorwarn|advance|prewarn/.test(id)) || null;
-  const pollen = pollenSources(hass.states, hass.entities, c.outPollen);
+  const pollen = pollenSources(hass.states, hass.entities, c.outPollen, c.outPollenNative);
   const uv = c.outUv || byPlatform(p, "openuv", "current_uv_index") || null;
   const aqi = c.outAqi || Object.keys(hass.states).filter(id => id.startsWith("sensor.") && hass.states[id].attributes.device_class === "aqi").sort((a, b) => /u_?s_/.test(b) - /u_?s_/.test(a))[0] || null;
   return { warn, pollen, uv, aqi };
@@ -41,7 +42,8 @@ export function warnings(s) {
 }
 /** the pollen kinds flying today or tomorrow: [{ name, today, tomorrow }], the strongest first */
 export function pollenToday(p, src) {
-  const cards = pollenCards(src.pollen.map(id => st(p, id)), locale(), p.hass.states);
+  const states = kleenexStates(src.pollen.map(id => st(p, id)), p.hass.states, p.hass.entities, new Date(), p.hass.config?.time_zone);
+  const cards = pollenCards(states, locale(), p.hass.states);
   return cards.length || !src.pollen.length ? cards : [{ name: t("Pollen"), today: null, tomorrow: null, details: [] }];
 }
 /** UV and air quality as numbers (null when unknown); UV falls back to the weather's own index */
@@ -59,8 +61,8 @@ export const AQI_WORD = v => v > 150 ? t("ongezond") : v > 100 ? t("bedenkelijk"
 function facts(p, w, src) {
   const out = [], hass = p.hass, a = w?.attributes || {};
   // pollen: the strongest kind flying today
-  const pol = src.pollen.map(id => st(p, id)).filter(ok).map(s => ({ s, v: num(s.state) ?? 0 })).sort((x, y) => y.v - x.v)[0];
-  if (pol && pol.v > 0) out.push({ k: "pollen", icon: "mdi:flower-pollen-outline", label: t("Pollen"), value: `${pollenLabel(pol.s, locale())} · ${POLLEN_WORD(pol.v)}`, hot: pol.v >= 1.5 });
+  const pol = pollenToday(p, src).flatMap(card => [card, ...card.details]).filter(row => row.today != null).sort((left, right) => right.today - left.today)[0];
+  if (pol && pol.today > 0) out.push({ k: "pollen", icon: "mdi:flower-pollen-outline", label: t("Pollen"), value: `${pol.name} · ${POLLEN_WORD(pol.today)}`, hot: pol.today >= 1.5 });
   const uvs = st(p, src.uv), uv = ok(uvs) ? num(uvs.state) : num(a.uv_index);
   if (uv != null && uv >= 3) out.push({ k: "uv", icon: "mdi:sun-wireless-outline", label: "UV", value: `${Math.round(uv)} · ${UV_WORD(uv)}`, hot: uv >= 6 });
   const aqs = st(p, src.aqi), aqi = ok(aqs) ? num(aqs.state) : null;
