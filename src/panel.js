@@ -3,7 +3,7 @@
 import { liveLayer } from "./livephoto.js";
 import { warningItem } from "./outside.js";
 import { habitItems } from "./habits.js";
-import { situationOf, orderBySituation, NIGHT_KEYS, nightAlert } from "./situation.js";
+import { situationOf, orderBySituation, nightShown, nightAlert } from "./situation.js";
 import { weatherLayer } from "./bgweather.js";
 import { blurredBg, edgeBg } from "./perf.js";
 import { homeQuips, roomQuips } from "./quips.js";
@@ -956,10 +956,11 @@ class HacasaNova extends LitElement {
     if (su) items.unshift({ k: "update", icon: "mdi:arrow-up-circle-outline", title: t("HaCasa Nova {v}", { v: String(su.to).replace(/^v/, "") }), text: t("update beschikbaar · tik voor wat er nieuw is"), tap: su.open });
     // with the situations on (config.situations) the cards that matter now come first: morning, evening, night, away
     const editing = this.editing("home"), sit = this.config.situations ? situationOf(this) : null;
-    // night (config.nightDim, on by default): the photo dimmed and only "All shut?", security and the climate; motion or a door wakes it a little
+    // night (config.nightDim, on by default): the photo dimmed and only "All shut?", security, the climate, cameras and the cards set to
+    // "show at night" in their card settings; motion or a door wakes it a little
     const night = sit === "night" && this.config.nightDim !== false && !editing;
     this.classList.toggle("night", night); this.classList.toggle("nalert", night && nightAlert(this));
-    const cards = editing ? editStrip(this, "home") : (c => sit ? orderBySituation(night ? c.filter(x => NIGHT_KEYS.includes(x.key)) : c, sit) : c)(this.applyPage("home", homeCards(this, h))).map(c => c.tpl);
+    const cards = editing ? editStrip(this, "home") : (c => sit ? orderBySituation(night ? c.filter(x => nightShown(cardCfg(this, x.key), x.key)) : c, sit) : c)(this.applyPage("home", homeCards(this, h))).map(c => c.tpl);
     return html`
       ${this.renderTitle(h.temp, t(this.pageCfg("home").title || this.config.home?.greeting || "") || greeting(), "", this.tickerOn("home", items), html`${this.renderPills(h)}${quickRow(this)}`, "home", this.renderWx(h.weather), h.hum)}
       ${editing ? editTools(this, "home") : nothing}
