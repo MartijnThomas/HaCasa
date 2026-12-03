@@ -24,6 +24,7 @@ import { subscribeNotifications, hourlyToday, idleScreen } from "./extras.js";
 import { fetchEvents, fetchHistory, nextEvent, applianceState, applianceEnd, tickerCalendars } from "./extras2.js";
 import { isHidden, pressDir, label, cardCfg, APPLIANCE_ACTIVE, applianceIcon, condHiddenBy, deviceHidden, anyIco, wxDays, wxQuip, wxSky } from "./cards.js";
 import { wxIcon, wxDefs, setWxStyle, nightAt, nightCond } from "./sky.js";
+import { attentionTimed } from "./attention.js";
 import { renderPills, pillTemplates } from "./pills.js";
 import { migrateHeaderSensors } from "./header-sensors.js";
 import { iconPicker } from "./iconpicker.js";
@@ -201,12 +202,16 @@ class HacasaNova extends LitElement {
     if (!this._unsubNotif && this.isConnected) { const sub = subscribeNotifications(this.hass, list => { this.notifications = list; }); this._unsubNotif = () => Promise.resolve(sub).then(f => typeof f === "function" && f()).catch(() => {}); }
     // the room/home model only depends on hass, the config, the notifications and today's date (waste countdowns), so it
     // is not rebuilt for the 4 s ticker, the clock, popups, typing in a form or any other panel-only update (#198, P1)
+    const attentionTick = attentionTimed(this.config.home) ? Math.floor(Date.now() / 15000) : 0;
     const day = new Date().toDateString();
     if (!this.rooms || changed.has("hass") || changed.has("config") || changed.has("notifications") || day !== this._modelDay) {
       this._modelDay = day;
       this.rooms = buildRooms(this.hass, this.config);
       this.home = buildHome(this.hass, this.config, this.rooms, this.notifications);
+    } else if (attentionTick !== this._attentionTick) {
+      this.home = buildHome(this.hass, this.config, this.rooms, this.notifications);
     }
+    this._attentionTick = attentionTick;
     watchTriggers(this);
     if (this.userConfig?.setupDone && !this.userConfig.kept30 && !this._keepRan && this.hass.areas && Object.keys(this.hass.states).length) { this._keepRan = true; this.migrateKeep(); }
     if (!this._wizardShown && this.userConfig !== undefined && !this.userConfig?.setupDone && !this.cardConfig) { this._wizardShown = true; this.popup = { type: "wizard", step: 0 }; }
