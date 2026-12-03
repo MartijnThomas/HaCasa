@@ -44,8 +44,11 @@ const FIRST = {
   away: ["security", "leaving", "energy", "people", "attention"],
   leaving: ["leaving", "security", "weather"],
 };
-/** at night the row shows only these (config.nightDim), and the photo is dimmed */
+/** at night the row shows only these (config.nightDim), and the photo is dimmed; cameras stay too */
 export const NIGHT_KEYS = ["leaving", "security", "climate"];
+export const nightDefault = key => NIGHT_KEYS.includes(key) || key.startsWith("camera.");
+/** does this card stay on the home page at night: its own card setting ("show" / "hide"), else the default above */
+export const nightShown = (cfg, key) => cfg?.night ? cfg.night === "show" : nightDefault(key);
 /** at night something stirs: motion in a room, or a door or window that changed in the last two minutes */
 export const nightAlert = p => { const h = p.home; return !!h && ((h.motion || []).length > 0 || [...(h.doors || []), ...(h.windows || [])].some(e => ago(e.state, 2))); };
 export function orderBySituation(list, sit) {
