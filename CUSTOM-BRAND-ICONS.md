@@ -56,8 +56,8 @@ Icons are not installed, fetched from GitHub or executed automatically by HaCasa
 ## Updating HaCasa
 
 Replace your existing `hacasa-nova-header.js` with release
-`header-3.2.0-beta.5-8`, preserving panel identity and settings. Change its existing
-resource cache suffix to `?v=brand-icons-8`, restart Home Assistant if panel YAML
+`header-3.2.0-beta.5-9`, preserving panel identity and settings. Change its existing
+resource cache suffix to `?v=attention-night-9`, restart Home Assistant if panel YAML
 changed and hard-refresh the browser. The icon pack is a separate frontend
 resource and is not included in the HaCasa ZIP. Restore the previous JS/resource
 URL to roll back.

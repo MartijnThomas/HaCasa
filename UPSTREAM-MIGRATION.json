@@ -1,0 +1,10 @@
+{
+  "checked_date": "2026-12-03",
+  "repository": "https://github.com/coasting24/HaCasa",
+  "branch": "fork-improvements",
+  "previous_source_commit": "edc5385236df94c71836f022e26b8a56316c6ba5",
+  "merged_source_commit": "046db274f82d74634dd9fed0aa2079a5ce75c1fa",
+  "changes": "Night mode retains cameras by default and supports per-card visibility overrides.",
+  "latest_published_upstream_release": "fork-3.2.0-beta.5-1",
+  "note": "This update follows the newer upstream source branch, not a new upstream binary release. Historical published-binary verification remains in RELEASE-BASE.json. The generated bundle was rebuilt from the combined source; removed non-Kleenex pollen references were not restored."
+}
