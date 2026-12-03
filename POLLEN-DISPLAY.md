@@ -47,9 +47,9 @@ fixed layout at mobile and desktop widths.
 
 ## Updating
 
-Download release `header-3.2.0-beta.5-10` and replace your existing
+Download release `header-3.2.0-beta.5-11` and replace your existing
 `hacasa-nova-header.js` at its current location. Keep the panel identity and
-settings. Change the resource cache suffix to `?v=detection-types-10`, restart
+settings. Change the resource cache suffix to `?v=native-header-11`, restart
 Home Assistant if panel YAML changed and hard-refresh the browser. Keep Kleenex
 installed. See [KNMI warning support](WEATHER-WARNINGS.md) for the other weather
 source. Restore the previous JS/resource URL to roll back.

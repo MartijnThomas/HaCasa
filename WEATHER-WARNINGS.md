@@ -43,8 +43,8 @@ Clicking a warning opens its source sensor. Text uses escaped Lit bindings.
 ## Update
 
 Replace the existing `hacasa-nova-header.js` with release
-`header-3.2.0-beta.5-10`. Keep your panel identity and settings; change the resource
-cache suffix to `?v=detection-types-10`. Restart Home Assistant if panel YAML changed
+`header-3.2.0-beta.5-11`. Keep your panel identity and settings; change the resource
+cache suffix to `?v=native-header-11`. Restart Home Assistant if panel YAML changed
 and hard-refresh the browser. Keep NL Weather and Kleenex installed. Review
 any older manual source selections through ordinary settings, choosing the
 native warning and AQI sensors. No integrations or automations are removed.

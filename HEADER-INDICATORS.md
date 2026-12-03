@@ -99,24 +99,19 @@ explicitly. More/settings pages do not have the temperature header.
 
 ## Upgrade from the initial pill-based implementation
 
-Simple entity header pills from the initial extension are automatically migrated
-once into native `home.headerSensors` or `pages[areaId].headerSensors`. The entity,
-label, saved bounds and hidden state are retained; automatic air ratings now
-take precedence over those bounds. Header-only items leave the pill row;
-items formerly marked `both` retain their ordinary pill as well. The migration
-is saved under the same fork settings key and is idempotent.
+The header now follows Coasting24's native implementation at commit
+87ecb80dbd4acc1c313ee3376bfc3c445078eed0. Existing native
+`home.headerSensors` and `pages[areaId].headerSensors` settings remain valid.
 
-Legacy template texts or extra simple/Jinja visibility conditions are not
-converted automatically: those entries remain ordinary pills to avoid silently
-discarding their behaviour. Recreate their numeric reading under **Kop** and
-remove the old pill if appropriate. Native header sensors deliberately have the
-same straightforward numeric-sensor model as temperature/humidity. Ordinary
-pills retain the initial extension's optional numeric bounds and value text for
-compatibility; they cannot be moved into the header through a placement setting.
+The initial pill extensions and automatic header-pill migration have been removed.
+Ordinary upstream status pills are unchanged: they no longer offer numeric bounds
+or an appended entity value. Legacy extension fields are ignored, not migrated.
+If you still use the initial pill-based configuration, recreate those readings
+under **Extra kopwaarden**, then remove redundant ordinary pills yourself.
 
 ## Install or replace the previous extension
 
-Export settings first, since the upgrade migrates saved simple header entries.
+Export settings first as a precaution. No automatic pill migration is performed.
 Save your previous JS file and resource URL for rollback.
 
 The standalone header package names the JS file `hacasa-nova-header.js`.
@@ -173,8 +168,9 @@ The original release asset SHA-256 is
 `3ec1db86147ab10a0d1645d028a67b90462a9558604745d541841ccd952902e6`.
 A clean rebuild of just the older source tag instead gives
 `4f7afa968cf01ccac789be4452dd93deb867a5e0f91e7ebe8b34ab7993b9d82a`.
-See `RELEASE-BASE.json` for provenance. The checked `fork-improvements` branch
-head is that same verified release-source commit. Coasting's default `main`
+See `RELEASE-BASE.json` for provenance. That verification describes the earlier published binary, not the current branch head.
+The later night-mode update and native-header adoption are recorded in
+`UPSTREAM-MIGRATION.json`. Coasting's default `main`
 (`70795463b4da5bb652f3b2081269c8c53177c82c`) is not the release-source branch.
 No access to the user's cached Home Assistant JS was required or available.
 
@@ -202,7 +198,7 @@ The **Header indicators** workflow runs the unit tests, translation checks,
 Chromium integration tests, JS syntax check and artifact upload. Tests verify
 native home/room model updates, shared air-card ratings, automatic air fields,
 manual non-air bounds, exact span/separator/style
-parity with humidity, settings save/removal, persistent migration, independence
+parity with humidity, settings save/removal, unchanged native-settings persistence, independence
 from pills and widths of 320, 390, 900 and 1280 pixels. Local tests may use
 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to select an installed Chromium. Registration
 tests also cover loading the fork first, preserving an existing fork constructor

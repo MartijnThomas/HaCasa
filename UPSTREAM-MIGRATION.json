@@ -6,5 +6,7 @@
   "merged_source_commit": "046db274f82d74634dd9fed0aa2079a5ce75c1fa",
   "changes": "Night mode retains cameras by default and supports per-card visibility overrides.",
   "latest_published_upstream_release": "fork-3.2.0-beta.5-1",
-  "note": "This update follows the newer upstream source branch, not a new upstream binary release. Historical published-binary verification remains in RELEASE-BASE.json. The generated bundle was rebuilt from the combined source; removed non-Kleenex pollen references were not restored."
+  "note": "This update follows the newer upstream source branch, not a new upstream binary release. Historical published-binary verification remains in RELEASE-BASE.json. The generated bundle was rebuilt from the combined source; removed non-Kleenex pollen references were not restored.",
+  "header_source_commit": "87ecb80dbd4acc1c313ee3376bfc3c445078eed0",
+  "header_changes": "Adopt native upstream header readings and panel locale; remove our header-pill migration, pill thresholds and appended values. Keep standalone deployment identity and unrelated fork features."
 }
