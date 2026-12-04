@@ -77,3 +77,35 @@ test("climate popup shares the basic controls and adds only supported airflow co
     ["climate", "set_swing_horizontal_mode", { entity_id: entityId, swing_horizontal_mode: "right" }],
   ]);
 });
+
+test("popup controls stay still on hover and the rail commits only after release", async ({ page }) => {
+  await page.goto("/tests/header.html");
+  await page.waitForFunction(() => window.panel?.home);
+  await page.evaluate(id => {
+    const panel = window.panel;
+    window.temperatureCalls = [];
+    panel.call = (...args) => window.temperatureCalls.push(args);
+    panel.openPopup({ type: "climate", s: panel.hass.states[id] });
+  }, entityId);
+
+  const controls = page.locator(".climate-detail");
+  await expect(controls).toBeVisible();
+  const before = await controls.boundingBox();
+  await controls.locator(".s").hover();
+  await expect(controls).toHaveCSS("transform", "none");
+  expect(await controls.boundingBox()).toEqual(before);
+
+  const rail = controls.locator(".rail");
+  const box = await rail.boundingBox();
+  const x = box.x + box.width / 2;
+  await page.mouse.move(x, box.y + box.height * 0.65);
+  await page.mouse.down();
+  await page.mouse.move(x, box.y + box.height * 0.42, { steps: 30 });
+  await expect(rail.locator("b")).not.toHaveAttribute("data-v", "21.5");
+  expect(await page.evaluate(() => window.temperatureCalls)).toEqual([]);
+  const preview = Number(await rail.locator("b").getAttribute("data-v"));
+  await page.mouse.up();
+  expect(await page.evaluate(() => window.temperatureCalls)).toEqual([
+    ["climate", "set_temperature", { entity_id: entityId, temperature: preview }],
+  ]);
+});

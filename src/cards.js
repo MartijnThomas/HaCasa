@@ -380,7 +380,7 @@ export function climateCard(p, s, title = t("Verwarming"), detail = false) {
   const PL = { home: t("Thuis"), away: t("Weg"), sleep: t("Slaap"), eco: t("Eco"), boost: t("Boost"), comfort: t("Comfort"), none: t("Geen") };
   const action = s.attributes.hvac_action ? ({ heating: t("Verwarmt"), cooling: t("Koelt"), idle: t("Rust"), off: t("Uit"), drying: t("Droogt"), fan: t("Ventileert") }[s.attributes.hvac_action] || s.attributes.hvac_action) : on ? ({ heat: t("Verwarmen"), cool: t("Koelen"), auto: t("Auto"), heat_cool: t("Auto"), dry: t("Drogen"), fan_only: t("Ventileren") }[s.state] || s.state) : t("Uit");
   const lo = num(s.attributes.min_temp) ?? 7, hi = num(s.attributes.max_temp) ?? 35, v = target != null ? Math.max(0, Math.min(100, (target - lo) / (hi - lo) * 100)) : 0;
-  const setTo = val => p.call("climate", "set_temperature", { entity_id: s.entity_id, temperature: +val.toFixed(1) });
+  const setTo = val => p.call("climate", "set_temperature", { entity_id: s.entity_id, temperature: val });
   return html`<div class=${classMap({ card: true, climate: true, "climate-detail": detail, on, unavailable: un, heating: s.attributes.hvac_action === "heating", cooling: s.attributes.hvac_action === "cooling", noname: !!cfg.hideName, nostate: !!cfg.hideState })}
       ${detail ? nothing : pressDir(p, pressFor(p, s.entity_id, null, () => p.openPopup({ type: "climate", s })))}>
     ${un ? ua() : nothing}<i class="hglow"></i>
@@ -391,7 +391,7 @@ export function climateCard(p, s, title = t("Verwarming"), detail = false) {
     ${!un && modes.length > 1 ? html`<div class="ctl row" @click=${ev => ev.stopPropagation()}>
       ${modes.length > 1 ? modes.slice(0, 4).map(m => html`<button class=${classMap({ mode: true, on: s.state === m })} title=${m} aria-pressed=${s.state === m} @click=${() => p.call("climate", "set_hvac_mode", { entity_id: s.entity_id, hvac_mode: m })}><ha-icon icon=${MI[m] || "mdi:thermostat"}></ha-icon></button>`) : nothing}
     </div>` : nothing}
-    ${!un && target != null ? html`<div class="rail" style="--v:${v.toFixed(1)}" @pointerdown=${ev => railDrag(ev, lo, hi, step, setTo)}>
+    ${!un && target != null ? html`<div class="rail" style="--v:${v.toFixed(1)}" @pointerdown=${ev => railDrag(ev, lo, hi, step, target, setTo)}>
       <button class="up" aria-label="+" @click=${set(step)}>+</button><i></i><b data-v=${target.toFixed(1)}></b><button class="dn" aria-label="−" @click=${set(-step)}>−</button>
     </div>` : nothing}
     <div class="lbl"><span>${climateFoot(p, s, cur != null ? target : null, cfg.bottom)}</span></div>
@@ -906,16 +906,39 @@ function sliderDrag(ev, fn) {
   move(ev); addEventListener("pointermove", move); addEventListener("pointerup", up);
 }
 
-/** Drag on the climate rail: pointer y -> temperature between lo and hi, snapped to step; taps on the + / − ends are left to their own handlers. */
-function railDrag(ev, lo, hi, step, fn) {
-  if (ev.target.closest("button")) return;
+/** Preview a snapped setpoint locally and commit once when the pointer is released. */
+function railDrag(ev, lo, hi, step, target, commit) {
+  if (!ev.isPrimary || ev.button !== 0 || ev.target.closest("button") || hi <= lo || step <= 0) return;
   ev.stopPropagation();
-  const el = ev.currentTarget, r = el.getBoundingClientRect(), pad = 26;
-  const temp = y => { const k = Math.max(0, Math.min(1, (r.bottom - pad - y) / (r.height - 2 * pad))); return Math.round((lo + k * (hi - lo)) / step) * step; };
-  let last = 0, cur = null;
-  const move = e => { cur = temp(e.clientY); el.style.setProperty("--v", ((cur - lo) / (hi - lo) * 100).toFixed(1)); el.querySelector("b").setAttribute("data-v", cur.toFixed(1)); if (Date.now() - last > 300) { last = Date.now(); fn(cur); } };
-  const up = () => { if (cur != null) fn(cur); el.closest(".card").__skipClick = Date.now(); removeEventListener("pointermove", move); removeEventListener("pointerup", up); };
-  move(ev); addEventListener("pointermove", move); addEventListener("pointerup", up);
+  const rail = ev.currentTarget, thumb = rail.querySelector("b"), bounds = rail.getBoundingClientRect();
+  const pointer = ev.pointerId, pad = 26;
+  const preview = value => {
+    rail.style.setProperty("--v", Math.max(0, Math.min(100, (value - lo) / (hi - lo) * 100)).toFixed(1));
+    thumb.setAttribute("data-v", value.toFixed(1));
+  };
+  const temperature = y => {
+    const fraction = Math.max(0, Math.min(1, (bounds.bottom - pad - y) / Math.max(1, bounds.height - 2 * pad)));
+    return +Math.min(hi, lo + Math.round(fraction * (hi - lo) / step) * step).toFixed(6);
+  };
+  const move = e => { if (e.pointerId === pointer) preview(temperature(e.clientY)); };
+  const finish = e => {
+    if (e.pointerId !== pointer) return;
+    rail.removeEventListener("pointermove", move);
+    rail.removeEventListener("pointerup", finish);
+    rail.removeEventListener("pointercancel", finish);
+    rail.removeEventListener("lostpointercapture", finish);
+    const card = rail.closest(".card");
+    if (card) card.__skipClick = Date.now();
+    const value = e.type === "pointerup" ? temperature(e.clientY) : target;
+    preview(value);
+    if (value !== target) commit(value);
+  };
+  rail.setPointerCapture(pointer);
+  rail.addEventListener("pointermove", move);
+  rail.addEventListener("pointerup", finish);
+  rail.addEventListener("pointercancel", finish);
+  rail.addEventListener("lostpointercapture", finish);
+  move(ev);
 }
 
 /** Drag on the vertical bar: pointer y -> percent (bottom = 0), fn on release and while dragging (throttled). */
