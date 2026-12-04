@@ -19,7 +19,7 @@ upstream, retain its calls in `climateCard` and the climate case of
 `npm run test:browser` after merging. The airflow regression test covers both
 UI entry points and verifies that unsupported controls stay hidden.
 
-Merge this branch into `feature/header-indicators` to include it in the next
-fork release. The existing CI workflow builds the header bundle from source
+The feature ships from the default branch, `feature/header-indicators`.
+The existing CI workflow builds the header bundle from source
 and records its source commit and SHA-256 digest. Generated bundles are
 excluded from this feature branch.
