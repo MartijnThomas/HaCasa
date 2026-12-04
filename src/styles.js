@@ -376,7 +376,7 @@ export const styles = css`
   .airflow-controls select{min-width:0;max-width:100%;padding:4px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;font:inherit}
   .airflow-controls option{color:CanvasText;background:Canvas}
   .card.climate.has-airflow{height:calc(var(--card-h) + 32px);grid-template-areas:"i c" ". ." "s s" "n n" "l l" "airflow airflow" ". .";grid-template-rows:max-content 1fr max-content max-content max-content max-content 1fr}
-  .card.climate .airflow-controls.ctl{grid-area:airflow;position:static;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;margin:4px 0 0;font-size:12px}
+  .card.climate .airflow-controls.ctl{grid-area:airflow;position:static;width:auto;display:grid;grid-auto-rows:auto;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;margin:4px 0 0;font-size:12px}
   .card.climate .airflow-controls label{gap:2px;justify-content:start}
   .card.climate .airflow-controls ha-icon{--mdc-icon-size:14px;flex:none}
   .card.climate .airflow-controls select{flex:1}
