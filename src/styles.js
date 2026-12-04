@@ -371,15 +371,23 @@ export const styles = css`
   .card.climate .ctl.row>button{width:var(--bt);height:var(--bt);flex:none;background:rgba(255,255,255,.12);border:1px solid var(--line);border-radius:999px}
   .card.climate .ctl.row>button.on{background:rgba(255,255,255,.9);color:#1d1d1f}
   .card.climate .ctl.row>button ha-icon{--mdc-icon-size:calc(16 * var(--u))}
-  .airflow-controls{display:grid;gap:8px;margin:12px 0}
-  .airflow-controls label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
-  .airflow-controls select{min-width:0;max-width:100%;padding:4px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;font:inherit}
-  .airflow-controls option{color:CanvasText;background:Canvas}
-  .card.climate.has-airflow{height:calc(var(--card-h) + 32px);grid-template-areas:"i c" ". ." "s s" "n n" "l l" "airflow airflow" ". .";grid-template-rows:max-content 1fr max-content max-content max-content max-content 1fr}
-  .card.climate .airflow-controls.ctl{grid-area:airflow;position:static;width:auto;display:grid;grid-auto-rows:auto;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;margin:4px 0 0;font-size:12px}
-  .card.climate .airflow-controls label{gap:2px;justify-content:start}
-  .card.climate .airflow-controls ha-icon{--mdc-icon-size:14px;flex:none}
-  .card.climate .airflow-controls select{flex:1}
+  .climate-popup > .big,.climate-popup > .sub{display:none}
+  .climate-popup .card.climate-detail{--cp:0px;--bt:36px;--rw:44px;width:100%;height:174px;margin:12px 0 20px;background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;animation:none;cursor:default}
+  .climate-popup .climate-detail .n,.climate-popup .climate-detail .c,.climate-popup .climate-detail .hglow{display:none}
+  .climate-popup .climate-detail .ctl.row,.climate-popup .climate-detail .rail button{display:flex}
+  .climate-popup .climate-detail .lbl .tg{display:inline}
+  .airflow-controls{min-width:0;margin:0;padding:4px 12px;border:1px solid var(--line);border-radius:14px}
+  .airflow-controls legend{padding:0 6px;font-weight:600}
+  .airflow-row,.climate-options label{display:flex;align-items:center;gap:8px;min-height:44px}
+  .airflow-row+.airflow-row{border-top:1px solid var(--line)}
+  .airflow-row ha-icon{--mdc-icon-size:18px;flex:none}
+  .airflow-row select,.climate-options select{margin-inline-start:auto;max-width:45%;padding:5px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;font:inherit}
+  .airflow-row option,.climate-options option{color:CanvasText;background:Canvas}
+  .climate-options{margin-top:8px}
+  .airflow-row .airflow-toggle{flex:none;margin-inline-start:auto;width:42px;height:26px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
+  .airflow-toggle::before{content:"";display:block;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+  .airflow-row .airflow-toggle[aria-checked="true"]{background:#e8d8c0}
+  .airflow-toggle[aria-checked="true"]::before{transform:translateX(15px)}
   /* the rail: + at the top, − at the bottom, drag the filled part to set the temperature */
   .card.climate .c{right:calc(var(--rw) + var(--cp) + 12px)}
   .card.climate .rail{position:absolute;top:var(--cp);bottom:var(--cp);right:var(--cp);width:var(--rw);border-radius:999px;background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.08);touch-action:none;user-select:none;overflow:hidden;--kh:calc(var(--rw) - 12px)}
@@ -387,8 +395,8 @@ export const styles = css`
   .card.climate .rail i{position:absolute;left:3px;right:3px;bottom:3px;height:calc(var(--kh) + 6px + (100% - var(--kh) - 12px) * var(--v) / 100);border-radius:999px;background:rgba(255,255,255,.22);pointer-events:none;transition:height .15s}
   .card.climate .rail b::after{content:attr(data-v)}
   .card.climate .rail b{position:absolute;left:5px;right:5px;height:var(--kh);bottom:calc(5px + (100% - var(--kh) - 12px) * var(--v) / 100);border-radius:50%;background:#fff;color:#1d1d1f;display:grid;place-items:center;font-size:calc(11 * var(--u));font-weight:800;letter-spacing:-.3px;pointer-events:none;transition:bottom .15s}
-  .card.climate .rail em{position:absolute;left:0;right:0;height:26px;display:grid;place-items:center;font-style:normal;font-size:15px;font-weight:700;color:var(--fg-2);cursor:pointer}
-  .card.climate .rail em.up{top:2px} .card.climate .rail em.dn{bottom:2px}
+  .card.climate .rail button{width:100%;padding:0;border:0;background:none;justify-content:center;align-items:center;position:absolute;left:0;right:0;height:26px;display:grid;place-items:center;font-style:normal;font-size:15px;font-weight:700;color:var(--fg-2);cursor:pointer}
+  .card.climate .rail button.up{top:2px} .card.climate .rail button.dn{bottom:2px}
   .card.climate:not(.on) .rail i{background:rgba(255,255,255,.12)}
   .card.climate:not(.on) .rail b{background:rgba(255,255,255,.6)}
   .card.climate .seg button{height:30px;padding:0 10px;font-size:10px}
@@ -938,7 +946,7 @@ export const styles = css`
     .card.climate{--bt:26px;--rw:34px;padding-right:calc(var(--rw) + var(--cp) + 10px);padding-bottom:var(--cp)}
     .card.climate .ctl.row{display:none}
     .card.climate .c{right:calc(var(--rw) + var(--cp) + 8px)}
-    .card.climate .rail em{display:none}
+    .card.climate .rail button{display:none}
     .card.climate .rail b{font-size:9px}
     .pills{gap:6px;margin-top:10px}
     .pills button{height:32px;font-size:12px;padding:0 12px 0 9px}

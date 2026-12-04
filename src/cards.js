@@ -1,5 +1,4 @@
 // Card renderers. Each returns a lit template. `p` is the panel (for hass, popups, services).
-import { airflowControls } from "./climate-airflow.js";
 import { t, locale, timeOpts, getLang } from "./i18n.js";
 import { html, nothing } from "lit";
 import { directive, Directive, PartType } from "lit/directive.js";
@@ -367,37 +366,35 @@ const climateFoot = (p, s, target, mode) => {
   const bits = [target != null && s.state !== "off" ? html`<span class="tg">${t("Doel {v}", { v: target.toFixed(1) + "°" })}</span>` : null, extra].filter(Boolean);
   return bits.map((b, i) => html`${i ? dot() : nothing}${b}`);
 };
-export function climateCard(p, s, title = t("Verwarming")) {
+export function climateCard(p, s, title = t("Verwarming"), detail = false) {
   if (!s) return nothing;
   title = cardCfg(p, s.entity_id).name || title;
   const un = unavailable(s), target = num(s.attributes.temperature), cur = num(s.attributes.current_temperature);
   const on = s.state !== "off" && !un, step = s.attributes.target_temp_step || 0.5;
-  const set = (d) => ev => { ev.stopPropagation(); if (target != null) p.call("climate", "set_temperature", { entity_id: s.entity_id, temperature: +(target + d).toFixed(1) }); };
+  const set = (d) => ev => { ev.stopPropagation(); if (target != null) p.call("climate", "set_temperature", { entity_id: s.entity_id, temperature: +Math.max(lo, Math.min(hi, target + d)).toFixed(1) }); };
   const cfg = cardCfg(p, s.entity_id);
-  const modes = !cfg.noMode ? (s.attributes.hvac_modes || []).filter(m => m !== "heat_cool" || !s.attributes.hvac_modes.includes("auto")) : [];
+  const modes = (detail || !cfg.noMode) ? (s.attributes.hvac_modes || []).filter(m => m !== "heat_cool" || !s.attributes.hvac_modes.includes("auto")) : [];
   const MI = { off: "mdi:power", heat: "mdi:fire", cool: "mdi:snowflake", auto: "mdi:autorenew", heat_cool: "mdi:autorenew", dry: "mdi:water-percent", fan_only: "mdi:fan" };
   const presets = !cfg.noPreset ? (s.attributes.preset_modes || []) : [];
   const pr = presets.filter(x => /^(home|away|thuis|weg)$/i.test(x)).length === 2 ? presets.filter(x => /^(home|away|thuis|weg)$/i.test(x)) : presets.slice(0, 2);
   const PL = { home: t("Thuis"), away: t("Weg"), sleep: t("Slaap"), eco: t("Eco"), boost: t("Boost"), comfort: t("Comfort"), none: t("Geen") };
   const action = s.attributes.hvac_action ? ({ heating: t("Verwarmt"), cooling: t("Koelt"), idle: t("Rust"), off: t("Uit"), drying: t("Droogt"), fan: t("Ventileert") }[s.attributes.hvac_action] || s.attributes.hvac_action) : on ? ({ heat: t("Verwarmen"), cool: t("Koelen"), auto: t("Auto"), heat_cool: t("Auto"), dry: t("Drogen"), fan_only: t("Ventileren") }[s.state] || s.state) : t("Uit");
   const lo = num(s.attributes.min_temp) ?? 7, hi = num(s.attributes.max_temp) ?? 35, v = target != null ? Math.max(0, Math.min(100, (target - lo) / (hi - lo) * 100)) : 0;
-  const airflow = airflowControls(p, s, true);
   const setTo = val => p.call("climate", "set_temperature", { entity_id: s.entity_id, temperature: +val.toFixed(1) });
-  return html`<div class=${classMap({ card: true, climate: true, "has-airflow": airflow !== nothing, on, unavailable: un, heating: s.attributes.hvac_action === "heating", cooling: s.attributes.hvac_action === "cooling", noname: !!cfg.hideName, nostate: !!cfg.hideState })}
-      ${pressDir(p, pressFor(p, s.entity_id, null, () => p.openPopup({ type: "climate", s })))}>
+  return html`<div class=${classMap({ card: true, climate: true, "climate-detail": detail, on, unavailable: un, heating: s.attributes.hvac_action === "heating", cooling: s.attributes.hvac_action === "cooling", noname: !!cfg.hideName, nostate: !!cfg.hideState })}
+      ${detail ? nothing : pressDir(p, pressFor(p, s.entity_id, null, () => p.openPopup({ type: "climate", s })))}>
     ${un ? ua() : nothing}<i class="hglow"></i>
     <div class="i">${icoFor(p, s.entity_id, "mdi:radiator", "heating")}</div>
     <div class="c">${un ? t("Onbereikbaar") : action}</div>
     <div class="s big">${un ? t("Onbereikbaar") : cur != null ? tw(`${cur.toFixed(1)}°`) : target != null ? tw(`${target.toFixed(1)}°`) : s.state}</div>
     <div class="n">${title}</div>
-    ${modes.length > 1 ? html`<div class="ctl row" @click=${ev => ev.stopPropagation()}>
-      ${modes.length > 1 ? modes.slice(0, 4).map(m => html`<button class=${classMap({ mode: true, on: s.state === m })} title=${m} @click=${() => p.call("climate", "set_hvac_mode", { entity_id: s.entity_id, hvac_mode: m })}><ha-icon icon=${MI[m] || "mdi:thermostat"}></ha-icon></button>`) : nothing}
+    ${!un && modes.length > 1 ? html`<div class="ctl row" @click=${ev => ev.stopPropagation()}>
+      ${modes.length > 1 ? modes.slice(0, 4).map(m => html`<button class=${classMap({ mode: true, on: s.state === m })} title=${m} aria-pressed=${s.state === m} @click=${() => p.call("climate", "set_hvac_mode", { entity_id: s.entity_id, hvac_mode: m })}><ha-icon icon=${MI[m] || "mdi:thermostat"}></ha-icon></button>`) : nothing}
     </div>` : nothing}
-    ${target != null ? html`<div class="rail" style="--v:${v.toFixed(1)}" @pointerdown=${ev => railDrag(ev, lo, hi, step, setTo)}>
-      <em class="up" @click=${set(step)}>+</em><i></i><b data-v=${target.toFixed(1)}></b><em class="dn" @click=${set(-step)}>−</em>
+    ${!un && target != null ? html`<div class="rail" style="--v:${v.toFixed(1)}" @pointerdown=${ev => railDrag(ev, lo, hi, step, setTo)}>
+      <button class="up" aria-label="+" @click=${set(step)}>+</button><i></i><b data-v=${target.toFixed(1)}></b><button class="dn" aria-label="−" @click=${set(-step)}>−</button>
     </div>` : nothing}
     <div class="lbl"><span>${climateFoot(p, s, cur != null ? target : null, cfg.bottom)}</span></div>
-    ${airflow}
   </div>`;
 }
 
@@ -911,7 +908,7 @@ function sliderDrag(ev, fn) {
 
 /** Drag on the climate rail: pointer y -> temperature between lo and hi, snapped to step; taps on the + / − ends are left to their own handlers. */
 function railDrag(ev, lo, hi, step, fn) {
-  if (ev.target.tagName === "EM") return;
+  if (ev.target.closest("button")) return;
   ev.stopPropagation();
   const el = ev.currentTarget, r = el.getBoundingClientRect(), pad = 26;
   const temp = y => { const k = Math.max(0, Math.min(1, (r.bottom - pad - y) / (r.height - 2 * pad))); return Math.round((lo + k * (hi - lo)) / step) * step; };

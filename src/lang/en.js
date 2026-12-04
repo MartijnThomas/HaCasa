@@ -1,6 +1,12 @@
 // English. Keys are the Dutch text used in the source; see src/i18n.js for how to add a language.
 export const meta = { name: "English", locale: "en-GB" };
 export default {
+  "Voorinstelling": "Preset",
+  "Verwarmen / koelen": "Heat / cool",
+  "Meer modi": "More modes",
+  "Luchtstroom": "Airflow",
+  "Horizontaal zwenken": "Horizontal swing",
+  "Verticaal zwenken": "Vertical swing",
   "Ventilatorsnelheid": "Fan speed",
   "Laag": "Low",
   "Hoog": "High",

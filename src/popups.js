@@ -25,7 +25,7 @@ import { LANGUAGES } from "./i18n.js";
 import { fetchHistory } from "./extras2.js";
 import { washDataButtons, washDataRows } from "./integrations/washdata.js";
 import { addPopup, hiddenPopup, canEdit, isBuiltin, TPL_ASK, groupCandidates, hoursLabel } from "./edit.js";
-import { templateOf, pressDir, lightState, addedCard } from "./cards.js";
+import { templateOf, pressDir, lightState, addedCard, climateCard } from "./cards.js";
 import { GRAPH_HOURS } from "./graph.js";
 import { iconInput } from "./iconpicker.js";
 import { options, entityIds, numericIds, serviceNames } from "./lists.js";
@@ -331,20 +331,29 @@ export function renderPopup(p, pop) {
     }
     case "climate": {
       const s = hass.states[pop.s.entity_id];
-      if (!s) return wrap(t("Verwarming"), t("Onbereikbaar"), "", nothing);
-      const target = num(s.attributes.temperature), cur = num(s.attributes.current_temperature), step = s.attributes.target_temp_step || 0.5;
-      const call = (svc, data = {}) => p.call("climate", svc, { entity_id: s.entity_id, ...data });
-      const hv = s.attributes.hvac_modes || [], pr = s.attributes.preset_modes || [];
-      const lbl = { heat: t("Verwarmen"), cool: t("Koelen"), auto: t("Auto"), heat_cool: t("Auto"), off: t("Uit"), dry: t("Drogen"), fan_only: t("Ventileren") };
-      const rooms = p.rooms.filter(r => r.temp != null);
-      return wrap(t("Verwarming"), target != null ? `${target.toFixed(1)}°` : s.state, `${t("Nu {v}", { v: cur != null ? cur.toFixed(1) + "°" : "?" })}${s.attributes.hvac_action ? " · " + ({ heating: t("verwarmen"), idle: t("rust"), cooling: t("koelen"), off: t("uit") }[s.attributes.hvac_action] || s.attributes.hvac_action) : ""}`, html`
-        <div class="therm"><div style="font-size:15px;font-weight:600">${t("Doeltemperatuur")}</div>
-          <button @click=${() => call("set_temperature", { temperature: +(target + step).toFixed(1) })}><img src=${icon("increase")} alt=""></button>
-          <button class="down" @click=${() => call("set_temperature", { temperature: +(target - step).toFixed(1) })}><img src=${icon("increase")} alt=""></button></div>
-        ${hv.length > 1 ? modes(hv.map(m => ({ label: lbl[m] || m, on: s.state === m, go: () => call("set_hvac_mode", { hvac_mode: m }) })), hv.length === 2 ? "n2" : hv.length === 3 ? "n3" : "") : nothing}
-        ${pr.length ? modes(pr.slice(0, 4).map(m => ({ label: m, on: s.attributes.preset_mode === m, go: () => call("set_preset_mode", { preset_mode: m }) })), pr.length === 2 ? "n2" : pr.length === 3 ? "n3" : "") : nothing}
+      const title = cardCfg(p, pop.s.entity_id).name || s?.attributes.friendly_name || pop.s.attributes.friendly_name || t("Verwarming");
+      if (unavailable(s)) return wrap(title, t("Onbereikbaar"), "", nothing);
+      const call = (svc, data) => p.call("climate", svc, { entity_id: s.entity_id, ...data });
+      const hv = s.attributes.hvac_modes || [];
+      const visibleModes = hv.filter(m => m !== "heat_cool" || !hv.includes("auto")).slice(0, 4);
+      const extraModes = hv.filter(m => !visibleModes.includes(m));
+      const labels = { heat: t("Verwarmen"), cool: t("Koelen"), auto: t("Auto"), heat_cool: t("Verwarmen / koelen"), off: t("Uit"), dry: t("Drogen"), fan_only: t("Ventileren") };
+      const presets = s.attributes.preset_modes || [];
+      return wrap(title, "", "", html`
+        ${climateCard(p, s, title, true)}
         ${airflowControls(p, s)}
-        <ul>${rooms.map(r => li("mdi:thermometer", r.name, `${r.temp.toFixed(1)}°`, { svg: "heating", onclick: () => p.go(r) }))}</ul>`);
+        ${extraModes.length || presets.length ? html`<div class="climate-options">
+          ${extraModes.length ? html`<label>${t("Meer modi")}
+            <select aria-label=${t("Meer modi")} @change=${e => call("set_hvac_mode", { hvac_mode: e.target.value })}>
+              <option value="" disabled .selected=${!extraModes.includes(s.state)}>—</option>
+              ${extraModes.map(m => html`<option value=${m} .selected=${s.state === m}>${labels[m] || m}</option>`)}
+            </select></label>` : nothing}
+          ${presets.length ? html`<label>${t("Voorinstelling")}
+            <select aria-label=${t("Voorinstelling")} @change=${e => call("set_preset_mode", { preset_mode: e.target.value })}>
+              <option value="" disabled .selected=${!presets.includes(s.attributes.preset_mode)}>—</option>
+              ${presets.map(m => html`<option value=${m} .selected=${s.attributes.preset_mode === m}>${m}</option>`)}
+            </select></label>` : nothing}
+        </div>` : nothing}`, "climate-popup");
     }
     case "sensor": {
       const s = hass.states[pop.e.id], on = isOn(s);

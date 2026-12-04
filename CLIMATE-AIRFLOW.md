@@ -1,7 +1,7 @@
 # Climate airflow
 
-Climate cards and their detail popups can set fan speed, vertical airflow and
-horizontal airflow. Each control appears only when the climate entity exposes
+The climate detail popup reuses the card’s temperature slider and mode buttons.
+Its dedicated airflow section controls fan speed and both swing directions. Each control appears only when the climate entity exposes
 its corresponding list of modes. The selected value follows Home Assistant.
 No panel configuration or migration is required.
 
@@ -13,9 +13,9 @@ No panel configuration or migration is required.
 
 ## Upstream updates and releases
 
-The shared implementation lives in `src/climate-airflow.js`. When integrating
-upstream, retain its calls in `climateCard` and the climate case of
-`renderPopup`, along with the scoped styles and translation keys. Run
+The airflow controls live in `src/climate-airflow.js`. When integrating
+upstream, retain the shared climate card and airflow rendering in the climate
+case of `renderPopup`, along with the scoped styles and translations. Run
 `npm run test:browser` after merging. The airflow regression test covers both
 UI entry points and verifies that unsupported controls stay hidden.
 
