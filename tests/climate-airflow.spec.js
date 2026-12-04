@@ -27,6 +27,10 @@ test("climate card and popup use the airflow modes offered by Home Assistant", a
         },
       },
     };
+    panel.userConfig = {
+      ...panel.userConfig,
+      pages: { ...panel.userConfig.pages, home: { add: ["climate"] } },
+    };
     panel.applyConfig();
   }, entityId);
 
