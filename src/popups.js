@@ -1,4 +1,5 @@
 // Popup renderers. `pop` is the panel's open popup descriptor {type, ...}; `p` the panel.
+import { airflowControls } from "./climate-airflow.js";
 import { leavingPopup, coversPopup, nightDefault } from "./situation.js";
 import { t, locale, timeOpts } from "./i18n.js";
 import { html, nothing } from "lit";
@@ -329,7 +330,9 @@ export function renderPopup(p, pop) {
         <ul>${li("mdi:history", t("Laatst bewogen"), relTime(s.last_changed))}</ul>`);
     }
     case "climate": {
-      const s = hass.states[pop.s.entity_id], target = num(s.attributes.temperature), cur = num(s.attributes.current_temperature), step = s.attributes.target_temp_step || 0.5;
+      const s = hass.states[pop.s.entity_id];
+      if (!s) return wrap(t("Verwarming"), t("Onbereikbaar"), "", nothing);
+      const target = num(s.attributes.temperature), cur = num(s.attributes.current_temperature), step = s.attributes.target_temp_step || 0.5;
       const call = (svc, data = {}) => p.call("climate", svc, { entity_id: s.entity_id, ...data });
       const hv = s.attributes.hvac_modes || [], pr = s.attributes.preset_modes || [];
       const lbl = { heat: t("Verwarmen"), cool: t("Koelen"), auto: t("Auto"), heat_cool: t("Auto"), off: t("Uit"), dry: t("Drogen"), fan_only: t("Ventileren") };
@@ -340,6 +343,7 @@ export function renderPopup(p, pop) {
           <button class="down" @click=${() => call("set_temperature", { temperature: +(target - step).toFixed(1) })}><img src=${icon("increase")} alt=""></button></div>
         ${hv.length > 1 ? modes(hv.map(m => ({ label: lbl[m] || m, on: s.state === m, go: () => call("set_hvac_mode", { hvac_mode: m }) })), hv.length === 2 ? "n2" : hv.length === 3 ? "n3" : "") : nothing}
         ${pr.length ? modes(pr.slice(0, 4).map(m => ({ label: m, on: s.attributes.preset_mode === m, go: () => call("set_preset_mode", { preset_mode: m }) })), pr.length === 2 ? "n2" : pr.length === 3 ? "n3" : "") : nothing}
+        ${airflowControls(p, s)}
         <ul>${rooms.map(r => li("mdi:thermometer", r.name, `${r.temp.toFixed(1)}°`, { svg: "heating", onclick: () => p.go(r) }))}</ul>`);
     }
     case "sensor": {

@@ -1,6 +1,11 @@
 // English. Keys are the Dutch text used in the source; see src/i18n.js for how to add a language.
 export const meta = { name: "English", locale: "en-GB" };
 export default {
+  "Ventilatorsnelheid": "Fan speed",
+  "Laag": "Low",
+  "Hoog": "High",
+  "Verticale luchtstroom": "Vertical airflow",
+  "Horizontale luchtstroom": "Horizontal airflow",
   "De iconencatalogus kon niet worden geladen. Controleer of alle bestanden van het iconenpakket aanwezig zijn.": "The icon catalogue could not be loaded. Check that all icon-pack files are present.",
   "Iconenpakket niet beschikbaar": "Icon pack unavailable",
   "Installeer Custom Brand Icons en laad het pakket via frontend.extra_module_url.": "Install Custom Brand Icons and load the pack through frontend.extra_module_url.",

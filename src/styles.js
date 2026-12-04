@@ -371,6 +371,15 @@ export const styles = css`
   .card.climate .ctl.row>button{width:var(--bt);height:var(--bt);flex:none;background:rgba(255,255,255,.12);border:1px solid var(--line);border-radius:999px}
   .card.climate .ctl.row>button.on{background:rgba(255,255,255,.9);color:#1d1d1f}
   .card.climate .ctl.row>button ha-icon{--mdc-icon-size:calc(16 * var(--u))}
+  .airflow-controls{display:grid;gap:8px;margin:12px 0}
+  .airflow-controls label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+  .airflow-controls select{min-width:0;max-width:100%;padding:4px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;font:inherit}
+  .airflow-controls option{color:CanvasText;background:Canvas}
+  .card.climate.has-airflow{height:calc(var(--card-h) + 32px);grid-template-areas:"i c" ". ." "s s" "n n" "l l" "airflow airflow" ". .";grid-template-rows:max-content 1fr max-content max-content max-content max-content 1fr}
+  .card.climate .airflow-controls.ctl{grid-area:airflow;position:static;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;margin:4px 0 0;font-size:12px}
+  .card.climate .airflow-controls label{gap:2px;justify-content:start}
+  .card.climate .airflow-controls ha-icon{--mdc-icon-size:14px;flex:none}
+  .card.climate .airflow-controls select{flex:1}
   /* the rail: + at the top, − at the bottom, drag the filled part to set the temperature */
   .card.climate .c{right:calc(var(--rw) + var(--cp) + 12px)}
   .card.climate .rail{position:absolute;top:var(--cp);bottom:var(--cp);right:var(--cp);width:var(--rw);border-radius:999px;background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.08);touch-action:none;user-select:none;overflow:hidden;--kh:calc(var(--rw) - 12px)}
