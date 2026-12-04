@@ -374,7 +374,7 @@ export const styles = css`
   .climate-popup > .big,.climate-popup > .sub{display:none}
   .climate-popup .card.climate-detail{--cp:0px;--bt:36px;--rw:44px;width:100%;height:174px;margin:12px 0 20px;background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;animation:none;cursor:default}
   .climate-popup .climate-detail .n,.climate-popup .climate-detail .c,.climate-popup .climate-detail .hglow{display:none}
-  .climate-popup .climate-detail .ctl.row,.climate-popup .climate-detail .rail button{display:flex}
+  .popup.climate-popup .climate-detail .ctl.row,.popup.climate-popup .climate-detail .rail button{display:flex}
   .climate-popup .climate-detail .lbl .tg{display:inline}
   .airflow-controls{min-width:0;margin:0;padding:4px 12px;border:1px solid var(--line);border-radius:14px}
   .airflow-controls legend{padding:0 6px;font-weight:600}

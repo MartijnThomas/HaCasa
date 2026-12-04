@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 const entityId = "climate.living_room_living_room";
+test.use({ actionTimeout: 5000 });
 
 test("climate popup shares the basic controls and adds only supported airflow controls", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
