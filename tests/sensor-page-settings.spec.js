@@ -8,7 +8,7 @@ test("sensor page settings hide, add and restore sensors without affecting rooms
 
   const content = page.locator(".page");
   const temperature = content.getByText("Living room temperature", { exact: true });
-  const co2 = content.getByText("Living room CO2", { exact: true });
+  const co2 = content.locator(".srow").filter({ hasText: "Living room CO2" });
   const open = () => content.getByRole("button", { name: "Pagina instellen" }).click();
   const settings = page.locator(".sensor-page-settings");
   const sensor = settings.getByRole("checkbox", { name: /Living room temperature/ });
@@ -28,11 +28,11 @@ test("sensor page settings hide, add and restore sensors without affecting rooms
 
   await expect(temperature).toHaveCount(0);
   await expect(co2).toBeVisible();
-  await expect(content.locator(".srow").filter({ hasText: "Living room CO2" })).toContainText("940 ppm");
+  await expect(co2).toContainText("940 ppm");
   await content.getByRole("button", { name: "Per soort" }).click();
   await expect(temperature).toHaveCount(0);
   await expect(co2).toBeVisible();
-  expect(await page.evaluate(() => window.panel.rooms[0].ents.temp.map(e => e.id))).toContain("sensor.living_room_temperature");
+  expect(await page.evaluate(() => window.panel.rooms.find(room => room.id === "living_room").ents.temp.map(e => e.id))).toContain("sensor.living_room_temperature");
 
   await open();
   await expect(sensor).not.toBeChecked();
