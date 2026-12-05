@@ -1,4 +1,5 @@
 // Card renderers. Each returns a lit template. `p` is the panel (for hass, popups, services).
+import { ACTION_CARD_PREFIX, ACTION_CARD_ICON, actionCall } from "./action-card.js";
 import { t, locale, timeOpts, getLang } from "./i18n.js";
 import { html, nothing } from "lit";
 import { directive, Directive, PartType } from "lit/directive.js";
@@ -689,6 +690,20 @@ export function templateInstances(p) {
 }
 /** { label, tpl } for a key in pages[page].add: an entity, a template instance, or one of the panel's own cards */
 export function addedCard(p, key, pageKey) {
+  if (key.startsWith(ACTION_CARD_PREFIX)) {
+    const buttons = cardCfg(p, key).buttons;
+    if (!Array.isArray(buttons)) return null;
+    const actions = buttons.flatMap(button => {
+      const call = actionCall(button);
+      return call ? [html`<button type="button" class="action-tile" title=${call.label}
+        @click=${ev => { ev.stopPropagation(); p.call(call.domain, call.action, call.data); }}>
+        ${anyIco(button.icon || ACTION_CARD_ICON)}<span>${call.label}</span>
+      </button>`] : [];
+    });
+    return actions.length ? { label: t("Actiekaart"), tpl: html`<div class="card action-card">
+      <div class="action-grid" @pointerdown=${ev => ev.stopPropagation()}>${actions}</div>
+    </div>` } : null;
+  }
   if (key.startsWith("tpl:")) { const m = templateInstance(p, key); return m ? { label: m.name || t("Template"), tpl: templateCard(p, m, 0) } : null; }
   if (key.includes(".")) { const s = p.hass.states[key]; if (!s) return null; const e = { id: key, state: s, reg: p.hass.entities?.[key] || {} }; const tpl = cardFor(p, e); return tpl ? { label: label(p, e), tpl } : null; }
   const c = findCard(p, key, pageKey); return c ? { label: c.label, tpl: c.tpl } : null;
