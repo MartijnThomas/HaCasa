@@ -1,0 +1,20 @@
+name: Verify upstream mobile card layout
+on:
+  push:
+    branches: [verify/original-mobile-card-layout]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run i18n:check
+      - run: npm run dev
+      - run: npm install --no-save --package-lock=false @playwright/test@1.65.1
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/mobile-card-layout.spec.js
