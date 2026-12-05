@@ -58,7 +58,7 @@ function offlineRows(p, excluded = new Set(), pickRow = null) {
     name: g.k.startsWith("device:") && g.ents.length > 1 ? deviceName(p.hass, g.k.slice(7)) : name(p.hass, g.ents[0]) }))
     .sort((a, b) => a.r.name.localeCompare(b.r.name) || a.name.localeCompare(b.name));
   const vis = list.filter(g => !g.hid), hid = list.filter(g => g.hid);
-  if (pickRow) return { rows: vis.flatMap(g => g.ents.map(({ e, r }) => pickRow(e, r))), devices: vis.length };
+  if (pickRow) return { rows: vis.flatMap(g => g.ents.map(e => pickRow(e, g.r))), devices: vis.length };
   const setHidden = (k, on) => { const next = on ? [...hidden, k] : [...hidden].filter(x => x !== k); p.saveUser({ offlineHidden: next.length ? next : undefined }); };
   const eye = g => html`<button class="ohide" title=${g.hid ? t("Tonen") : t("Verbergen")} @click=${ev => { ev.stopPropagation(); setHidden(g.k, !g.hid); }}><ha-icon icon=${g.hid ? "mdi:eye-off-outline" : "mdi:eye-outline"}></ha-icon></button>`;   // the icon shows the state, as in HaCasa's other lists
   const row = g => { const many = g.ents.length > 1, isOpen = many && open.has(g.k);

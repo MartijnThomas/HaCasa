@@ -76,6 +76,7 @@ test("Kiezen hides and restores items using the same settings as the sensor edit
   await page.evaluate(async () => {
     const panel = window.panel;
     panel.route = { path: "/-/sensoren", prefix: "" };
+    await window.setState("unavailable", "light.floor_lamp");
     await panel.savePage("__sensoren__", { add: ["sensor.living_room_co2"] });
   });
 
@@ -83,12 +84,16 @@ test("Kiezen hides and restores items using the same settings as the sensor edit
   const temperature = content.locator(".srow").filter({ hasText: "Living room temperature" });
   const co2 = content.locator(".srow").filter({ hasText: "Living room CO2" });
   const update = content.locator(".srow").filter({ hasText: "Shelly Plug" });
+  const offline = content.locator(".srow").filter({ hasText: "Floor lamp" });
   const choose = content.getByRole("button", { name: "Kiezen", exact: true });
   const done = content.getByRole("button", { name: "Klaar", exact: true });
   const hide = row => row.getByRole("button", { name: "Verbergen", exact: true });
   const show = row => row.getByRole("button", { name: "Tonen", exact: true });
 
   await choose.click();
+  await expect(hide(offline)).toBeVisible();
+  await hide(offline).click();
+  await expect(show(offline)).toBeVisible();
   await hide(temperature).click();
   await expect(show(temperature)).toBeVisible();
   await hide(co2).click();
@@ -99,6 +104,7 @@ test("Kiezen hides and restores items using the same settings as the sensor edit
   await expect(temperature).toHaveCount(0);
   await expect(co2).toHaveCount(0);
   await expect(update).toHaveCount(0);
+  await expect(offline).toHaveCount(0);
 
   await page.locator("a.more:visible, button.more:visible").first().click();
   await page.locator(".popup .pages a").filter({ hasText: "Sensoren bewerken" }).click();
@@ -108,6 +114,8 @@ test("Kiezen hides and restores items using the same settings as the sensor edit
 
   await content.getByRole("button", { name: "Per soort" }).click();
   await choose.click();
+  await show(offline).click();
+  await expect(hide(offline)).toBeVisible();
   await show(temperature).click();
   await expect(hide(temperature)).toBeVisible();
   await show(co2).click();
