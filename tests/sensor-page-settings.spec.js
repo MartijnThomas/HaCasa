@@ -114,6 +114,16 @@ test("Kiezen hides and restores items using the same settings as the sensor edit
 
   await content.getByRole("button", { name: "Per soort" }).click();
   await choose.click();
+  for (const pill of [hide(update), show(offline)]) {
+    expect(await pill.evaluate(button => {
+      const bounds = button.getBoundingClientRect();
+      const icon = button.querySelector("ha-icon").getBoundingClientRect();
+      const text = document.createRange();
+      text.selectNodeContents(button);
+      const content = text.getBoundingClientRect();
+      return icon.left >= bounds.left && content.right <= bounds.right;
+    })).toBe(true);
+  }
   await show(offline).click();
   await expect(hide(offline)).toBeVisible();
   await show(temperature).click();

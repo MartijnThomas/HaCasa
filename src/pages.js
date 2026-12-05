@@ -43,9 +43,9 @@ export function renderPage(p, key) {
 const kpi = ({ icon, svg, em = "", v, unit = "", n = "", on = false, bar = null, spark: sp = null, tap = null }) => html`<div class=${classMap({ kpi: true, on })} @click=${tap}>
   <div class="top">${ico(icon, svg)}${em ? html`<em>${em}</em>` : nothing}</div><div class="v">${v}${unit ? html`<small>${unit}</small>` : nothing}</div><div class="n">${n}</div>
   ${bar != null ? html`<div class="bar"><i style="--v:${Math.max(0, Math.min(100, bar))}%"></i></div>` : nothing}${sp && sp.length > 1 ? html`<div class="spk">${spark(sp, 70, 26)}</div>` : nothing}</div>`;
-const srow = ({ icon, svg, raw = false, name: n, sub = "", tr = nothing, val = null, unit = "", pill = null, toggle = null, on = false, dim = false, err = false, tap = null }) => html`<div class=${classMap({ srow: true, on, dim, err })} @click=${tap}>
+const srow = ({ icon, svg, raw = false, name: n, sub = "", tr = nothing, val = null, unit = "", pill = null, pickControl = null, toggle = null, on = false, dim = false, err = false, tap = null }) => html`<div class=${classMap({ srow: true, "sensor-pick-row": !!pickControl, on, dim, err })} @click=${tap}>
   ${raw ? anyIco(icon) : ico(icon, svg)}<div class="nm">${n}${sub ? html`<small>${sub}</small>` : nothing}</div>${tr}
-  ${toggle ? html`<span class="tog" @click=${ev => { ev.stopPropagation(); toggle(); }}></span>` : pill != null ? html`<span class="st">${pill}</span>` : html`<div class=${classMap({ val: true, dim })}>${val}${unit ? html`<small>${unit}</small>` : nothing}</div>`}</div>`;
+  ${pickControl || (toggle ? html`<span class="tog" @click=${ev => { ev.stopPropagation(); toggle(); }}></span>` : pill != null ? html`<span class="st">${pill}</span>` : html`<div class=${classMap({ val: true, dim })}>${val}${unit ? html`<small>${unit}</small>` : nothing}</div>`)}</div>`;
 const sblock = (title, rows, meta = "") => rows.length ? html`<div class="sblk"><h3>${title}${meta ? html`<b>${meta}</b>` : nothing}</h3>${rows}</div>` : nothing;
 /** unreachable entities, one row per device (a TV's dozen sensors are one line), hideable for good (userConfig.offlineHidden,
  *  device or entity ids). Returns the rows and the counts the page headers show; used by the system and the sensors page */
@@ -224,7 +224,7 @@ function sensors(p) {
     rendered.add(id);
     const off = hidden.has(id), status = off ? t("Verborgen") : t("Zichtbaar");
     return srow({ ...opts, tr: nothing, tap: () => toggle(id), on: !off, dim: off,
-      pill: html`<button type="button" class="sensor-pick-eye" aria-label=${off ? t("Tonen") : t("Verbergen")}
+      pickControl: html`<button type="button" class="st sensor-pick-eye" aria-label=${off ? t("Tonen") : t("Verbergen")}
         ?disabled=${saving} @click=${ev => { ev.stopPropagation(); toggle(id); }}>
         <ha-icon icon=${off ? "mdi:eye-off-outline" : "mdi:eye-outline"}></ha-icon>${status}
       </button>` });
@@ -442,7 +442,9 @@ export const pageStyles = `
   .srow .val small{font-size:11px;font-weight:600;color:var(--fg-3);margin-left:3px}
   .srow .val.dim{color:var(--fg-3)}
   .srow .st{display:inline-flex;align-items:center;justify-content:center;height:22px;padding:1px 8px 0 10px;line-height:1;border-radius:999px;background:rgba(255,255,255,.12);font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--fg-2)}
-  .sensor-pick-eye{display:flex;align-items:center;gap:4px;padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;--mdc-icon-size:15px}
+  .srow.sensor-pick-row{grid-template-columns:26px minmax(0,1fr) max-content}
+  .srow .sensor-pick-eye{border:0;justify-self:end;cursor:pointer;font-family:inherit;white-space:nowrap;--su:var(--u,1px)}
+  .srow .sensor-pick-eye ha-icon{width:20px;height:20px;flex:none;--mdc-icon-size:20px;margin:0 6px 0 0}
   .srow.on .st{background:rgba(255,255,255,.9);color:#1d1d1f}
   .srow.dim{color:var(--fg-3)}
   .srow .ohide{width:32px;height:32px;justify-self:end;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;cursor:pointer;--mdc-icon-size:18px}   /* as .plist .btns button */
@@ -532,7 +534,7 @@ export const pageStyles = `
   .secside .srow{font-size:calc(15 * var(--su));padding:calc(13 * var(--su)) 22px;grid-template-columns:calc(26 * var(--su)) minmax(0,1fr) max-content max-content}
   .secside .srow img.ico,.secside .srow ha-icon{width:calc(24 * var(--su));height:calc(24 * var(--su));--mdc-icon-size:calc(24 * var(--su))}
   .secside .srow .nm small{font-size:calc(12 * var(--su))}
-  .secside .srow .st{height:calc(26 * var(--su));padding:1px calc(11 * var(--su)) 0 calc(12 * var(--su));font-size:calc(11 * var(--su))}
+  .secside .srow .st,.srow .sensor-pick-eye{height:calc(26 * var(--su));padding:1px calc(11 * var(--su)) 0 calc(12 * var(--su));font-size:calc(11 * var(--su))}
   @media (max-width:1200px){ .secw{grid-template-columns:1fr} }
   @media (max-width:900px){
     .secw{--su:1px;margin-top:16px}
