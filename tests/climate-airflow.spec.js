@@ -156,7 +156,7 @@ test("popup controls stay still on hover and the rail commits only after release
   ]);
 });
 
-test("mobile climate card fits the grid and uses the full width when the rail is absent", async ({ page }) => {
+test("climate status uses the full width without a rail on mobile and desktop", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/tests/header.html");
   await page.waitForFunction(() => window.panel?.home);
@@ -199,4 +199,14 @@ test("mobile climate card fits the grid and uses the full width when the rail is
       footerFits: foot.bottom <= modes.top && modes.bottom < bounds(el).bottom,
     };
   })).toEqual({ sameHeight: true, statusAligned: true, tightTemperature: true, footerFits: true });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(card.locator(".n")).toBeVisible();
+  expect(await card.evaluate(el => {
+    const right = el.getBoundingClientRect().right;
+    const inset = parseFloat(getComputedStyle(el).paddingLeft);
+    const status = el.querySelector(".c").getBoundingClientRect();
+    const scale = el.getBoundingClientRect().width / el.offsetWidth;
+    return Math.abs(right - status.right - (inset + el.clientLeft) * scale);
+  })).toBeLessThan(2);
 });
