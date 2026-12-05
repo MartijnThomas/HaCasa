@@ -1019,12 +1019,17 @@ export const styles = css`
     .card .s.big{font-size:22px}
     .card .seg{padding:2px}
     .card .seg button{height:24px;padding:0 9px;font-size:9px}
-    .card.media{padding:var(--cp) var(--cp) 44px}
-    .card.media .prog{margin-top:6px}   /* keeps clear of the buttons below */
-    .card.media .i.cov{width:34px;height:34px}
-    .card.media.art .c{height:34px}
-    .card.media .ctl{left:var(--cp);right:var(--cp);bottom:10px;gap:4px}
-    .card.media .ctl button{height:30px}
+    .card.media{
+      grid-template-areas:"i c" "n n" "s s" "l l";
+      grid-template-rows:max-content max-content max-content minmax(0,1fr);
+      padding:var(--cp) var(--cp) 38px;
+    }
+    .card.media .n{display:block;white-space:nowrap;text-overflow:ellipsis}
+    .card.media .prog{margin-top:4px}
+    .card.media .i.cov{width:28px;height:28px}
+    .card.media.art .c{height:28px}
+    .card.media .ctl{left:var(--cp);right:var(--cp);bottom:8px;gap:4px}
+    .card.media .ctl button{height:28px}
     .card .slider{height:6px}
     .card.vs{padding-right:calc(var(--cp) + 20px)}
     .card.vs .c{right:calc(var(--cp) + 20px)}
@@ -1050,7 +1055,14 @@ export const styles = css`
     .card.group .gtiles button{height:40px}
     .card.group .gtiles.sz-m button{height:46px}
     .card.group .gtiles.sz-l button{height:54px}
-    .card.group.lane .gtiles.sz-m button,.card.group.lane .gtiles.sz-l button{height:calc(40 * var(--u))}   /* with a lane below there is only room for the S height */
+    .card.group.tiles.lane{
+      grid-template-areas:"i c" "n n" "s s" "l l";
+      grid-template-rows:max-content max-content minmax(0,1fr) 24px;
+    }
+    .card.group.tiles.lane .n{display:block;white-space:nowrap;text-overflow:ellipsis}
+    .card.group.lane .gtiles{margin:2px 0 0}
+    .card.group.lane .gtiles.more{margin-bottom:-14px}
+    .card.group.lane .gtiles button,.card.group.lane .gtiles.sz-m button,.card.group.lane .gtiles.sz-l button{height:30px}
     .card.group.lane .gtiles button small{display:none}
     .card.group .gtiles:not(.sz-l) button small{display:none}   /* phones: names only on L tiles, the others are too narrow */
     .card.group .gtiles.sz-l button small{font-size:9px;letter-spacing:.4px}
