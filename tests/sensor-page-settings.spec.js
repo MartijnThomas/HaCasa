@@ -36,6 +36,8 @@ test("sensor page settings hide, add and restore sensors without affecting rooms
   await expect(temperature).toHaveCount(0);
   await expect(co2).toBeVisible();
   await expect(co2).toContainText("940 ppm");
+  const roomName = await page.evaluate(() => window.panel.rooms.find(room => room.id === "living_room").name);
+  await expect(content.locator(".sblk").filter({ has: page.locator(".srow").filter({ hasText: "Living room CO2" }) }).locator("h3")).toContainText(roomName);
   await content.getByRole("button", { name: "Per soort" }).click();
   await expect(temperature).toHaveCount(0);
   await expect(co2).toBeVisible();

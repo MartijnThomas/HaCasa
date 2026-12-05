@@ -207,15 +207,41 @@ function sensors(p) {
   };
   const roomRows = (r, withRoom = false) => [...r.ents.temp.map(e => R.temp(e, r, withRoom)), ...r.ents.hum.map(e => R.hum(e, r, withRoom)), ...r.ents.doors.map(e => R.door(e, r, withRoom, "door")), ...r.ents.windows.map(e => R.door(e, r, withRoom, "window")), ...r.ents.motion.map(e => R.motion(e, r, withRoom)), ...[...r.ents.other, ...r.ents.details].map(e => R.other(e, r, withRoom)), ...r.ents.battery.filter(e => num(e.state?.state) != null).map(e => R.batt(e, r, num(e.state.state), withRoom))];
   const block = (title, rows, meta = "") => rows.length ? html`<div class="sblk"><h3>${title}${meta ? html`<b>${meta}</b>` : nothing}</h3>${rows}</div>` : nothing;
-  // each room's rows are built once per render, not once to count and twice more for the block (#198, P4)
-  const rowsOf = new Map(rooms.map(r => [r.id, roomRows(r)]));
-  const total = added.length + rooms.reduce((n, r) => n + rowsOf.get(r.id).length, 0), lowB = batteries.filter(b => b.v <= low);
+  const addedRow = (state, area, showArea = false) => {
+    const id = state.entity_id, down = unavailable(state);
+    const formatted = down ? t("Onbereikbaar") : p.hass.formatEntityState?.(state);
+    return srow({ icon: state.attributes.icon || "mdi:checkbox-blank-circle-outline", name: label(p, { id, state }),
+      sub: showArea ? p.hass.areas?.[area]?.name || "" : "", val: formatted || state.state,
+      unit: formatted ? "" : state.attributes.unit_of_measurement, dim: down, tap: more(id) });
+  };
+  const roomGroups = new Map(rooms.map(r => [r.id, { name: r.name, rows: roomRows(r) }]));
+  const addedByKind = [], unassigned = [];
+  for (const state of added) {
+    const entry = p.hass.entities?.[state.entity_id];
+    const area = entry?.area_id || p.hass.devices?.[entry?.device_id]?.area_id;
+    const areaName = p.hass.areas?.[area]?.name;
+    if (group === "kind") addedByKind.push(addedRow(state, area, true));
+    else if (roomGroups.has(area) || areaName) {
+      if (!roomGroups.has(area)) roomGroups.set(area, { name: areaName, rows: [] });
+      roomGroups.get(area).rows.push(addedRow(state, area));
+    } else unassigned.push(addedRow(state));
+  }
+  const total = [...roomGroups.values()].reduce((n, r) => n + r.rows.length, 0) + addedByKind.length + unassigned.length;
+  const lowB = batteries.filter(b => b.v <= low);
   const attention = [
     ...(filter === "all" || filter === "update" ? updates.map(u => srow({ icon: u.kind === t("Firmware") ? "mdi:chip" : "mdi:update", svg: "update", name: u.title, sub: `${u.busy ? t("Bezig…") : `${u.from || "?"} → ${u.to || "?"}`}${u.canInstall ? " · " + t("tik = installeren") : ""}`, pill: t("Update"), on: true, tap: () => installUpdate(p, u) })) : []),
     ...(filter === "all" || filter === "battery" ? (filter === "battery" ? batteries : lowB).map(({ e, r, v }) => R.batt(e, r, v, true)) : []),
     ...(filter === "all" || filter === "offline" ? off.rows : []),
   ];
   const kinds = [[t("Klimaat"), r => [...r.ents.temp.map(e => R.temp(e, r, true)), ...r.ents.hum.map(e => R.hum(e, r, true))]], [t("Deuren & ramen"), r => [...r.ents.doors.map(e => R.door(e, r, true, "door")), ...r.ents.windows.map(e => R.door(e, r, true, "window"))]], [t("Beweging"), r => r.ents.motion.map(e => R.motion(e, r, true))], [t("Overig"), r => [...r.ents.other, ...r.ents.details].map(e => R.other(e, r, true))], [t("Batterijen"), r => r.ents.battery.filter(e => num(e.state?.state) != null).map(e => R.batt(e, r, num(e.state.state), true))]];
+  const byRoom = group === "room" && filter === "all" ? [
+    ...[...roomGroups.values()].map(({ name, rows }) => block(name, rows, tn(rows.length, "{n} sensor", "{n} sensoren"))),
+    block(t("Zonder ruimte"), unassigned),
+  ] : nothing;
+  const byKind = group === "kind" && filter === "all" ? [
+    ...kinds.map(([title, f]) => block(title, rooms.flatMap(f))),
+    block(t("Toegevoegde sensoren"), addedByKind),
+  ] : nothing;
   const pills = [["all", t("Alles"), "mdi:radar", "radar", null], ["battery", lowB.length === 1 ? t("batterij") : t("batterijen"), "mdi:battery", "battery", lowB.length], ["offline", t("onbereikbaar"), "mdi:lan-disconnect", "network_off", off.devices], ["update", updates.length === 1 ? t("update") : t("updates"), "mdi:update", "update", updates.length]];
   return { sub: [tn(total, "{n} sensor", "{n} sensoren") + (added.length ? "" : " " + tn(rooms.length, "in {n} ruimte", "in {n} ruimtes")), tn(lowB.length, "{n} batterij laag", "{n} batterijen laag"), t("{n} onbereikbaar", { n: off.devices }), updates.length ? tn(updates.length, "{n} update", "{n} updates") : ""].filter(Boolean).join(" · "),
     head: html`<div class="ppills">${pills.map(([k, l, icon, svg, n]) => html`<button class=${classMap({ on: filter === k })} @click=${() => { p.sensFilter = k; }}>${ico(icon, svg)}${n != null ? `${n} ${l}` : l}</button>`)}</div>`,
@@ -223,15 +249,7 @@ function sensors(p) {
     body: html`
       <div class="sblks">
         ${block(t("Aandacht"), attention, `${attention.length}`)}
-        ${filter === "all" ? (group === "room" ? rooms.map(r => block(r.name, rowsOf.get(r.id), tn(rowsOf.get(r.id).length, "{n} sensor", "{n} sensoren"))) : kinds.map(([title, f]) => block(title, rooms.flatMap(f)))) : nothing}
-        ${filter === "all" ? block(t("Toegevoegde sensoren"), added.map(state => {
-          const id = state.entity_id, entry = p.hass.entities?.[id];
-          const area = entry?.area_id || p.hass.devices?.[entry?.device_id]?.area_id;
-          return srow({ icon: state.attributes.icon || "mdi:checkbox-blank-circle-outline", name: label(p, { id, state }),
-            sub: p.hass.areas?.[area]?.name || "", val: unavailable(state) ? t("Onbereikbaar") : p.hass.formatEntityState?.(state) || state.state,
-            unit: p.hass.formatEntityState || unavailable(state) ? "" : state.attributes.unit_of_measurement,
-            dim: unavailable(state), tap: more(id) });
-        })) : nothing}
+        ${filter === "all" ? (group === "room" ? byRoom : byKind) : nothing}
       </div>` };
 }
 
