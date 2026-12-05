@@ -1,6 +1,12 @@
 // English. Keys are the Dutch text used in the source; see src/i18n.js for how to add a language.
 export const meta = { name: "English", locale: "en-GB" };
 export default {
+  "Vink een sensor aan om die op deze pagina te tonen.": "Select a sensor to show it on this page.",
+  "Geen sensoren gevonden": "No sensors found",
+  "Verwijder {n}": "Remove {n}",
+  "Toegevoegde sensoren": "Added sensors",
+  "Sensoren zoeken": "Search sensors",
+  "Sensor toevoegen": "Add sensor",
   "meetwaarde op de kaart en in de popup": "Reading on the card and in the popup",
   "Temperatuur van de airco": "Air conditioner temperature",
   "Ruimtetemperatuur": "Room temperature",

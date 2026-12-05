@@ -2,7 +2,7 @@ name: Header indicators
 
 on:
   push:
-    branches: [feature/header-indicators, feature/climate-airflow]
+    branches: [feature/header-indicators, feature/climate-airflow, feature/sensor-page-settings]
     tags: ["header-*"]
   pull_request:
     paths:

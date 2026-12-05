@@ -31,7 +31,7 @@ export function renderPage(p, key) {
   const def = PAGES[key];
   const page = { automatiseringen: automations, sensoren: sensors, energie: energy, beveiliging: security, systeem: system }[key](p);
   return html`<section class="page">
-    <header class="phead">
+    <header class=${classMap({ phead: true, "sensor-page-head": key === "sensoren" })}>
       <div><div class="peb">${t("Meer")}<i class="dt"></i>${page.sub}</div><h1>${t(def.label)}</h1>${page.head || nothing}</div>
       <div class="ptools">${page.tools || nothing}${def.ha ? html`<a class="pill hab" @click=${() => p.goPath(def.ha)}><ha-icon icon="mdi:open-in-new"></ha-icon><span>${t("Openen in Home Assistant")}</span></a>` : nothing}</div>
     </header>
@@ -49,9 +49,9 @@ const srow = ({ icon, svg, raw = false, name: n, sub = "", tr = nothing, val = n
 const sblock = (title, rows, meta = "") => rows.length ? html`<div class="sblk"><h3>${title}${meta ? html`<b>${meta}</b>` : nothing}</h3>${rows}</div>` : nothing;
 /** unreachable entities, one row per device (a TV's dozen sensors are one line), hideable for good (userConfig.offlineHidden,
  *  device or entity ids). Returns the rows and the counts the page headers show; used by the system and the sensors page */
-function offlineRows(p) {
+function offlineRows(p, excluded = new Set()) {
   const hidden = new Set(p.userConfig?.offlineHidden || []), showHidden = !!p._offShowHidden, open = p._offOpen || (p._offOpen = new Set());
-  const all = p.rooms.flatMap(r => r.ents.all.filter(e => isDown(e) && !e.reg.entity_category).map(e => ({ e, r })));
+  const all = p.rooms.flatMap(r => r.ents.all.filter(e => isDown(e) && !e.reg.entity_category && !excluded.has(e.id)).map(e => ({ e, r })));
   const groups = new Map();
   for (const x of all) { const k = x.e.reg.device_id ? "device:" + x.e.reg.device_id : x.e.id; if (!groups.has(k)) groups.set(k, { k, r: x.r, ents: [] }); groups.get(k).ents.push(x.e); }
   const list = [...groups.values()].map(g => ({ ...g, hid: hidden.has(g.k), since: g.ents.map(e => e.state?.last_changed).filter(Boolean).sort()[0],
@@ -177,10 +177,22 @@ function system(p) {
 }
 
 /* ---------- sensors: attention first, then one block per room (or per kind) with a row per sensor ---------- */
+export const SENSOR_PAGE_SETTINGS = "__sensoren__";
+const SENSOR_LISTS = ["temp", "hum", "doors", "windows", "motion", "other", "details", "battery"];
+export const sensorPageDefaultIds = p => new Set(p.rooms.flatMap(r =>
+  SENSOR_LISTS.flatMap(key => r.ents[key].map(e => e.id)).filter(id => ["sensor", "binary_sensor"].includes(domain(id)))
+));
+
 function sensors(p) {
   const low = p.config.home?.lowBattery ?? 20, filter = p.sensFilter || "all", group = p.sensGroup || "room";
-  const batteries = p.rooms.flatMap(r => r.ents.battery.map(e => ({ e, r, v: num(e.state?.state) }))).filter(x => x.v != null).sort((a, b) => a.v - b.v);
-  const off = offlineRows(p);   // per device, without the hidden ones
+  const config = p.pageCfg(SENSOR_PAGE_SETTINGS), hidden = new Set(config.hidden || []);
+  const defaults = config.add?.length ? sensorPageDefaultIds(p) : new Set();
+  const added = [...new Set(config.add || [])].filter(id => ["sensor", "binary_sensor"].includes(domain(id)) && !defaults.has(id) && !hidden.has(id)).map(id => p.hass.states[id]).filter(Boolean);
+  const rooms = hidden.size ? p.rooms.map(r => ({ ...r, ents: {
+    ...r.ents, ...Object.fromEntries(SENSOR_LISTS.map(key => [key, r.ents[key].filter(e => !hidden.has(e.id))])),
+  } })) : p.rooms;
+  const batteries = rooms.flatMap(r => r.ents.battery.map(e => ({ e, r, v: num(e.state?.state) }))).filter(x => x.v != null).sort((a, b) => a.v - b.v);
+  const off = offlineRows(p, hidden);   // per device, without the hidden ones
   const updates = pendingUpdates(p.hass);
   const battIds = batteries.map(b => b.e.id); if (battIds.length && p._battKey !== battIds.join()) p.loadBatteryEta(battIds);
   const eta = p.battEta || {}, more = id => () => p.moreInfo(id);
@@ -196,8 +208,8 @@ function sensors(p) {
   const roomRows = (r, withRoom = false) => [...r.ents.temp.map(e => R.temp(e, r, withRoom)), ...r.ents.hum.map(e => R.hum(e, r, withRoom)), ...r.ents.doors.map(e => R.door(e, r, withRoom, "door")), ...r.ents.windows.map(e => R.door(e, r, withRoom, "window")), ...r.ents.motion.map(e => R.motion(e, r, withRoom)), ...[...r.ents.other, ...r.ents.details].map(e => R.other(e, r, withRoom)), ...r.ents.battery.filter(e => num(e.state?.state) != null).map(e => R.batt(e, r, num(e.state.state), withRoom))];
   const block = (title, rows, meta = "") => rows.length ? html`<div class="sblk"><h3>${title}${meta ? html`<b>${meta}</b>` : nothing}</h3>${rows}</div>` : nothing;
   // each room's rows are built once per render, not once to count and twice more for the block (#198, P4)
-  const rowsOf = new Map(p.rooms.map(r => [r.id, roomRows(r)]));
-  const total = p.rooms.reduce((n, r) => n + rowsOf.get(r.id).length, 0), lowB = batteries.filter(b => b.v <= low);
+  const rowsOf = new Map(rooms.map(r => [r.id, roomRows(r)]));
+  const total = added.length + rooms.reduce((n, r) => n + rowsOf.get(r.id).length, 0), lowB = batteries.filter(b => b.v <= low);
   const attention = [
     ...(filter === "all" || filter === "update" ? updates.map(u => srow({ icon: u.kind === t("Firmware") ? "mdi:chip" : "mdi:update", svg: "update", name: u.title, sub: `${u.busy ? t("Bezig…") : `${u.from || "?"} → ${u.to || "?"}`}${u.canInstall ? " · " + t("tik = installeren") : ""}`, pill: t("Update"), on: true, tap: () => installUpdate(p, u) })) : []),
     ...(filter === "all" || filter === "battery" ? (filter === "battery" ? batteries : lowB).map(({ e, r, v }) => R.batt(e, r, v, true)) : []),
@@ -205,13 +217,21 @@ function sensors(p) {
   ];
   const kinds = [[t("Klimaat"), r => [...r.ents.temp.map(e => R.temp(e, r, true)), ...r.ents.hum.map(e => R.hum(e, r, true))]], [t("Deuren & ramen"), r => [...r.ents.doors.map(e => R.door(e, r, true, "door")), ...r.ents.windows.map(e => R.door(e, r, true, "window"))]], [t("Beweging"), r => r.ents.motion.map(e => R.motion(e, r, true))], [t("Overig"), r => [...r.ents.other, ...r.ents.details].map(e => R.other(e, r, true))], [t("Batterijen"), r => r.ents.battery.filter(e => num(e.state?.state) != null).map(e => R.batt(e, r, num(e.state.state), true))]];
   const pills = [["all", t("Alles"), "mdi:radar", "radar", null], ["battery", lowB.length === 1 ? t("batterij") : t("batterijen"), "mdi:battery", "battery", lowB.length], ["offline", t("onbereikbaar"), "mdi:lan-disconnect", "network_off", off.devices], ["update", updates.length === 1 ? t("update") : t("updates"), "mdi:update", "update", updates.length]];
-  return { sub: [tn(total, "{n} sensor", "{n} sensoren") + " " + tn(p.rooms.length, "in {n} ruimte", "in {n} ruimtes"), tn(lowB.length, "{n} batterij laag", "{n} batterijen laag"), t("{n} onbereikbaar", { n: off.devices }), updates.length ? tn(updates.length, "{n} update", "{n} updates") : ""].filter(Boolean).join(" · "),
+  return { sub: [tn(total, "{n} sensor", "{n} sensoren"), tn(lowB.length, "{n} batterij laag", "{n} batterijen laag"), t("{n} onbereikbaar", { n: off.devices }), updates.length ? tn(updates.length, "{n} update", "{n} updates") : ""].filter(Boolean).join(" · "),
     head: html`<div class="ppills">${pills.map(([k, l, icon, svg, n]) => html`<button class=${classMap({ on: filter === k })} @click=${() => { p.sensFilter = k; }}>${ico(icon, svg)}${n != null ? `${n} ${l}` : l}</button>`)}</div>`,
-    tools: html`<div class="seg pseg"><button class=${group === "room" ? "on" : ""} @click=${() => { p.sensGroup = "room"; }}>${t("Per ruimte")}</button><button class=${group === "kind" ? "on" : ""} @click=${() => { p.sensGroup = "kind"; }}>${t("Per soort")}</button></div>`,
+    tools: html`${p.hass.user?.is_admin ? html`<button class="pill" @click=${() => p.openPopup({ type: "sensorPageSettings" })}><ha-icon icon="mdi:cog-outline"></ha-icon><span>${t("Pagina instellen")}</span></button>` : nothing}<div class="seg pseg"><button class=${group === "room" ? "on" : ""} @click=${() => { p.sensGroup = "room"; }}>${t("Per ruimte")}</button><button class=${group === "kind" ? "on" : ""} @click=${() => { p.sensGroup = "kind"; }}>${t("Per soort")}</button></div>`,
     body: html`
       <div class="sblks">
         ${block(t("Aandacht"), attention, `${attention.length}`)}
-        ${filter === "all" ? (group === "room" ? p.rooms.map(r => block(r.name, rowsOf.get(r.id), tn(rowsOf.get(r.id).length, "{n} sensor", "{n} sensoren"))) : kinds.map(([title, f]) => block(title, p.rooms.flatMap(f)))) : nothing}
+        ${filter === "all" ? (group === "room" ? rooms.map(r => block(r.name, rowsOf.get(r.id), tn(rowsOf.get(r.id).length, "{n} sensor", "{n} sensoren"))) : kinds.map(([title, f]) => block(title, rooms.flatMap(f)))) : nothing}
+        ${filter === "all" ? block(t("Toegevoegde sensoren"), added.map(state => {
+          const id = state.entity_id, entry = p.hass.entities?.[id];
+          const area = entry?.area_id || p.hass.devices?.[entry?.device_id]?.area_id;
+          return srow({ icon: state.attributes.icon || "mdi:checkbox-blank-circle-outline", name: label(p, { id, state }),
+            sub: p.hass.areas?.[area]?.name || "", val: unavailable(state) ? t("Onbereikbaar") : p.hass.formatEntityState?.(state) || state.state,
+            unit: p.hass.formatEntityState || unavailable(state) ? "" : state.attributes.unit_of_measurement,
+            dim: unavailable(state), tap: more(id) });
+        })) : nothing}
       </div>` };
 }
 
@@ -457,6 +477,7 @@ export const pageStyles = `
     .phead h1{font-size:34px;letter-spacing:-1.6px}
     .peb{font-size:11px;letter-spacing:1.4px}
     .ptools{margin-top:0}
+    .sensor-page-head .ptools{max-width:100%;flex-wrap:wrap}
     .sblks{columns:1;margin-top:18px}
     .kpis{grid-template-columns:1fr 1fr;margin-top:16px}
     .kpi{height:110px;padding:12px 14px}

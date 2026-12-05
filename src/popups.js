@@ -6,7 +6,7 @@ import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { icon, isOn, unavailable, num, relTime, shortDate, domain, atHome } from "./util.js";
 import { name, deviceName } from "./model.js";
-import { PAGES } from "./pages.js";
+import { PAGES, SENSOR_PAGE_SETTINGS, sensorPageDefaultIds } from "./pages.js";
 import { keypad, bars } from "./extras.js";
 import { eventWhen, timeline, applianceState } from "./extras2.js";
 import { wasteColor, wasteWhen, condText, condIcon, condSvg, label, camStream, attFilter, ATT_FILTERS, mediaView , lightCaps, batteryOf, groupMembers, groupKind, groupCaps, cardType, anyIco, cardCfg, guardSwitch } from "./cards.js";
@@ -450,6 +450,41 @@ export function renderPopup(p, pop) {
         <div class="modes n2" style="margin-top:18px">
           <button class="on" @click=${() => p.savePage(key, { ...own, pills: d.pills })}>${t("Opslaan")}</button>
           <button data-close>${t("Annuleren")}</button></div></div>`;
+    }
+    case "sensorPageSettings": {
+      if (!canEdit(p)) return nothing;
+      const config = p.pageCfg(SENSOR_PAGE_SETTINGS);
+      const draft = pop.draft || { add: config.add || [], hidden: config.hidden || [] };
+      const update = patch => p.openPopup({ ...pop, draft: { ...draft, ...patch } });
+      const defaults = sensorPageDefaultIds(p), added = new Set(draft.add), hidden = new Set(draft.hidden);
+      const query = (pop.query || "").trim().toLocaleLowerCase(locale());
+      const rows = [...new Set([...defaults, ...added, ...hidden])].map(id => ({
+        id, title: hass.states[id]?.attributes.friendly_name || id,
+      })).filter(({ id, title }) => `${title} ${id}`.toLocaleLowerCase(locale()).includes(query))
+        .sort((a, b) => a.title.localeCompare(b.title, locale()));
+      return html`<div class="popup sensor-page-settings">
+        <h2>${t("Sensoren")} · ${t("Pagina instellen")} ${hbtns(p, pop)}</h2>
+        <div class="form"><div class="grp">
+          ${field(t("Sensoren zoeken"), html`<input type="search" aria-label=${t("Sensoren zoeken")} .value=${pop.query || ""}
+            @input=${ev => p.openPopup({ ...pop, query: ev.target.value })}>`)}
+          ${field(t("Sensor toevoegen"), select(hass, ["sensor", "binary_sensor"], null, id => {
+            if (id) update({ add: [...added, id], hidden: draft.hidden.filter(value => value !== id) });
+          }, { empty: t("kies"), filter: state => !defaults.has(state.entity_id) && !added.has(state.entity_id)
+            && `${state.attributes.friendly_name || ""} ${state.entity_id}`.toLocaleLowerCase(locale()).includes(query) }))}
+        </div></div>
+        <p class="hint">${t("Vink een sensor aan om die op deze pagina te tonen.")}</p>
+        <ul class="sensor-page-selection">${rows.map(({ id, title }) => html`<li>
+          <label><input type="checkbox" .checked=${!hidden.has(id)} @change=${ev => {
+            if (ev.target.checked) hidden.delete(id); else hidden.add(id);
+            update({ hidden: [...hidden] });
+          }}><span>${title}<small>${id}</small></span></label>
+          ${added.has(id) && !defaults.has(id) ? html`<button type="button" class="ohide" aria-label=${t("Verwijder {n}", { n: title })}
+            @click=${() => update({ add: draft.add.filter(value => value !== id), hidden: draft.hidden.filter(value => value !== id) })}>
+            <ha-icon icon="mdi:close"></ha-icon></button>` : nothing}
+        </li>`)}</ul>
+        ${rows.length ? nothing : html`<p class="hint">${t("Geen sensoren gevonden")}</p>`}
+        <div class="modes n2"><button class="on" @click=${() => p.savePage(SENSOR_PAGE_SETTINGS, { ...config, ...draft })}>${t("Opslaan")}</button><button data-close>${t("Annuleren")}</button></div>
+      </div>`;
     }
     case "page": {
       const key = pop.key, isHome = key === "home", r = isHome ? null : p.rooms.find(x => x.id === key); if (!isHome && !r) return nothing;

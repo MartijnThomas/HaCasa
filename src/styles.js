@@ -372,6 +372,12 @@ export const styles = css`
   .climate-mode-row>button.mode.on{background:rgba(255,255,255,.9);color:#1d1d1f}
   .climate-mode-row>button.mode ha-icon{--mdc-icon-size:calc(16 * var(--u))}
   .climate-mode-settings{flex-wrap:wrap}
+  .sensor-page-settings .sensor-page-selection{max-height:42vh;overflow:auto;scrollbar-width:thin}
+  .sensor-page-settings .sensor-page-selection li{display:flex;justify-content:space-between;gap:8px}
+  .sensor-page-selection .ohide{flex:none;padding:4px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:inherit;cursor:pointer;--mdc-icon-size:16px}
+  .sensor-page-selection label{display:flex;align-items:center;gap:12px;flex:1;min-width:0;cursor:pointer}
+  .sensor-page-selection label span{overflow-wrap:anywhere}
+  .sensor-page-selection input{flex:none}
   .climate-popup > .big,.climate-popup > .sub{display:none}
   .climate-popup .card.climate-detail{--cp:0px;--bt:36px;--rw:44px;width:100%;height:134px;padding-bottom:0;margin:12px 0 12px;background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;animation:none;cursor:default}
   .climate-popup>.climate-mode-row{--bt:36px;margin:0 0 20px}
