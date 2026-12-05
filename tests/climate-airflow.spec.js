@@ -49,7 +49,20 @@ test("climate popup shares the basic controls and adds only supported airflow co
 
   const popup = page.locator(".climate-popup");
   await expect(popup.getByRole("heading", { name: "Living room" })).toBeVisible();
-  await expect(popup.locator(".ctl.row .mode:visible")).toHaveCount(6);
+  await expect(popup.locator(".climate-mode-row .mode:visible")).toHaveCount(6);
+  const layout = await popup.evaluate(el => {
+    const detail = el.querySelector(".climate-detail");
+    const row = el.querySelector(".climate-mode-row");
+    const buttons = Array.from(row.querySelectorAll("button"), button => button.getBoundingClientRect());
+    const icon = detail.querySelector(".i");
+    return {
+      separate: detail.nextElementSibling === row,
+      aligned: buttons.every(button => button.top === buttons[0].top),
+      iconInside: icon.getBoundingClientRect().left >= detail.getBoundingClientRect().left,
+      rowBelowRail: row.getBoundingClientRect().top >= detail.querySelector(".rail").getBoundingClientRect().bottom,
+    };
+  });
+  expect(layout).toEqual({ separate: true, aligned: true, iconInside: true, rowBelowRail: true });
   await popup.locator(".rail .up").click();
   await popup.locator('.mode[data-mode="dry"]').click();
   await popup.getByRole("button", { name: "Koelen" }).click();
