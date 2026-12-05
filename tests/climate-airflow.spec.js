@@ -155,3 +155,48 @@ test("popup controls stay still on hover and the rail commits only after release
     ["climate", "set_temperature", { entity_id: entityId, temperature: preview }],
   ]);
 });
+
+test("mobile climate card fits the grid and uses the full width when the rail is absent", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/tests/header.html");
+  await page.waitForFunction(() => window.panel?.home);
+  await page.evaluate(id => {
+    const panel = window.panel;
+    const entity = panel.hass.states[id];
+    panel.hass = {
+      ...panel.hass,
+      states: {
+        ...panel.hass.states,
+        [id]: {
+          ...entity,
+          state: "off",
+          attributes: { ...entity.attributes, temperature: null, hvac_action: "off" },
+        },
+      },
+    };
+    panel.userConfig = {
+      ...panel.userConfig,
+      pages: { ...panel.userConfig.pages, home: { add: ["climate"] } },
+    };
+    panel.applyConfig();
+  }, entityId);
+
+  const card = page.locator(".strip .card.climate");
+  await expect(card).toBeVisible();
+  await expect(card.locator(".n")).toBeHidden();
+  await expect(card.locator(".rail")).toHaveCount(0);
+  await expect(card.locator(".c")).toHaveText("Uit");
+  expect(await card.evaluate(el => {
+    const neighbor = el.parentElement.querySelector(".card:not(.climate)");
+    const bounds = node => node.getBoundingClientRect();
+    const [status, icon, temperature, foot, modes] = [".c", ".i", ".s", ".lbl", ".climate-mode-row"]
+      .map(selector => bounds(el.querySelector(selector)));
+    const inset = (node, right) => bounds(node).right - right;
+    return {
+      sameHeight: bounds(el).height === bounds(neighbor).height,
+      statusAligned: inset(el, status.right) === inset(neighbor, bounds(neighbor.querySelector(".c")).right),
+      tightTemperature: temperature.top - icon.bottom <= 6,
+      footerFits: foot.bottom <= modes.top && modes.bottom < bounds(el).bottom,
+    };
+  })).toEqual({ sameHeight: true, statusAligned: true, tightTemperature: true, footerFits: true });
+});
