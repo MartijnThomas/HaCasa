@@ -32,5 +32,7 @@ test("header settings show a distinguishable version", async ({ page }) => {
   await page.goto("/tests/header.html");
   await page.waitForFunction(() => window.panel?.home);
   await page.evaluate(() => { window.panel.route = { path: "/-/settings", prefix: "" }; });
-  await expect(page.locator(".phead")).toContainText("3.2.0-beta.5-header");
+  const release = process.env.GITHUB_REF_NAME?.match(/^header-.+-(\d+)$/)?.[1];
+  const stamp = ["3.2.0-beta.5-header", release && `r${release}`, process.env.GITHUB_SHA?.slice(0, 7)].filter(Boolean).join(" · ");
+  await expect(page.locator(".phead")).toContainText(stamp);
 });

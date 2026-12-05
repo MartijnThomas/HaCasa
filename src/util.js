@@ -9,6 +9,7 @@ export const SUFFIX = typeof __SUFFIX__ === "string" ? __SUFFIX__ : "";
 export const SETTINGS_SUFFIX = typeof __SETTINGS_SUFFIX__ === "string" ? __SETTINGS_SUFFIX__ : SUFFIX;
 export const TAG = "hacasa-nova" + SUFFIX;                    // custom element name of the panel
 export const VERSION = typeof __VERSION__ === "string" ? __VERSION__ : "dev";
+export const BUILD_VERSION = typeof __BUILD_VERSION__ === "string" ? __BUILD_VERSION__ : VERSION;
 
 export const slug = s => (s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
   .replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");

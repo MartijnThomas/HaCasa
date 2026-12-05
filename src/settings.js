@@ -8,7 +8,7 @@ import { t, locale, LANGUAGES } from "./i18n.js";
 import { detectionTypeFields, detectionSensorFields } from "./detection-settings.js";
 import { attentionSettings } from "./attention-settings.js";
 import { html, nothing } from "lit";
-import { domain, slug, roomSlug, SUFFIX, SETTINGS_SUFFIX, VERSION } from "./util.js";
+import { domain, slug, roomSlug, SUFFIX, SETTINGS_SUFFIX, BUILD_VERSION } from "./util.js";
 import { QUICK_TYPES, QUICK_DOMAINS, triggerCandidates, selfUpdate } from "./features.js";
 import { headerSensorFields } from "./header-settings.js";
 import { PAGES } from "./pages.js";
@@ -308,7 +308,7 @@ export function renderSettings(p) {
   };
 
   return html`<section class="settings page">
-    <header class="phead"><div><h1>${t("HaCasa instellingen")}</h1><div class="psub">${t("Opgeslagen per gebruiker in Home Assistant. Leeg laten = automatisch of de waarde uit config.json.")} · HaCasa Nova ${VERSION}${(su => su ? html` · <a class="upd" @click=${su.open}>${t("{v} beschikbaar", { v: String(su.to).replace(/^v/, "") })}</a>` : nothing)(selfUpdate(p))}</div></div>
+    <header class="phead"><div><h1>${t("HaCasa instellingen")}</h1><div class="psub">${t("Opgeslagen per gebruiker in Home Assistant. Leeg laten = automatisch of de waarde uit config.json.")} · HaCasa Nova ${BUILD_VERSION}${(su => su ? html` · <a class="upd" @click=${su.open}>${t("{v} beschikbaar", { v: String(su.to).replace(/^v/, "") })}</a>` : nothing)(selfUpdate(p))}</div></div>
       <div class="actions">
         ${p.saved ? html`<span class="ok"><ha-icon icon="mdi:check-circle-outline"></ha-icon>${t("Opgeslagen")}</span>` : dirty ? html`<span class="dirty"><ha-icon icon="mdi:circle-medium"></ha-icon>${t("Niet opgeslagen")}</span>` : nothing}
         <button class=${dirty ? "primary pulse" : "primary"} @click=${() => p.saveSettings()}>${t("Opslaan")}</button>

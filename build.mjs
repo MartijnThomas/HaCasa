@@ -19,6 +19,9 @@ const dev = !!variant;
 const local = watch || process.argv.includes("--local");
 const pkg = JSON.parse(readFileSync("package.json", "utf8"));
 const version = pkg.version + (variant ? `-${variant}` : "");
+const release = variant === "header" ? process.env.GITHUB_REF_NAME?.match(/^header-.+-(\d+)$/)?.[1] : undefined;
+const commit = /^[0-9a-f]{40}$/i.test(process.env.GITHUB_SHA ?? "") ? process.env.GITHUB_SHA.slice(0, 7) : undefined;
+const buildVersion = [version, release && `r${release}`, commit].filter(Boolean).join(" · ");
 const outdir = variant ? `dist-${variant}` : local ? "dev/build" : "dist";
 const name = variant ? `hacasa-nova-${variant}` : "hacasa-nova";
 mkdirSync(outdir, { recursive: true });
@@ -102,7 +105,7 @@ const stamp = {
 
 const ctx = await esbuild.context({
   entryPoints: ["src/panel.js"],
-  define: { __VERSION__: JSON.stringify(version), __SUFFIX__: JSON.stringify(variant ? `-${variant}` : ""), __SETTINGS_SUFFIX__: JSON.stringify(variant === "header" ? "-fork" : variant ? `-${variant}` : "") },
+  define: { __VERSION__: JSON.stringify(version), __BUILD_VERSION__: JSON.stringify(buildVersion), __SUFFIX__: JSON.stringify(variant ? `-${variant}` : ""), __SETTINGS_SUFFIX__: JSON.stringify(variant === "header" ? "-fork" : variant ? `-${variant}` : "") },
   bundle: true,
   format: "esm",
   target: "es2020",
