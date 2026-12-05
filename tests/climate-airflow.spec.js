@@ -87,7 +87,7 @@ test("climate popup shares the basic controls and adds only supported airflow co
     panel.openPopup({ type: "climate", s: panel.hass.states[id], form: true });
   }, { id: entityId, sensorId });
   const settings = page.locator(".cardf");
-  await settings.getByRole("button", { name: "Koelen", exact: true }).click();
+  await settings.locator(".climate-mode-settings").getByRole("button", { name: "Koelen", exact: true }).click();
   await settings.locator(".f").filter({ hasText: "Ruimtetemperatuur" }).locator("select").selectOption(sensorId);
   await settings.getByRole("button", { name: "Opslaan", exact: true }).click();
   await expect(card.locator(".mode:visible")).toHaveCount(5);
