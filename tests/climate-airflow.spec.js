@@ -90,6 +90,8 @@ test("popup controls stay still on hover and the rail commits only after release
 
   const controls = page.locator(".climate-detail");
   await expect(controls).toBeVisible();
+  // Measure after the popup has finished its entrance animation.
+  await controls.evaluate(el => Promise.all(el.closest(".popup").getAnimations().map(animation => animation.finished)));
   const before = await controls.boundingBox();
   await controls.locator(".s").hover();
   await expect(controls).toHaveCSS("transform", "none");
