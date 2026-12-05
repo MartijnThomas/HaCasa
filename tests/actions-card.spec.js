@@ -14,6 +14,8 @@ test("adds and edits a wrapped actions card and calls each configured Home Assis
   await page.locator(".addp .types a").filter({ hasText: "Actiekaart" }).click();
   const editor = page.locator(".action-card-editor");
   const buttonFields = editor.locator(".action-card-fields-row");
+  const preview = editor.locator(".pvc .action-card");
+  await expect(preview.getByRole("button", { name: "Naam", exact: true })).toBeDisabled();
   const definitions = [
     { label: "Netflix", entity: "media_player.tv", service: "media_player.select_source", source: "Netflix" },
     { label: "Lamp", entity: "light.floor_lamp" },
@@ -24,6 +26,7 @@ test("adds and edits a wrapped actions card and calls each configured Home Assis
     if (i) await editor.getByRole("button", { name: "Actie toevoegen" }).click();
     const row = buttonFields.nth(i);
     await row.getByLabel("Naam", { exact: true }).fill(def.label);
+    await expect(preview.getByRole("button", { name: def.label, exact: true })).toBeDisabled();
     await row.getByLabel("Entiteit", { exact: true }).fill(def.entity);
     if (def.service) await row.getByLabel("Actie", { exact: true }).fill(def.service);
     if (def.source) await row.getByLabel("Bron", { exact: true }).fill(def.source);
@@ -45,6 +48,10 @@ test("adds and edits a wrapped actions card and calls each configured Home Assis
     panel.openCardForm(panel.pageCfg("home").add.find(key => key.startsWith("actions:")));
   });
   await expect(buttonFields).toHaveCount(4);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const previewBounds = await preview.boundingBox();
+  const fieldsBounds = await buttonFields.first().boundingBox();
+  expect(previewBounds.x + previewBounds.width).toBeLessThan(fieldsBounds.x);
   await buttonFields.last().getByRole("button", { name: "Verwijderen", exact: true }).click();
   await editor.getByRole("button", { name: "Opslaan", exact: true }).click();
   await expect(card.getByRole("button")).toHaveCount(3);

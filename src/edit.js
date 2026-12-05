@@ -7,7 +7,7 @@ import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { t, locale } from "./i18n.js";
 import { domain, num, unavailable, icon } from "./util.js";
-import { cardFor, homeCards, findCard, anyIco, cardCfg } from "./cards.js";
+import { cardFor, homeCards, findCard, anyIco, cardCfg, actionCard } from "./cards.js";
 import { GRAPH_HOURS } from "./graph.js";
 import { iconInput } from "./iconpicker.js";
 import { options, entityIds, numericIds, serviceNames } from "./lists.js";
@@ -334,11 +334,19 @@ export function actionCardEditor(p, pop) {
       p.showToast(t("Opslaan mislukt"));
     }
   };
-  return html`<div class="popup addp action-card-editor">
+  return html`<div class="popup addp wide action-card-editor">
     <h2>${t("Actiekaart")}<span class="hb"><button data-close title=${t("Sluiten")}><ha-icon icon="mdi:close"></ha-icon></button></span></h2>
     <datalist id="action-card-entities">${options(entityIds(p.hass))}</datalist>
     <datalist id="action-card-services">${options(serviceNames(p.hass))}</datalist>
+    <p class="sub">${t("Geef elke knop een naam en kies een icoon en entiteit. Tik na het opslaan op de knop om de actie uit te voeren.")}</p>
+    <div class="fwrap">
+    <div class="pv">
+      <div class="ey">${t("Voorbeeld")}</div>
+      <div class="pvc">${actionCard(p, buttons, true)}</div>
+      <p class="action-preview-note">${t("Knoppen in het voorbeeld voeren geen acties uit.")}</p>
+    </div>
     <fieldset class="form action-card-fields" ?disabled=${!!pop.saving}>
+      <p class="note">${t("Laat Actie leeg voor de standaardactie: een lamp of schakelaar schakelen, een script starten of een automatisering uitvoeren.")}</p>
       ${buttons.map((button, i) => html`<div class="action-card-fields-row">
         <label class="f"><span>${t("Naam")}</span><input .value=${button.label || ""} @input=${ev => update(i, { label: ev.target.value })}></label>
         <div class="f"><span>${t("Icoon")}</span>${iconInput(p, button.icon, icon => update(i, { icon }), ACTION_CARD_ICON)}</div>
@@ -352,6 +360,7 @@ export function actionCardEditor(p, pop) {
       </div>`)}
       <button type="button" class="addbtn" @click=${() => set([...buttons, {}])}>+ ${t("Actie toevoegen")}</button>
     </fieldset>
+    </div>
     <div class="foot"><div class="modes n1"><button class="on" ?disabled=${!valid || !!pop.saving} @click=${save}>${t("Opslaan")}</button></div></div>
   </div>`;
 }

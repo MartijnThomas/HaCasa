@@ -805,6 +805,17 @@ export const styles = css`
   .card.value.noname .nm{display:none}
   /* "Kaart toevoegen" popup */
   .popup.addp{width:min(680px,calc(100vw - 32px));max-width:none;padding-bottom:0}
+  .popup.addp.action-card-editor{width:min(960px,calc(100vw - 32px))}
+  .popup.action-card-editor .fwrap{grid-template-columns:var(--card-w) minmax(0,1fr)}
+  .popup.action-card-editor .pvc{pointer-events:auto}
+  .popup.action-card-editor .action-tile:disabled{cursor:default}
+  .popup.action-card-editor .action-tile:disabled:hover{background:var(--card)}
+  .popup.action-card-editor .action-preview-note{font-size:12px;color:var(--fg-2);margin-top:8px}
+  .popup.action-card-editor .note{margin-bottom:12px}
+  @media (max-width:900px){
+    .popup.action-card-editor .fwrap{grid-template-columns:minmax(0,1fr)}
+    .popup.action-card-editor .pv{position:static;margin:0;padding:0;background:none;border:0;backdrop-filter:none}
+  }
   .popup.addp .foot{margin-top:22px}
   .popup.addp.nofoot{padding-bottom:30px}
   .popup .pages.types{grid-template-columns:repeat(3,1fr);margin-top:0;margin-bottom:6px}
