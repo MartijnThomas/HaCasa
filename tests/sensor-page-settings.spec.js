@@ -68,3 +68,54 @@ test("sensor page settings hide, add and restore sensors without affecting rooms
   await expect(temperature).toBeVisible();
   await expect(co2).toHaveCount(0);
 });
+
+test("Kiezen hides and restores items using the same settings as the sensor editor", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/tests/header.html");
+  await page.waitForFunction(() => window.panel?.home);
+  await page.evaluate(async () => {
+    const panel = window.panel;
+    panel.route = { path: "/-/sensoren", prefix: "" };
+    await panel.savePage("__sensoren__", { add: ["sensor.living_room_co2"] });
+  });
+
+  const content = page.locator(".page");
+  const temperature = content.locator(".srow").filter({ hasText: "Living room temperature" });
+  const co2 = content.locator(".srow").filter({ hasText: "Living room CO2" });
+  const update = content.locator(".srow").filter({ hasText: "Shelly Plug" });
+  const choose = content.getByRole("button", { name: "Kiezen", exact: true });
+  const done = content.getByRole("button", { name: "Klaar", exact: true });
+  const hide = row => row.getByRole("button", { name: "Verbergen", exact: true });
+  const show = row => row.getByRole("button", { name: "Tonen", exact: true });
+
+  await choose.click();
+  await hide(temperature).click();
+  await expect(show(temperature)).toBeVisible();
+  await hide(co2).click();
+  await expect(show(co2)).toBeVisible();
+  await hide(update).click();
+  await expect(show(update)).toBeVisible();
+  await done.click();
+  await expect(temperature).toHaveCount(0);
+  await expect(co2).toHaveCount(0);
+  await expect(update).toHaveCount(0);
+
+  await page.locator("a.more:visible, button.more:visible").first().click();
+  await page.locator(".popup .pages a").filter({ hasText: "Sensoren bewerken" }).click();
+  const settings = page.locator(".sensor-page-settings");
+  await expect(settings.getByRole("checkbox", { name: /Living room temperature/ })).not.toBeChecked();
+  await settings.getByRole("button", { name: "Annuleren" }).click();
+
+  await content.getByRole("button", { name: "Per soort" }).click();
+  await choose.click();
+  await show(temperature).click();
+  await expect(hide(temperature)).toBeVisible();
+  await show(co2).click();
+  await expect(hide(co2)).toBeVisible();
+  await show(update).click();
+  await expect(hide(update)).toBeVisible();
+  await done.click();
+  await expect(temperature).toBeVisible();
+  await expect(co2).toBeVisible();
+  await expect(update).toBeVisible();
+});
