@@ -6,7 +6,7 @@ import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { icon, isOn, unavailable, num, relTime, shortDate, domain, atHome } from "./util.js";
 import { name, deviceName } from "./model.js";
-import { PAGES, SENSOR_PAGE_SETTINGS, sensorPageDefaultIds } from "./pages.js";
+import { PAGES, SENSOR_PAGE_SETTINGS, SENSOR_PAGE_DOMAINS, sensorPageDefaultIds } from "./pages.js";
 import { keypad, bars } from "./extras.js";
 import { eventWhen, timeline, applianceState } from "./extras2.js";
 import { wasteColor, wasteWhen, condText, condIcon, condSvg, label, camStream, attFilter, ATT_FILTERS, mediaView , lightCaps, batteryOf, groupMembers, groupKind, groupCaps, cardType, anyIco, cardCfg, guardSwitch } from "./cards.js";
@@ -469,7 +469,7 @@ export function renderPopup(p, pop) {
         <div class="form"><div class="grp">
           ${field(t("Sensoren zoeken"), html`<input type="search" aria-label=${t("Sensoren zoeken")} .value=${pop.query || ""}
             @input=${ev => p.openPopup({ ...pop, query: ev.target.value })}>`)}
-          ${field(t("Sensor toevoegen"), select(hass, ["sensor", "binary_sensor"], null, id => {
+          ${field(t("Sensor toevoegen"), select(hass, SENSOR_PAGE_DOMAINS, null, id => {
             if (id) update({ add: [...added, id], hidden: draft.hidden.filter(value => value !== id) });
           }, { empty: t("kies"), resetOnChange: true, filter: state => !defaults.has(state.entity_id) && !added.has(state.entity_id)
             && `${state.attributes.friendly_name || ""} ${state.entity_id}`.toLocaleLowerCase(locale()).includes(query) }))}

@@ -36,6 +36,9 @@ test("sensor page settings hide, add and restore sensors without affecting rooms
   await picker.selectOption("sensor.living_room_co2");
   await expect(picker.locator('option[value="sensor.living_room_co2"]')).toHaveCount(0);
   await expect(picker).toHaveValue("");
+  await picker.selectOption("sensor.processor_temperature");
+  await picker.selectOption("binary_sensor.polestar_charging");
+  await picker.selectOption("update.shelly_plug_firmware");
   await settings.getByRole("button", { name: "Opslaan" }).click();
 
   await expect(temperature).toHaveCount(0);
@@ -46,6 +49,15 @@ test("sensor page settings hide, add and restore sensors without affecting rooms
   await content.getByRole("button", { name: "Per soort" }).click();
   await expect(temperature).toHaveCount(0);
   await expect(co2).toBeVisible();
+  for (const [title, sensorName] of [
+    ["Luchtkwaliteit", "Living room CO2"],
+    ["Temperatuur", "Processor temperature"],
+    ["Status", "Polestar Charging"],
+    ["Updates", "Shelly Plug Firmware"],
+  ]) {
+    const section = content.locator(".sblk").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+    await expect(section.locator(".srow").filter({ hasText: sensorName })).toBeVisible();
+  }
   expect(await page.evaluate(() => window.panel.rooms.find(room => room.id === "living_room").ents.temp.map(e => e.id))).toContain("sensor.living_room_temperature");
 
   await open();

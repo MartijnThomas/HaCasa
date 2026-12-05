@@ -178,22 +178,43 @@ function system(p) {
 
 /* ---------- sensors: attention first, then one block per room (or per kind) with a row per sensor ---------- */
 export const SENSOR_PAGE_SETTINGS = "__sensoren__";
+export const SENSOR_PAGE_DOMAINS = ["sensor", "binary_sensor", "update"];
+const SENSOR_DEVICE_KIND = {
+  temperature: "temp", humidity: "hum",
+  door: "openings", window: "openings", garage_door: "openings", opening: "openings",
+  motion: "motion", occupancy: "motion", presence: "motion", battery: "battery",
+  carbon_dioxide: "air", carbon_monoxide: "air", aqi: "air", pm1: "air", pm25: "air", pm10: "air",
+  volatile_organic_compounds: "air", volatile_organic_compounds_parts: "air",
+  power: "energy", energy: "energy", voltage: "energy", current: "energy",
+  update: "updates", firmware: "updates", enum: "status",
+};
+
+function addedSensorKind(state) {
+  const { device_class: deviceClass, unit_of_measurement: unit } = state.attributes;
+  const type = domain(state.entity_id);
+  if (type === "update") return "updates";
+  const kind = Object.hasOwn(SENSOR_DEVICE_KIND, deviceClass) ? SENSOR_DEVICE_KIND[deviceClass] : null;
+  if (kind) return kind;
+  if (["°C", "°F", "K"].includes(unit)) return "temp";
+  return type === "binary_sensor" ? "status" : "other";
+}
+
 const SENSOR_LISTS = ["temp", "hum", "doors", "windows", "motion", "other", "details", "battery"];
 export const sensorPageDefaultIds = p => new Set(p.rooms.flatMap(r =>
-  SENSOR_LISTS.flatMap(key => r.ents[key].map(e => e.id)).filter(id => ["sensor", "binary_sensor"].includes(domain(id)))
+  SENSOR_LISTS.flatMap(key => r.ents[key].map(e => e.id)).filter(id => SENSOR_PAGE_DOMAINS.includes(domain(id)))
 ));
 
 function sensors(p) {
   const low = p.config.home?.lowBattery ?? 20, filter = p.sensFilter || "all", group = p.sensGroup || "room";
   const config = p.pageCfg(SENSOR_PAGE_SETTINGS), hidden = new Set(config.hidden || []);
   const defaults = config.add?.length ? sensorPageDefaultIds(p) : new Set();
-  const added = [...new Set(config.add || [])].filter(id => ["sensor", "binary_sensor"].includes(domain(id)) && !defaults.has(id) && !hidden.has(id)).map(id => p.hass.states[id]).filter(Boolean);
+  const added = [...new Set(config.add || [])].filter(id => SENSOR_PAGE_DOMAINS.includes(domain(id)) && !defaults.has(id) && !hidden.has(id)).map(id => p.hass.states[id]).filter(Boolean);
   const rooms = hidden.size ? p.rooms.map(r => ({ ...r, ents: {
     ...r.ents, ...Object.fromEntries(SENSOR_LISTS.map(key => [key, r.ents[key].filter(e => !hidden.has(e.id))])),
   } })) : p.rooms;
   const batteries = rooms.flatMap(r => r.ents.battery.map(e => ({ e, r, v: num(e.state?.state) }))).filter(x => x.v != null).sort((a, b) => a.v - b.v);
   const off = offlineRows(p, hidden);   // per device, without the hidden ones
-  const updates = pendingUpdates(p.hass);
+  const updates = pendingUpdates(p.hass).filter(update => !hidden.has(update.id));
   const battIds = batteries.map(b => b.e.id); if (battIds.length && p._battKey !== battIds.join()) p.loadBatteryEta(battIds);
   const eta = p.battEta || {}, more = id => () => p.moreInfo(id);
   const trend = e => { const h = p.lightHist?.[e.id]; if (!h) { p.loadLightHist(e.id); return html`<div class="tr"></div>`; } const g = Array.from({ length: 8 }, (_, i) => (h.bars[(new Date().getHours() + 1 + i * 3) % 24] + h.bars[(new Date().getHours() + 2 + i * 3) % 24] + h.bars[(new Date().getHours() + 3 + i * 3) % 24]) / 3); return html`<div class="tr">${g.map(v => html`<i class=${classMap({ on: v > 0 })} style="height:${Math.max(10, v * 100)}%"></i>`)}</div>`; };
@@ -215,33 +236,46 @@ function sensors(p) {
       unit: formatted ? "" : state.attributes.unit_of_measurement, dim: down, tap: more(id) });
   };
   const roomGroups = new Map(rooms.map(r => [r.id, { name: r.name, rows: roomRows(r) }]));
-  const addedByKind = [], unassigned = [];
+  const addedByKind = new Map(), unassigned = [];
   for (const state of added) {
     const entry = p.hass.entities?.[state.entity_id];
     const area = entry?.area_id || p.hass.devices?.[entry?.device_id]?.area_id;
     const areaName = p.hass.areas?.[area]?.name;
-    if (group === "kind") addedByKind.push(addedRow(state, area, true));
-    else if (roomGroups.has(area) || areaName) {
+    if (group === "kind") {
+      const kind = addedSensorKind(state);
+      if (!addedByKind.has(kind)) addedByKind.set(kind, []);
+      addedByKind.get(kind).push(addedRow(state, area, true));
+    } else if (roomGroups.has(area) || areaName) {
       if (!roomGroups.has(area)) roomGroups.set(area, { name: areaName, rows: [] });
       roomGroups.get(area).rows.push(addedRow(state, area));
     } else unassigned.push(addedRow(state));
   }
-  const total = [...roomGroups.values()].reduce((n, r) => n + r.rows.length, 0) + addedByKind.length + unassigned.length;
+  const total = [...roomGroups.values()].reduce((n, r) => n + r.rows.length, 0) + (group === "kind" ? added.length : unassigned.length);
   const lowB = batteries.filter(b => b.v <= low);
   const attention = [
     ...(filter === "all" || filter === "update" ? updates.map(u => srow({ icon: u.kind === t("Firmware") ? "mdi:chip" : "mdi:update", svg: "update", name: u.title, sub: `${u.busy ? t("Bezig…") : `${u.from || "?"} → ${u.to || "?"}`}${u.canInstall ? " · " + t("tik = installeren") : ""}`, pill: t("Update"), on: true, tap: () => installUpdate(p, u) })) : []),
     ...(filter === "all" || filter === "battery" ? (filter === "battery" ? batteries : lowB).map(({ e, r, v }) => R.batt(e, r, v, true)) : []),
     ...(filter === "all" || filter === "offline" ? off.rows : []),
   ];
-  const kinds = [[t("Klimaat"), r => [...r.ents.temp.map(e => R.temp(e, r, true)), ...r.ents.hum.map(e => R.hum(e, r, true))]], [t("Deuren & ramen"), r => [...r.ents.doors.map(e => R.door(e, r, true, "door")), ...r.ents.windows.map(e => R.door(e, r, true, "window"))]], [t("Beweging"), r => r.ents.motion.map(e => R.motion(e, r, true))], [t("Overig"), r => [...r.ents.other, ...r.ents.details].map(e => R.other(e, r, true))], [t("Batterijen"), r => r.ents.battery.filter(e => num(e.state?.state) != null).map(e => R.batt(e, r, num(e.state.state), true))]];
+  const kinds = [
+    ["temp", t("Temperatuur"), r => r.ents.temp.map(e => R.temp(e, r, true))],
+    ["hum", t("Luchtvochtigheid"), r => r.ents.hum.map(e => R.hum(e, r, true))],
+    ["openings", t("Deuren & ramen"), r => [...r.ents.doors.map(e => R.door(e, r, true, "door")), ...r.ents.windows.map(e => R.door(e, r, true, "window"))]],
+    ["motion", t("Beweging"), r => r.ents.motion.map(e => R.motion(e, r, true))],
+    ["air", t("Luchtkwaliteit")],
+    ["energy", t("Energie")],
+    ["battery", t("Batterijen"), r => r.ents.battery.filter(e => num(e.state?.state) != null).map(e => R.batt(e, r, num(e.state.state), true))],
+    ["updates", t("Updates")],
+    ["status", t("Status")],
+    ["other", t("Overig"), r => [...r.ents.other, ...r.ents.details].map(e => R.other(e, r, true))],
+  ];
   const byRoom = group === "room" && filter === "all" ? [
     ...[...roomGroups.values()].map(({ name, rows }) => block(name, rows, tn(rows.length, "{n} sensor", "{n} sensoren"))),
     block(t("Zonder ruimte"), unassigned),
   ] : nothing;
-  const byKind = group === "kind" && filter === "all" ? [
-    ...kinds.map(([title, f]) => block(title, rooms.flatMap(f))),
-    block(t("Toegevoegde sensoren"), addedByKind),
-  ] : nothing;
+  const byKind = group === "kind" && filter === "all" ? kinds.map(([key, title, rows]) =>
+    block(title, [...(rows ? rooms.flatMap(rows) : []), ...(addedByKind.get(key) || [])])
+  ) : nothing;
   const pills = [["all", t("Alles"), "mdi:radar", "radar", null], ["battery", lowB.length === 1 ? t("batterij") : t("batterijen"), "mdi:battery", "battery", lowB.length], ["offline", t("onbereikbaar"), "mdi:lan-disconnect", "network_off", off.devices], ["update", updates.length === 1 ? t("update") : t("updates"), "mdi:update", "update", updates.length]];
   return { sub: [tn(total, "{n} sensor", "{n} sensoren") + (added.length ? "" : " " + tn(rooms.length, "in {n} ruimte", "in {n} ruimtes")), tn(lowB.length, "{n} batterij laag", "{n} batterijen laag"), t("{n} onbereikbaar", { n: off.devices }), updates.length ? tn(updates.length, "{n} update", "{n} updates") : ""].filter(Boolean).join(" · "),
     head: html`<div class="ppills">${pills.map(([k, l, icon, svg, n]) => html`<button class=${classMap({ on: filter === k })} @click=${() => { p.sensFilter = k; }}>${ico(icon, svg)}${n != null ? `${n} ${l}` : l}</button>`)}</div>`,

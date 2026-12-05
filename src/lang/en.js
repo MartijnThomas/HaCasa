@@ -6,7 +6,6 @@ export default {
   "Vink een sensor aan om die op deze pagina te tonen.": "Select a sensor to show it on this page.",
   "Geen sensoren gevonden": "No sensors found",
   "Verwijder {n}": "Remove {n}",
-  "Toegevoegde sensoren": "Added sensors",
   "Sensoren zoeken": "Search sensors",
   "Sensor toevoegen": "Add sensor",
   "meetwaarde op de kaart en in de popup": "Reading on the card and in the popup",
