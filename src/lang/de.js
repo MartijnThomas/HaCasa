@@ -2,6 +2,9 @@
 // keepCase: room names inside a sentence keep their capital ("Bewegung in Küche"), as German nouns do.
 export const meta = { name: "Deutsch", locale: "de-DE", keepCase: true };
 export default {
+  "Tik op iets om het uit deze kaart te laten of terug te halen.": "Tippe auf einen Eintrag, um ihn aus dieser Karte zu nehmen oder zurückzuholen.",
+  "alleen in deze fork, niet in de originele HaCasa": "nur in diesem Fork, nicht im Original-HaCasa",
+  "Fork": "Fork",
   // states and short words
   "Aan": "Ein", "Uit": "Aus", "Open": "Offen", "Dicht": "Geschlossen", "Onbereikbaar": "Nicht verfügbar", "Onreachable": "Nicht verfügbar", "Offline": "Offline", "Live": "Live",
   "Alles dicht": "Alles geschlossen", "Alles uit": "Alles aus", "Alles aan": "Alles an", "Alle lampen uit": "Alle Lichter aus", "Alle lampen zijn al uit": "Alle Lichter sind bereits aus",

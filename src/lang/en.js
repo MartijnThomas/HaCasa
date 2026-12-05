@@ -1,6 +1,9 @@
 // English. Keys are the Dutch text used in the source; see src/i18n.js for how to add a language.
 export const meta = { name: "English", locale: "en-GB" };
 export default {
+  "Tik op iets om het uit deze kaart te laten of terug te halen.": "Tap an item to leave it out of this card or bring it back.",
+  "alleen in deze fork, niet in de originele HaCasa": "only in this fork, not in the original HaCasa",
+  "Fork": "Fork",
   "Sensoren bewerken": "Edit sensors",
   "sensoren toevoegen of verbergen": "Add or hide sensors",
   "Vink een sensor aan om die op deze pagina te tonen.": "Select a sensor to show it on this page.",

@@ -56,13 +56,18 @@ export function orderBySituation(list, sit) {
   return list.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c.key) - rank(b.c.key) || a.i - b.i).map(x => x.c);
 }
 
-/** everything still on or open in the home: { lights, open, covers, media, appliances } (entities / items with a name) */
-export function stillOn(p) {
+/** the key an item of "All shut?" is left out by (config.leavingHide): an appliance by its device key, the rest by entity id */
+export const itemKey = x => String(x.id || "").startsWith("device:") ? x.key : x.id || x.entity_id;
+/** everything still on or open in the home: { lights, open, covers, media, appliances } (entities / items with a name);
+    what is left out in the card's popup ("Kiezen") is skipped, unless all = true */
+export function stillOn(p, all = false) {
   const h = p.home, hass = p.hass, ok = s => s && !unavailable(s);
   const media = p.rooms.flatMap(r => r.ents.media).filter(m => m.state?.state === "playing");
   const covers = p.rooms.flatMap(r => r.ents.covers).filter(c => ok(c.state) && (c.state.state === "open" || c.state.state === "opening"));
   const appliances = p.rooms.flatMap(r => r.ents.appliances).filter(a => { try { return applianceState(hass, a).st === "running"; } catch { return false; } });
-  return { lights: h.lightsOn || [], open: [...(h.doorsOpen || []), ...(h.windowsOpen || [])], covers, media, appliances };
+  const out = { lights: h.lightsOn || [], open: [...(h.doorsOpen || []), ...(h.windowsOpen || [])], covers, media, appliances };
+  const hide = new Set(p.config.leavingHide || []); if (all || !hide.size) return out;
+  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.filter(x => !hide.has(itemKey(x)))]));
 }
 const count = s => s.lights.length + s.open.length + s.covers.length + s.media.length + s.appliances.length;
 
@@ -100,22 +105,35 @@ export function leavingCard(p) {
   </div>`;
 }
 
-/** the popup: every item, tappable for its own controls, and the button for all */
+/** the popup: every item, tappable for its own controls, and the button for all. "Kiezen" switches to picking: a tap
+    leaves an item out of the card (config.leavingHide), e.g. the covers of a pergola; left-out items are listed to bring back */
 export function leavingPopup(p, pop, ui) {
-  const s = stillOn(p), nm = e => name(p.hass, e), more = id => () => p.moreInfo(id);
+  const pick = !!pop.pick, hide = new Set(p.config.leavingHide || []);
+  const s = stillOn(p, pick), nm = e => name(p.hass, e), more = id => () => p.moreInfo(id);
+  const toggle = k => { const next = hide.has(k) ? [...hide].filter(x => x !== k) : [...hide, k]; p.saveUser({ leavingHide: next.length ? next : undefined }); };
+  const tap = x => pick ? () => toggle(itemKey(x)) : more(String(x.id || "").startsWith("device:") ? x.key : x.id);
+  const eye = (x, text) => pick ? (hide.has(itemKey(x)) ? t("Verborgen") : t("Zichtbaar")) : text;
   // appliances are devices: their name is the device's, their controls those of the plug or the operation sensor
   const label = x => x.device !== undefined && String(x.id || "").startsWith("device:") ? deviceName(p.hass, x.device) || nm({ id: x.key }) : nm(x);
   const sec = (title, items, icon, text) => items.length ? html`<div class="prow"><span>${title}</span><b>${items.length}</b></div>
-    <ul>${items.map(x => ui.li(icon, label(x), text(x), { onclick: more(String(x.id || "").startsWith("device:") ? x.key : x.id) }))}</ul>` : nothing;
-  const any = count(s) > 0;
-  return ui.wrap(t("Alles dicht?"), html`<div class="big">${any ? t("{n} dingen", { n: count(s) }) : t("Alles dicht")}</div>`, "", html`
+    <ul>${items.map(x => ui.li(pick && hide.has(itemKey(x)) ? "mdi:eye-off-outline" : icon, label(x), eye(x, text(x)), { on: pick && !hide.has(itemKey(x)), onclick: tap(x) }))}</ul>` : nothing;
+  const any = count(s) > 0, shownKeys = new Set(Object.values(s).flat().map(itemKey));
+  // left out but not on or open right now: listed while picking, so they can come back
+  const rest = pick ? [...hide].filter(k => !shownKeys.has(k)) : [];
+  const restName = k => k.startsWith("device:") ? deviceName(p.hass, k.slice(7)) || k : nm({ id: k, state: p.hass.states[k] });
+  const live = stillOn(p), n = count(live);
+  return ui.wrap(t("Alles dicht?"), html`<div class="big">${n ? t("{n} dingen", { n }) : t("Alles dicht")}</div>`, pick ? t("Tik op iets om het uit deze kaart te laten of terug te halen.") : hide.size ? t("{n} verborgen", { n: hide.size }) : "", html`
     ${sec(t("Lampen"), s.lights, "mdi:lightbulb-on-outline", () => t("aan"))}
     ${sec(t("Deuren en ramen"), s.open, "mdi:door-open", () => t("open"))}
     ${sec(t("Rolluiken"), s.covers, "mdi:window-shutter-open", x => x.state?.attributes?.current_position != null ? `${x.state.attributes.current_position}%` : t("open"))}
     ${sec(t("Media"), s.media, "mdi:play-circle-outline", x => x.state?.attributes?.media_title || t("speelt"))}
     ${sec(t("Apparaten"), s.appliances, "mdi:washing-machine", () => t("draait"))}
-    ${!any ? html`<div class="sub">${t("Geen lampen aan, niets open, niets speelt")}</div>` : nothing}
-    ${s.lights.length + s.media.length ? html`<div class="modes n1" style="margin-top:16px"><button class="on" @click=${() => allOff(p, s)}>${t("Alles uit")}</button></div>` : nothing}`);
+    ${rest.length ? html`<div class="prow"><span>${t("Verborgen")}</span><b>${rest.length}</b></div>
+      <ul>${rest.map(k => ui.li("mdi:eye-off-outline", restName(k), t("Verborgen"), { onclick: () => toggle(k) }))}</ul>` : nothing}
+    ${!any && !rest.length ? html`<div class="sub">${t("Geen lampen aan, niets open, niets speelt")}</div>` : nothing}
+    <div class=${classMap({ modes: true, n2: !pick && live.lights.length + live.media.length > 0, n1: pick || !(live.lights.length + live.media.length) })} style="margin-top:16px">
+      ${!pick && live.lights.length + live.media.length ? html`<button class="on" @click=${() => allOff(p, live)}>${t("Alles uit")}</button>` : nothing}
+      <button class=${pick ? "on" : ""} @click=${() => p.openPopup({ ...pop, pick: !pick })}>${pick ? t("Klaar") : t("Kiezen")}</button></div>`);
 }
 
 /** home card "All covers": how many are open, all up / stop / down; a tap lists them */

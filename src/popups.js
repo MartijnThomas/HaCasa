@@ -12,7 +12,7 @@ import { eventWhen, timeline, applianceState } from "./extras2.js";
 import { wasteColor, wasteWhen, condText, condIcon, condSvg, label, camStream, attFilter, ATT_FILTERS, mediaView , lightCaps, batteryOf, groupMembers, groupKind, groupCaps, cardType, anyIco, cardCfg, guardSwitch } from "./cards.js";
 import { roomPresets, snapshot, applyPreset, presetMatches, installUpdate, pendingUpdates } from "./features.js";
 import { modeList, toggleMode } from "./extras3.js";
-import { field, text, select, check, condFields } from "./settings.js";
+import { field, text, select, check, condFields, forkTag } from "./settings.js";
 import { pillEditor, pillList, pillMatches } from "./pills.js";
 import { detectionTypeFields } from "./detection-settings.js";
 import { headerSensorFields } from "./header-settings.js";
@@ -134,7 +134,7 @@ function cardForm(p, pop) {
   try { preview = (p.pageCards(pageKey).find(c => c.key === id) || p.rooms.flatMap(r => p.roomCards(r, true)).find(c => c.key === id) || addedCard(p, id, pageKey))?.tpl || null; } catch (e) { preview = null; } finally { p._preview = null; }
   const changed = Object.keys(draft).filter(k => draft[k] !== undefined && k !== "noAppliance").length;
   const sh = (lbl, cnt) => html`<div class="sh">${lbl}${cnt ? html`<span class="cnt">${cnt}</span>` : nothing}</div>`;
-  const row = (lbl, ctrl, sub) => html`<div class="f"><span>${lbl}${sub ? html`<small>${sub}</small>` : nothing}</span>${ctrl}</div>`;
+  const row = (lbl, ctrl, sub) => html`<div class="f"><span>${lbl}${forkTag(lbl)}${sub ? html`<small>${sub}</small>` : nothing}</span>${ctrl}</div>`;
   /** pill choice; `def` is what applies when nothing is chosen (built in, or Card defaults) and picking it stores nothing */
   const seg = (key, opts, def) => html`<div class="seg">${opts.map(o => html`<button class=${(draft[key] ?? def) === o.v ? "on" : ""} @click=${() => upd({ [key]: o.v === def ? undefined : o.v })}>${o.icon ? html`<ha-icon icon=${o.icon}></ha-icon>` : nothing}${o.l}${o.v === def ? html`<sup>${t("std")}</sup>` : nothing}</button>`)}</div>`;
   const opt = (key, lbl, sub) => row(lbl, html`<input type="checkbox" .checked=${!draft[key]} @change=${e => upd({ [key]: e.target.checked ? undefined : true })}>`, sub);
