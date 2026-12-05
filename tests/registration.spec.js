@@ -21,7 +21,9 @@ test("home and room settings remain available after the fork bundle loaded first
   expect(await page.evaluate(() => customElements.get("hacasa-nova-header") !== customElements.get("hacasa-nova-fork"))).toBe(true);
   for (const key of ["home", "living_room"]) {
     await page.evaluate(pageKey => window.panel.openPopup({ type: "page", key: pageKey }), key);
-    await expect(page.getByText("Extra kopwaarden", { exact: true })).toBeVisible();
+    const heading = page.locator(".header-sensor-settings .sh");
+    await expect(heading).toContainText("Extra kopwaarden");
+    await expect(heading.getByText("Fork", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Kopwaarde toevoegen", exact: true })).toBeVisible();
   }
 });
