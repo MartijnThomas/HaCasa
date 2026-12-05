@@ -39,6 +39,7 @@ test("climate popup shares the basic controls and adds only supported airflow co
 
   const card = page.locator(".card.climate").first();
   await expect(card.locator(".mode:visible")).toHaveCount(6);
+  await expect(card.locator(".climate-mode-row")).toHaveCSS("display", "flex");
   await expect(card).toBeVisible();
   await expect(card.locator(".airflow-controls")).toHaveCount(0);
 

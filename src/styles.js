@@ -367,7 +367,7 @@ export const styles = css`
   .card.climate{grid-template-areas:"i c" ". ." "s s" "n n" "l l" ". .";grid-template-rows:max-content 1fr max-content max-content max-content 1fr;--bt:calc(30 * var(--u));--rw:calc(44 * var(--u));padding-right:calc(var(--rw) + var(--cp) + 14px);padding-bottom:calc(var(--bt) + var(--cp) + 6px)}
   .card.climate.has-climate-modes{--modes-height:calc(var(--bt) + 4px);padding-bottom:calc(var(--modes-height) + var(--cp))}
   .card.climate .ctl.row{position:absolute;left:var(--cp);right:var(--cp);bottom:var(--cp);width:auto}
-  .climate-mode-row{display:flex;flex-wrap:nowrap;align-items:center;gap:4px}
+  .climate-mode-row,.card.climate .ctl.row{display:flex;flex-wrap:nowrap;align-items:center;gap:4px}
   .climate-mode-row>button.mode{flex:0 1 var(--bt);min-width:0;height:var(--bt);padding:0;display:grid;place-items:center;background:rgba(255,255,255,.12);border:1px solid var(--line);border-radius:999px}
   .climate-mode-row>button.mode.on{background:rgba(255,255,255,.9);color:#1d1d1f}
   .climate-mode-row>button.mode ha-icon{--mdc-icon-size:calc(16 * var(--u))}
