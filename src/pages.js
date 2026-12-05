@@ -31,7 +31,7 @@ export function renderPage(p, key) {
   const def = PAGES[key];
   const page = { automatiseringen: automations, sensoren: sensors, energie: energy, beveiliging: security, systeem: system }[key](p);
   return html`<section class="page">
-    <header class=${classMap({ phead: true, "sensor-page-head": key === "sensoren" })}>
+    <header class="phead">
       <div><div class="peb">${t("Meer")}<i class="dt"></i>${page.sub}</div><h1>${t(def.label)}</h1>${page.head || nothing}</div>
       <div class="ptools">${page.tools || nothing}${def.ha ? html`<a class="pill hab" @click=${() => p.goPath(def.ha)}><ha-icon icon="mdi:open-in-new"></ha-icon><span>${t("Openen in Home Assistant")}</span></a>` : nothing}</div>
     </header>
@@ -219,7 +219,7 @@ function sensors(p) {
   const pills = [["all", t("Alles"), "mdi:radar", "radar", null], ["battery", lowB.length === 1 ? t("batterij") : t("batterijen"), "mdi:battery", "battery", lowB.length], ["offline", t("onbereikbaar"), "mdi:lan-disconnect", "network_off", off.devices], ["update", updates.length === 1 ? t("update") : t("updates"), "mdi:update", "update", updates.length]];
   return { sub: [tn(total, "{n} sensor", "{n} sensoren") + (added.length ? "" : " " + tn(rooms.length, "in {n} ruimte", "in {n} ruimtes")), tn(lowB.length, "{n} batterij laag", "{n} batterijen laag"), t("{n} onbereikbaar", { n: off.devices }), updates.length ? tn(updates.length, "{n} update", "{n} updates") : ""].filter(Boolean).join(" · "),
     head: html`<div class="ppills">${pills.map(([k, l, icon, svg, n]) => html`<button class=${classMap({ on: filter === k })} @click=${() => { p.sensFilter = k; }}>${ico(icon, svg)}${n != null ? `${n} ${l}` : l}</button>`)}</div>`,
-    tools: html`${p.hass.user?.is_admin ? html`<button class="pill" @click=${() => p.openPopup({ type: "sensorPageSettings" })}><ha-icon icon="mdi:cog-outline"></ha-icon><span>${t("Pagina instellen")}</span></button>` : nothing}<div class="seg pseg"><button class=${group === "room" ? "on" : ""} @click=${() => { p.sensGroup = "room"; }}>${t("Per ruimte")}</button><button class=${group === "kind" ? "on" : ""} @click=${() => { p.sensGroup = "kind"; }}>${t("Per soort")}</button></div>`,
+    tools: html`<div class="seg pseg"><button class=${group === "room" ? "on" : ""} @click=${() => { p.sensGroup = "room"; }}>${t("Per ruimte")}</button><button class=${group === "kind" ? "on" : ""} @click=${() => { p.sensGroup = "kind"; }}>${t("Per soort")}</button></div>`,
     body: html`
       <div class="sblks">
         ${block(t("Aandacht"), attention, `${attention.length}`)}
@@ -477,7 +477,6 @@ export const pageStyles = `
     .phead h1{font-size:34px;letter-spacing:-1.6px}
     .peb{font-size:11px;letter-spacing:1.4px}
     .ptools{margin-top:0}
-    .sensor-page-head .ptools{max-width:100%;flex-wrap:wrap}
     .sblks{columns:1;margin-top:18px}
     .kpis{grid-template-columns:1fr 1fr;margin-top:16px}
     .kpi{height:110px;padding:12px 14px}

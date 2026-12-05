@@ -9,10 +9,17 @@ test("sensor page settings hide, add and restore sensors without affecting rooms
   const content = page.locator(".page");
   const temperature = content.locator(".srow").filter({ hasText: "Living room temperature" });
   const co2 = content.locator(".srow").filter({ hasText: "Living room CO2" });
-  const open = () => content.getByRole("button", { name: "Pagina instellen" }).click();
+  const more = page.locator("a.more:visible, button.more:visible").first();
+  const entry = page.locator(".popup .pages a").filter({ hasText: "Sensoren bewerken" });
+  const open = async () => {
+    await more.click();
+    await expect(entry).toHaveCSS("cursor", "pointer");
+    await entry.click();
+  };
   const settings = page.locator(".sensor-page-settings");
   const sensor = settings.getByRole("checkbox", { name: /Living room temperature/ });
 
+  await expect(content.getByRole("button", { name: "Pagina instellen" })).toHaveCount(0);
   await expect(temperature).toBeVisible();
   await expect(co2).toHaveCount(0);
   await open();
