@@ -38,6 +38,7 @@ test("climate popup shares the basic controls and adds only supported airflow co
   }, entityId);
 
   const card = page.locator(".card.climate").first();
+  await expect(card.locator(".mode:visible")).toHaveCount(6);
   await expect(card).toBeVisible();
   await expect(card.locator(".airflow-controls")).toHaveCount(0);
 
@@ -48,10 +49,10 @@ test("climate popup shares the basic controls and adds only supported airflow co
 
   const popup = page.locator(".climate-popup");
   await expect(popup.getByRole("heading", { name: "Living room" })).toBeVisible();
-  await expect(popup.locator(".ctl.row .mode")).toHaveCount(4);
+  await expect(popup.locator(".ctl.row .mode:visible")).toHaveCount(6);
   await popup.locator(".rail .up").click();
-  await popup.locator('.mode[title="dry"]').click();
-  await popup.getByRole("combobox", { name: "Meer modi" }).selectOption("cool");
+  await popup.locator('.mode[data-mode="dry"]').click();
+  await popup.getByRole("button", { name: "Koelen" }).click();
   const fan = popup.getByRole("combobox", { name: "Ventilator" });
   await expect(fan).toHaveValue("low");
   await fan.selectOption("high");
@@ -76,6 +77,30 @@ test("climate popup shares the basic controls and adds only supported airflow co
     ["climate", "set_swing_mode", { entity_id: entityId, swing_mode: "on" }],
     ["climate", "set_swing_horizontal_mode", { entity_id: entityId, swing_horizontal_mode: "right" }],
   ]);
+
+  const sensorId = "sensor.test_room_temperature";
+  await page.evaluate(({ id, sensorId }) => {
+    const panel = window.panel;
+    panel.hass = { ...panel.hass, states: { ...panel.hass.states, [sensorId]: {
+      entity_id: sensorId, state: "19.4", attributes: { device_class: "temperature", unit_of_measurement: "°C" },
+    } } };
+    panel.openPopup({ type: "climate", s: panel.hass.states[id], form: true });
+  }, { id: entityId, sensorId });
+  const settings = page.locator(".cardf");
+  await settings.getByRole("button", { name: "Koelen", exact: true }).click();
+  await settings.locator(".f").filter({ hasText: "Ruimtetemperatuur" }).locator("select").selectOption(sensorId);
+  await settings.getByRole("button", { name: "Opslaan", exact: true }).click();
+  await expect(card.locator(".mode:visible")).toHaveCount(5);
+  await expect(card.getByRole("button", { name: "Koelen" })).toHaveCount(0);
+  await expect(card.locator(".s")).toHaveText("19.4°");
+  await page.evaluate(id => {
+    const panel = window.panel;
+    panel.openPopup({ type: "climate", s: panel.hass.states[id] });
+  }, entityId);
+  await expect(popup.getByRole("button", { name: "Koelen" })).toBeVisible();
+  await expect(popup.locator(".climate-detail .s")).toHaveText("19.4°");
+  await page.evaluate(id => window.setState("unavailable", id), sensorId);
+  await expect(popup.locator(".climate-detail .s")).toHaveText("20.8°");
 });
 
 test("popup controls stay still on hover and the rail commits only after release", async ({ page }) => {

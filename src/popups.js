@@ -25,7 +25,7 @@ import { LANGUAGES } from "./i18n.js";
 import { fetchHistory } from "./extras2.js";
 import { washDataButtons, washDataRows } from "./integrations/washdata.js";
 import { addPopup, hiddenPopup, canEdit, isBuiltin, TPL_ASK, groupCandidates, hoursLabel } from "./edit.js";
-import { templateOf, pressDir, lightState, addedCard, climateCard } from "./cards.js";
+import { templateOf, pressDir, lightState, addedCard, climateCard, climateModeLabel } from "./cards.js";
 import { GRAPH_HOURS } from "./graph.js";
 import { iconInput } from "./iconpicker.js";
 import { options, entityIds, numericIds, serviceNames } from "./lists.js";
@@ -194,7 +194,23 @@ function cardForm(p, pop) {
         ${dom === "media_player" ? opt("noIdleArt", t("Achtergrond bij stilstand"), t("de animatie uit HaCasa instellingen")) : nothing}
         ${dom === "media_player" ? row(t("Bronknop"), seg("sourceBtn", [{ v: "auto", l: t("automatisch") }, { v: "on", l: t("aan") }, { v: "off", l: t("uit") }], "auto"), t("kies een bron vanaf de kaart; automatisch = bij spelers zonder aan/uit, zoals Sonos")) : nothing}
         ${dom === "cover" && (p.hass.states[id]?.attributes?.supported_features & 4) ? row(t("Bediening"), seg("coverCtl", [{ v: "", l: t("Beide") }, { v: "buttons", l: t("Knoppen") }, { v: "slider", l: t("Schuifregelaar") }], ""), t("knoppen: omhoog, stop en omlaag onderaan; schuifregelaar: de positie aan de rand")) : nothing}
-        ${dom === "climate" ? opt("noMode", t("Modus-knoppen"), t("uit / verwarmen / auto op de kaart")) : nothing}
+        ${dom === "climate" ? html`
+          ${opt("noMode", t("Modus-knoppen"), t("modi op de basiskaart"))}
+          ${st?.attributes.hvac_modes?.length ? row(t("Zichtbare modi"), html`<div class="seg climate-mode-settings">
+            ${st.attributes.hvac_modes.map(mode => {
+              const hidden = draft.hiddenClimateModes || [];
+              const visible = !hidden.includes(mode);
+              return html`<button class=${visible ? "on" : ""} aria-pressed=${visible} @click=${() => {
+                const next = visible ? [...hidden, mode] : hidden.filter(value => value !== mode);
+                upd({ hiddenClimateModes: next.length ? next : undefined });
+              }}>${climateModeLabel(mode)}</button>`;
+            })}
+          </div>`, t("tik op een modus om die op de basiskaart te tonen of te verbergen")) : nothing}
+          ${row(t("Ruimtetemperatuur"), select(p.hass, "sensor", draft.roomTemperatureSensor, v => upd({ roomTemperatureSensor: v || undefined }), {
+            empty: t("Temperatuur van de airco"),
+            filter: s => s.entity_id === draft.roomTemperatureSensor || s.attributes.device_class === "temperature" || ["°C", "°F"].includes(s.attributes.unit_of_measurement),
+          }), t("meetwaarde op de kaart en in de popup"))}
+        ` : nothing}
         ${dom === "camera" ? row(t("Live beeld"), html`<input type="checkbox" .checked=${!!draft.live} @change=${e => upd({ live: e.target.checked || undefined })}>`, t("stream op de kaart i.p.v. een foto elke 10 s")) : nothing}
         ${dom === "switch" ? row(t("Vermogenssensor"), select(p.hass, "sensor", draft.power, v => upd({ power: v || undefined }), { empty: t("automatisch (zelfde apparaat)"), filter: s => s.attributes.unit_of_measurement === "W" }), t("maakt er een stekkerkaart van (watt, verbruik, timer)")) : nothing}
         ${dom === "switch" && (applianceCapable(p, id) || draft.power) ? row(t("Apparaatfuncties"), html`<input type="checkbox" .checked=${!cur.noAppliance} @change=${e => p.setApplianceMode(id, e.target.checked)}>`, t("bezig / klaar op basis van het vermogen")) : nothing}
@@ -334,25 +350,16 @@ export function renderPopup(p, pop) {
       const title = cardCfg(p, pop.s.entity_id).name || s?.attributes.friendly_name || pop.s.attributes.friendly_name || t("Verwarming");
       if (unavailable(s)) return wrap(title, t("Onbereikbaar"), "", nothing);
       const call = (svc, data) => p.call("climate", svc, { entity_id: s.entity_id, ...data });
-      const hv = s.attributes.hvac_modes || [];
-      const visibleModes = hv.filter(m => m !== "heat_cool" || !hv.includes("auto")).slice(0, 4);
-      const extraModes = hv.filter(m => !visibleModes.includes(m));
-      const labels = { heat: t("Verwarmen"), cool: t("Koelen"), auto: t("Auto"), heat_cool: t("Verwarmen / koelen"), off: t("Uit"), dry: t("Drogen"), fan_only: t("Ventileren") };
       const presets = s.attributes.preset_modes || [];
       return wrap(title, "", "", html`
         ${climateCard(p, s, title, true)}
         ${airflowControls(p, s)}
-        ${extraModes.length || presets.length ? html`<div class="climate-options">
-          ${extraModes.length ? html`<label>${t("Meer modi")}
-            <select aria-label=${t("Meer modi")} @change=${e => call("set_hvac_mode", { hvac_mode: e.target.value })}>
-              <option value="" disabled .selected=${!extraModes.includes(s.state)}>—</option>
-              ${extraModes.map(m => html`<option value=${m} .selected=${s.state === m}>${labels[m] || m}</option>`)}
-            </select></label>` : nothing}
-          ${presets.length ? html`<label>${t("Voorinstelling")}
+        ${presets.length ? html`<div class="climate-options">
+          <label>${t("Voorinstelling")}
             <select aria-label=${t("Voorinstelling")} @change=${e => call("set_preset_mode", { preset_mode: e.target.value })}>
               <option value="" disabled .selected=${!presets.includes(s.attributes.preset_mode)}>—</option>
               ${presets.map(m => html`<option value=${m} .selected=${s.attributes.preset_mode === m}>${m}</option>`)}
-            </select></label>` : nothing}
+            </select></label>
         </div>` : nothing}`, "climate-popup");
     }
     case "sensor": {

@@ -1,6 +1,12 @@
 // English. Keys are the Dutch text used in the source; see src/i18n.js for how to add a language.
 export const meta = { name: "English", locale: "en-GB" };
 export default {
+  "meetwaarde op de kaart en in de popup": "Reading on the card and in the popup",
+  "Temperatuur van de airco": "Air conditioner temperature",
+  "Ruimtetemperatuur": "Room temperature",
+  "tik op een modus om die op de basiskaart te tonen of te verbergen": "Tap a mode to show or hide it on the main card",
+  "Zichtbare modi": "Visible modes",
+  "modi op de basiskaart": "Modes on the main card",
   "Voorinstelling": "Preset",
   "Verwarmen / koelen": "Heat / cool",
   "Meer modi": "More modes",
