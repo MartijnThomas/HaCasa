@@ -82,9 +82,13 @@ export const ofDomains = (hass, doms) => {
  *  "not saved" check instead of twice per render */
 const _stripped = new WeakMap();
 const stripped = o => { if (!o || typeof o !== "object") return JSON.stringify(o); let v = _stripped.get(o); if (v === undefined) { v = JSON.stringify(o, (k, x) => x === undefined ? undefined : x); _stripped.set(o, v); } return v; };
-export const select = (hass, dom, v, on, { empty = t("automatisch"), filter = null } = {}) => {
+export const select = (hass, dom, v, on, { empty = t("automatisch"), filter = null, resetOnChange = false } = {}) => {
   const all = ofDomains(hass, dom), opts = filter ? all.filter(filter) : all;
-  return html`<select @change=${e => on(e.target.value || null)}><option value="">${empty}</option>${opts.map(s => html`<option value=${s.entity_id} ?selected=${s.entity_id === v}>${s.attributes.friendly_name || s.entity_id}</option>`)}</select>`;
+  return html`<select @change=${e => {
+    const value = e.currentTarget.value || null;
+    if (resetOnChange) e.currentTarget.value = "";
+    on(value);
+  }}><option value="">${empty}</option>${opts.map(s => html`<option value=${s.entity_id} ?selected=${s.entity_id === v}>${s.attributes.friendly_name || s.entity_id}</option>`)}</select>`;
 };
 export const selectDoms = (hass, doms, v, on, empty = t("kies")) => {
   const opts = ofDomains(hass, doms);

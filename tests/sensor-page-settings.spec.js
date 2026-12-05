@@ -30,7 +30,12 @@ test("sensor page settings hide, add and restore sensors without affecting rooms
   await open();
   await sensor.uncheck();
   await settings.getByRole("searchbox", { name: "Sensoren zoeken" }).fill("living_room_co2");
-  await settings.getByLabel("Sensor toevoegen").selectOption("sensor.living_room_co2");
+  const picker = settings.getByLabel("Sensor toevoegen");
+  await expect(picker.locator('option[value="sensor.living_room_co2"]')).toHaveCount(1);
+  await settings.getByRole("searchbox", { name: "Sensoren zoeken" }).clear();
+  await picker.selectOption("sensor.living_room_co2");
+  await expect(picker.locator('option[value="sensor.living_room_co2"]')).toHaveCount(0);
+  await expect(picker).toHaveValue("");
   await settings.getByRole("button", { name: "Opslaan" }).click();
 
   await expect(temperature).toHaveCount(0);

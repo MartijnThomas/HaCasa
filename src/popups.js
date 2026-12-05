@@ -471,7 +471,7 @@ export function renderPopup(p, pop) {
             @input=${ev => p.openPopup({ ...pop, query: ev.target.value })}>`)}
           ${field(t("Sensor toevoegen"), select(hass, ["sensor", "binary_sensor"], null, id => {
             if (id) update({ add: [...added, id], hidden: draft.hidden.filter(value => value !== id) });
-          }, { empty: t("kies"), filter: state => !defaults.has(state.entity_id) && !added.has(state.entity_id)
+          }, { empty: t("kies"), resetOnChange: true, filter: state => !defaults.has(state.entity_id) && !added.has(state.entity_id)
             && `${state.attributes.friendly_name || ""} ${state.entity_id}`.toLocaleLowerCase(locale()).includes(query) }))}
         </div></div>
         <p class="hint">${t("Vink een sensor aan om die op deze pagina te tonen.")}</p>
