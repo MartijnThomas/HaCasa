@@ -24,6 +24,7 @@ test("mobile room cards keep brightness and playback controls inside their tiles
         id: "lighting",
         name: "Sfeerverlichting met een lange naam",
         room: "living_room",
+        size: "m",
         members: ["light.floor_lamp", "light.ceiling_light_living_room", "light.spots_tv_meubel", "light.ceiling_light_kitchen", "light.counter"],
       }],
       cards: { "group:lighting": { bottom: "steps" } },
