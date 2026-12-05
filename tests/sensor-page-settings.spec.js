@@ -7,7 +7,7 @@ test("sensor page settings hide, add and restore sensors without affecting rooms
   await page.evaluate(() => { window.panel.route = { path: "/-/sensoren", prefix: "" }; });
 
   const content = page.locator(".page");
-  const temperature = content.getByText("Living room temperature", { exact: true });
+  const temperature = content.locator(".srow").filter({ hasText: "Living room temperature" });
   const co2 = content.locator(".srow").filter({ hasText: "Living room CO2" });
   const open = () => content.getByRole("button", { name: "Pagina instellen" }).click();
   const settings = page.locator(".sensor-page-settings");
