@@ -11,7 +11,7 @@ test("adds and edits a wrapped actions card and calls each configured Home Assis
     panel.openPopup({ type: "add", key: "home" });
   });
 
-  await page.getByText("Actiekaart", { exact: true }).click();
+  await page.locator(".addp .types a").filter({ hasText: "Actiekaart" }).click();
   const editor = page.locator(".action-card-editor");
   const buttonFields = editor.locator(".action-card-fields-row");
   const definitions = [
