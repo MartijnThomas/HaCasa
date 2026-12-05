@@ -20,6 +20,7 @@ import { renderPopup, moreItems } from "./popups.js";
 import { renderSettings, loadUserConfig, saveUserConfig, mergeConfig, diffConfig } from "./settings.js";
 import { renderPage, PAGES, PAGE_ALIAS, PAGE_URL, pageKey } from "./pages.js";
 import { nowPlaying } from "./nowplaying.js";
+import { mlibBg, mlibRoom } from "./medialib.js";
 import { subscribeNotifications, hourlyToday, idleScreen } from "./extras.js";
 import { fetchEvents, fetchHistory, nextEvent, applianceState, applianceEnd, tickerCalendars } from "./extras2.js";
 import { isHidden, pressDir, label, cardCfg, APPLIANCE_ACTIVE, applianceIcon, condHiddenBy, deviceHidden, anyIco, wxDays, wxQuip, wxSky } from "./cards.js";
@@ -224,6 +225,8 @@ class HacasaNova extends LitElement {
   }
 
   updated() {
+    if (this._viewSwitch && this.page === "mediatheek" && !this.settings) { const st = this.renderRoot.querySelector(".strip"), c = st?.querySelector(".mlsel");   // fork: the strip starts at the picked title, not where the last view was
+      if (st) { st.scrollLeft = 0; if (c) st.scrollLeft = Math.max(0, c.getBoundingClientRect().left - st.getBoundingClientRect().left - parseFloat(getComputedStyle(st).paddingLeft || 0)); } }
     if (this._viewSwitch) { this._viewSwitch = false; requestAnimationFrame(() => { this.style.transform = "translateZ(0)"; requestAnimationFrame(() => { this.style.transform = ""; }); }); }
     afterRender(this);
     this.fitRooms(); this.stripEnd();
@@ -743,7 +746,7 @@ class HacasaNova extends LitElement {
     if (!this.hass) return nothing;
     const room = this.room, h = this.home;
     const isPage = this.settings || this.page;
-    const bg = isPage ? "" : this.bgUrl(room);
+    const bg = isPage ? (!this.settings && this.page === "mediatheek" ? mlibBg(this) : "") : this.bgUrl(room);   // fork: the media page has the backdrop of its title as photo
     // a photo shows only once it is ready (bgReady); meanwhile the last shown background holds. The switch fades the new one
     // in over the old (.bg.out, gone after the fade)
     const ready = !bg || !this.bgOk(bg) || this.bgReady(bg), hold = !ready && this._shownBg ? this._shownBg : null;
@@ -755,7 +758,7 @@ class HacasaNova extends LitElement {
     const phone = matchMedia("(max-width:900px)").matches;
     return html`${wxDefs}
       ${hold ? html`<div class="bg out" style="--bg:url(&quot;${hold}&quot;)"></div>` : this._prevBg ? html`<div class="bg out" style="--bg:url(&quot;${this._prevBg}&quot;)"></div>` : nothing}
-      ${!ready ? nothing : keyed(bg || "plain", isPage ? html`<div class="bg plain"></div>` : html`<div class=${classMap({ bg: true, grad: !this.bgOk(bg) })} style=${this.bgStyle(bg, room?.slug)}>${this.bgOk(bg) ? liveLayer(this, room, bg, { noLit: !room && this.moodImages().some(u => bg.startsWith(u.replace(/\.jpg$/, "."))) }) : nothing}</div>`)}
+      ${!ready ? nothing : keyed(bg || "plain", isPage && !bg ? html`<div class="bg plain"></div>` : html`<div class=${classMap({ bg: true, grad: !this.bgOk(bg) })} style=${this.bgStyle(bg, room?.slug)}>${this.bgOk(bg) && !isPage ? liveLayer(this, room, bg, { noLit: !room && this.moodImages().some(u => bg.startsWith(u.replace(/\.jpg$/, "."))) }) : nothing}</div>`)}
       ${isPage ? nothing : weatherLayer(this, room)}
       <nav class=${classMap({ nav: true, open: this.drawer, srch: !!this.searchOpen, topnav: this.config.phoneNav === "top" })}>
         <a class="logo" @click=${() => this.go(null)}><span class="mark"><img class="ico logo" src=${icon("hacasa")} alt="HaCasa"></span>${brandTitle(this.config.title || t("Thuis") + ".")}</a>
@@ -771,7 +774,7 @@ class HacasaNova extends LitElement {
       ${phone && (this.config.phoneNav !== "top" || this.edit) ? this.renderBottomNav(room, isPage) : nothing}
       ${this.moodPreview && !room && !isPage ? this.renderMoodPreview() : nothing}
       ${nowPlaying(this, phone)}
-      ${keyed(this.settings ? "settings" : this.page || (room ? room.id : "home"), this.settings ? renderSettings(this) : this.page ? renderPage(this, this.page) : room ? this.renderRoom(room) : this.renderHome(h))}
+      ${keyed(this.settings ? "settings" : this.page || (room ? room.id : "home"), this.settings ? renderSettings(this) : this.page === "mediatheek" ? this.renderMedia() : this.page ? renderPage(this, this.page) : room ? this.renderRoom(room) : this.renderHome(h))}
       ${this.hass.connected === false ? html`<div class="offline"><ha-icon icon="mdi:lan-disconnect"></ha-icon>${t("Geen verbinding met Home Assistant")}</div>` : nothing}
       ${this.toast ? html`<div class=${classMap({ toast: true, info: this.toastCls === "info", ok: this.toastCls === "ok", out: !!this.toastOut })}>${this.toastCls === "ok" ? html`<ha-icon icon="mdi:check-circle-outline"></ha-icon>` : nothing}${this.toast}</div>` : nothing}
       ${this.idle ? idleScreen(this) : nothing}
@@ -1044,6 +1047,13 @@ class HacasaNova extends LitElement {
     const r = this.rooms.find(r => r.ents.all.some(e => e.id === key));
     openFor(this, s, r ? { e: r.ents.all.find(e => e.id === key), r } : null);
     if (this.popup) this.popup = { ...this.popup, form: true, menu: false };
+  }
+
+  /** fork: the Mediatheek, laid out like a room (title block, cards in the strip), see medialib.js */
+  renderMedia() {
+    const m = mlibRoom(this);
+    return html`${m.title}
+      <div class="strip" @click=${this._stripTap} @pointerdown=${this._stripDown} @wheel=${this._stripWheel} @scroll=${this._stripScroll}>${this.stripRows(m.cards)}</div>${this.config.stripEdges === "shadow" ? this.stripFades() : nothing}${this.config.perfMode && this.config.stripEdges !== "shadow" ? html`<div class="pfade l"></div><div class="pfade r"></div>` : nothing}`;
   }
 
   renderRoom(r) {

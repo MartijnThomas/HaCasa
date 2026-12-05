@@ -17,6 +17,7 @@ export const PAGES = {
   energie: { label: t("Energie"), sub: t("verbruik en opwek"), icon: "mdi:lightning-bolt-outline", ha: "/energy" },
   beveiliging: { label: t("Beveiliging"), sub: t("alarm, camera's, deuren en sloten"), icon: "mdi:shield-home-outline", ha: null },
   systeem: { label: "Systeem", sub: "server, updates, netwerk", icon: "mdi:server-outline", ha: "/config/system" },
+  mediatheek: { label: t("Mediatheek"), sub: t("recent toegevoegde films en series"), icon: "mdi:movie-open-outline", ha: null },   // fork: only listed when there is a media source (moreItems)
 };
 
 const sec = (title, cards, meta = "") => cards.length ? html`<section class="sec"><h3>${title}${meta ? html`<b>${meta}</b>` : nothing}</h3><div class="cgrid">${cards}</div></section>` : nothing;
@@ -305,7 +306,7 @@ export const PAGE_ALIAS = { cameras: "beveiliging" };
 /** built-in pages live under /<panel>/-/<name> (#147): a room's address is a slug, which never is "-", so a room called
     "Cameras" or "Energie" can't collide with a page any more. The names in the address are English; the Dutch keys
     (which the settings use) and the old addresses without "-" keep working, as long as no room has that name */
-export const PAGE_URL = { automatiseringen: "automations", sensoren: "sensors", energie: "energy", beveiliging: "security", systeem: "system", instellingen: "settings" };
+export const PAGE_URL = { automatiseringen: "automations", sensoren: "sensors", energie: "energy", beveiliging: "security", systeem: "system", mediatheek: "media", instellingen: "settings" };
 const FROM_URL = Object.fromEntries(Object.entries(PAGE_URL).map(([k, v]) => [v, k]));
 /** the page key for a name in an address: English, Dutch or an old alias; null when it is no page */
 export const pageKey = name => { const k = FROM_URL[name] || PAGE_ALIAS[name] || name; return PAGES[k] || k === "instellingen" ? k : null; };

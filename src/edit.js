@@ -172,6 +172,7 @@ export const CARD_TYPES = [
   { id: "timers", group: "panel", label: "Timers", sub: "timer-helpers met aftelling", icon: "mdi:timer-outline", key: "timers" },
   { id: "ev", group: "panel", label: "Auto", sub: "accu, bereik, laden", icon: "mdi:car-electric-outline", key: "ev" },
   { id: "solar", group: "panel", label: "Zon", sub: "opwek nu en vandaag", icon: "mdi:solar-power-variant-outline", key: "solar" },
+  { id: "medialib", group: "panel", label: "Nieuw in de mediatheek", sub: "recent toegevoegde films en series", icon: "mdi:movie-open-outline", key: "medialib" },
   { id: "garden", group: "panel", label: "Tuin", sub: "sproeizones", icon: "mdi:sprinkler-variant", key: "garden" },
   { id: "air", group: "panel", label: "Luchtkwaliteit", sub: "CO₂, fijnstof, vocht van een ruimte", icon: "mdi:air-filter", roomKey: "air" },
   { id: "scenes", group: "panel", label: "Scènes", sub: "scèneknoppen van een ruimte", icon: "mdi:palette-outline", roomKey: "scenes" },

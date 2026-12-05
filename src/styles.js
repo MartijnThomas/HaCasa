@@ -1,5 +1,6 @@
 import { outsideStyles } from "./outside.js";
 import { situationStyles } from "./situation.js";
+import { mlibStyles } from "./medialib.js";
 import { eqStyles } from "./visualizer.js";
 import { css, unsafeCSS } from "lit";
 import { settingsStyles } from "./settings.js";
@@ -1034,6 +1035,7 @@ export const styles = css`
   ${unsafeCSS(pageStyles)}
   ${unsafeCSS(outsideStyles)}
   ${unsafeCSS(situationStyles)}
+  ${unsafeCSS(mlibStyles)}
   ${unsafeCSS(eqStyles)}
   ${unsafeCSS(extraStyles)}
   ${unsafeCSS(extra2Styles)}
