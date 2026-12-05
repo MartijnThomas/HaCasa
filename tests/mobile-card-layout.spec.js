@@ -39,7 +39,7 @@ test("mobile room cards keep brightness and playback controls inside their tiles
   await expect(group.locator(".steps button")).toHaveText(["25", "50", "75", "100"]);
   expect(await group.evaluate(card => {
     const bounds = selector => card.querySelector(selector).getBoundingClientRect();
-    return bounds(".gtiles button").bottom <= bounds(".steps").top
+    return bounds(".steps").top - bounds(".gtiles button").bottom >= 6
       && bounds(".steps button").bottom < card.getBoundingClientRect().bottom;
   })).toBe(true);
 
@@ -52,4 +52,10 @@ test("mobile room cards keep brightness and playback controls inside their tiles
       && bounds(".prog").bottom < bounds(".ctl").top
       && bounds(".ctl").bottom < card.getBoundingClientRect().bottom;
   })).toBe(true);
+
+  const bottomInset = locator => locator.evaluate(card => {
+    const button = card.querySelector(".steps button, .ctl button");
+    return card.getBoundingClientRect().bottom - button.getBoundingClientRect().bottom;
+  });
+  expect(await bottomInset(group)).toBeCloseTo(await bottomInset(media), 0);
 });

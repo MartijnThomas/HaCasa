@@ -43,8 +43,8 @@ test("climate popup shares the basic controls and adds only supported airflow co
   expect(await card.evaluate(el => {
     const rail = el.querySelector(".rail").getBoundingClientRect();
     const row = el.querySelector(".climate-mode-row").getBoundingClientRect();
-    return { fullHeight: Math.abs(rail.bottom - row.bottom) < 1, besideRail: row.right <= rail.left };
-  })).toEqual({ fullHeight: true, besideRail: true });
+    return { railInset: Math.abs(rail.bottom - row.bottom + 6) < 1, besideRail: row.right <= rail.left };
+  })).toEqual({ railInset: true, besideRail: true });
   await expect(card).toBeVisible();
   await expect(card.locator(".airflow-controls")).toHaveCount(0);
 
