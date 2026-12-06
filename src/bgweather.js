@@ -1,10 +1,13 @@
-// Live weather over the background photo: one photo, and HaCasa itself shows the sky outside. A soft tint follows the
-// sun (rosy at dawn, blue-orange at dusk, deep blue at night; weaker while lights burn, so a lit photo stays warm) and
-// the current weather lies over it as a quiet animation: rain streaks, falling snow, drifting fog, cloud shadows and the
-// odd lightning flash. Works with any photo, the lit one and the living-photo effects included.
-// The layer sits next to .bg (not inside it), so rain does not swell with the Ken Burns zoom. Without motion
-// (Animations off) the weather stands still; performance mode keeps only the tint.
-import { html, nothing } from "lit";
+// Live weather over the background photo of the home page: one photo, and HaCasa itself shows the sky outside. A soft
+// tint follows the sun (rosy at dawn, blue-orange at dusk, deep blue at night; weaker while lights burn, so a lit photo
+// stays warm) and over it the weather animation of the GlassHome "Weather Landscape" widget (<weather-bg> in overlay
+// mode, ./weather-bg.ts): drifting clouds in two depth layers, rain in three, snow, hail, wind-blown leaves, lightning,
+// stars at night, and on sunny days a sun glow, light rays and pollen; plus its hot-air balloon in fair weather by day
+// and HaCasa's own drifting fog (the overlay mode draws none). Works with any photo, the lit one and the living-photo
+// effects included. The layer sits next to .bg (not inside it), so rain does not swell with the Ken Burns zoom. Without
+// motion (Animations off) the weather stands still; performance mode keeps only the tint.
+import { html, svg, nothing } from "lit";
+import "./weather-bg.ts";
 
 /** dawn / day / dusk / night from sun.sun */
 export function sunPhase(hass) {
@@ -14,50 +17,48 @@ export function sunPhase(hass) {
   return el < -6 ? "night" : el < 8 ? (sun.attributes.rising ? "dawn" : "dusk") : "day";
 }
 
-/** the weather entity's condition boiled down to what can be drawn */
-export function wxKind(cond) {
-  const c = cond || "";
-  return {
-    rain: /rain|pour|lightning-rainy|hail/.test(c) && !/snowy-rainy/.test(c),
-    heavy: c === "pouring" || c === "hail",
-    snow: /snow/.test(c),
-    fog: c === "fog",
-    clouds: /cloud|rain|pour|snow|lightning|fog|hail/.test(c),
-    storm: /lightning/.test(c),
-  };
-}
-
-/** the layer over the background; room: the room whose page is shown (null = home) */
+/** the layer over the background; room: the room whose page is shown (null = home); home page only */
 export function weatherLayer(p, room) {
   const mode = p.config.bgWeather;
-  if (!mode || (mode === "home" && room)) return nothing;
-  const phase = sunPhase(p.hass), w = p.home.weather, k = wxKind(w && w.state);
-  const lit = room ? room.lightsOn > 0 : p.home.lightsOn.length > 0;
-  const calm = !!p.config.perfMode;
+  if (!mode || room) return nothing;   // the old "all" (every room too) now means the same as "home"
+  const phase = sunPhase(p.hass), w = p.home.weather, cond = (w && w.state) || "sunny", night = phase === "night";
+  const lit = p.home.lightsOn.length > 0;
+  const still = !!p.config.noMotion || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const balloon = !night && ["sunny", "partlycloudy", "windy"].includes(cond);
   return html`<div class="bgwx ${phase} ${lit ? "lit" : ""}" aria-hidden="true">
     <div class="tint"></div>
-    ${calm ? nothing : html`
-      ${k.clouds ? html`<div class="clouds"></div>` : nothing}
-      ${k.fog ? html`<div class="fog"><i></i><i></i></div>` : nothing}
-      ${k.rain ? html`<div class="rain ${k.heavy ? "heavy" : ""}"><i></i><i></i></div>` : nothing}
-      ${k.snow ? html`<div class="snow"><i></i><i></i><i></i></div>` : nothing}
-      ${k.storm ? html`<div class="flash"></div>` : nothing}`}
+    ${p.config.perfMode ? nothing : html`
+      <weather-bg overlay="true" condition=${cond} is-night=${String(night)} paused=${String(still)}>
+        ${balloon ? [0, 1].map(layer => html`<svg slot="mid" class=${layer ? "wxb soft" : "wxb"} viewBox="0 0 1000 464" preserveAspectRatio="xMidYMin meet">
+          ${balloonSvg(still)}</svg>`) : nothing}
+      </weather-bg>
+      ${cond === "fog" ? html`<div class="fog"><i></i><i></i></div>` : nothing}`}
   </div>`;
 }
 
-// tiles as SVG: thin slanted streaks for rain, soft dots for snow
-const rainTile = (n, op) => {
-  let d = ""; for (let i = 0; i < n; i++) { const x = (i * 97) % 240, y = (i * 61) % 240, l = 14 + (i * 7) % 16; d += `<line x1='${x}' y1='${y}' x2='${x - 3}' y2='${y + l}'/>`; }
-  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240' stroke='white' stroke-opacity='${op}' stroke-width='1.2' stroke-linecap='round'>${d}</svg>`)}")`;
-};
-const snowTile = (n, r, seed) => {
-  let d = ""; for (let i = 0; i < n; i++) { const x = (i * 83 + seed * 37) % 300, y = (i * 131 + seed * 53) % 300; d += `<circle cx='${x}' cy='${y}' r='${(r * (0.6 + ((i * 13) % 7) / 10)).toFixed(1)}'/>`; }
-  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300' fill='white' fill-opacity='.85'>${d}</svg>`)}")`;
-};
+/* the hot-air balloon of the GlassHome scene widget (src/scene/scene-art.tsx), coral, drawn twice in sync by the caller: a
+   sharp copy and a copy blurred by 0.55 px over it, which gives a soft edge without dissolving it */
+const STRIPES = [[0, "l"], [16, "l"], [17.4, "d"], [32.6, "d"], [34, "l"], [49.3, "l"], [50.7, "d"], [66, "d"], [67.4, "l"], [82.6, "l"], [84, "d"], [100, "d"]];
+function balloonSvg(still) {
+  const light = "#ffcdb8", dark = "#df5f47", w = 26, hw = w / 2, He = w * 1.05, bw = w * 0.24, strY = He + w * 0.015, basY = He + w * 0.09;
+  const tear = `M ${-hw} ${hw} A ${hw} ${hw} 0 0 1 ${hw} ${hw} C ${hw} ${He * 0.62}, ${hw * 0.34} ${He * 0.93}, 0 ${He} C ${-hw * 0.34} ${He * 0.93}, ${-hw} ${He * 0.62}, ${-hw} ${hw} Z`;
+  return svg`<defs>
+      <linearGradient id="wxb-stripes" x1="0" y1="0" x2="0" y2="1">${STRIPES.map(([o, c]) => svg`<stop offset="${o}%" stop-color=${c === "l" ? light : dark}></stop>`)}</linearGradient>
+      <linearGradient id="wxb-shade" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="rgba(40,25,10,0.34)"></stop><stop offset="24%" stop-color="rgba(40,25,10,0)"></stop>
+        <stop offset="76%" stop-color="rgba(40,25,10,0)"></stop><stop offset="100%" stop-color="rgba(40,25,10,0.34)"></stop></linearGradient></defs>
+    <g transform="translate(0 125)"><g class=${still ? "wxbd still" : "wxbd"}>
+      <path d="M ${-bw * 0.5} ${He - w * 0.16} L ${bw * 0.5} ${He - w * 0.16} L ${bw * 0.32} ${strY} L ${-bw * 0.32} ${strY} Z" fill="#5a3a1c"></path>
+      <path d=${tear} fill="url(#wxb-stripes)"></path><path d=${tear} fill="url(#wxb-shade)"></path>
+      <ellipse cx=${-hw * 0.34} cy=${hw * 0.7} rx=${hw * 0.18} ry=${He * 0.26} fill="rgba(255,255,255,0.18)"></ellipse>
+      <line x1=${-bw * 0.3} y1=${strY} x2=${-bw * 0.24} y2=${basY} stroke="#6b4a2e" stroke-width=${w * 0.02}></line>
+      <line x1=${bw * 0.3} y1=${strY} x2=${bw * 0.24} y2=${basY} stroke="#6b4a2e" stroke-width=${w * 0.02}></line>
+      <path d="M ${-bw * 0.3} ${basY} L ${bw * 0.3} ${basY} L ${bw * 0.22} ${basY + w * 0.1} Q 0 ${basY + w * 0.14} ${-bw * 0.22} ${basY + w * 0.1} Z" fill="#8a5a2c"></path>
+    </g></g>`;
+}
 
 export const weatherStyles = `
   .bgwx{position:absolute;inset:0;pointer-events:none;overflow:hidden}   /* no z-index: a stacking context would cut the tint off from the photo it blends with */
-  .bgwx>div{position:absolute;inset:0}
+  .bgwx>div,.bgwx>weather-bg{position:absolute;inset:0}
   /* time of day: a tint in soft light over the photo and its wash */
   .bgwx .tint{transition:opacity 4s ease,background 4s ease;opacity:0}
   .bgwx.dawn .tint{opacity:1;background:linear-gradient(to bottom,rgba(255,140,175,.42),rgba(255,180,130,.30) 60%,rgba(255,205,160,.18));mix-blend-mode:soft-light}
@@ -65,27 +66,16 @@ export const weatherStyles = `
   .bgwx.night .tint{opacity:1;background:linear-gradient(to bottom,rgb(40,62,140),rgb(70,90,160) 70%,rgb(90,105,170));mix-blend-mode:multiply}
   .bgwx.night.lit .tint{opacity:.7}
   .bgwx.dusk.lit .tint,.bgwx.dawn.lit .tint{opacity:.75}
-  /* clouds: a grey veil with slow drifting shadows */
-  .bgwx .clouds{background:radial-gradient(40% 30% at 20% 30%,rgba(30,35,45,.40),transparent 70%),radial-gradient(35% 25% at 70% 20%,rgba(30,35,45,.34),transparent 70%),radial-gradient(45% 35% at 55% 70%,rgba(30,35,45,.28),transparent 70%),rgba(120,128,140,.16);
-    inset:0 -40% 0 -40%;animation:wxDrift 90s linear infinite alternate}
   /* fog: two wide bands of mist drifting at different speeds */
   .bgwx .fog i{position:absolute;inset:-10% -50%;background:radial-gradient(50% 40% at 30% 60%,rgba(235,238,242,.38),transparent 70%),radial-gradient(45% 35% at 75% 40%,rgba(235,238,242,.30),transparent 70%);filter:blur(18px);animation:wxDrift 70s ease-in-out infinite alternate}
   .bgwx .fog i+i{inset:10% -50% -10%;opacity:.8;animation-duration:110s;animation-direction:alternate-reverse}
-  /* rain: two layers of streaks falling at different speeds (taller than the screen, moved by transform) */
-  .bgwx .rain i{position:absolute;left:-10%;right:-10%;top:-240px;bottom:0;background-image:${rainTile(22, .34)};animation:wxFall .55s linear infinite}
-  .bgwx .rain i+i{background-image:${rainTile(14, .22)};background-size:180px 180px;animation-duration:.8s;opacity:.8}
-  .bgwx .rain.heavy i{background-image:${rainTile(40, .42)}}
-  .bgwx .rain{background:rgba(60,70,90,.12)}
-  /* snow: three layers of flakes, near ones big and quick, far ones small and slow, swaying */
-  .bgwx .snow i{position:absolute;left:-10%;right:-10%;top:-300px;bottom:0;background-image:${snowTile(18, 2.6, 1)};animation:wxSnow 9s linear infinite}
-  .bgwx .snow i:nth-child(2){background-image:${snowTile(26, 1.6, 2)};background-size:220px 220px;animation-duration:14s;opacity:.8}
-  .bgwx .snow i:nth-child(3){background-image:${snowTile(36, 1, 3)};background-size:160px 160px;animation-duration:22s;opacity:.6}
-  /* lightning: a rare double flash */
-  .bgwx .flash{background:rgba(230,235,255,.0);animation:wxFlash 11s infinite}
   @keyframes wxDrift{from{transform:translateX(-6%)}to{transform:translateX(6%)}}
-  @keyframes wxFall{from{transform:translate(0,0)}to{transform:translate(-30px,240px)}}
-  @keyframes wxSnow{0%{transform:translate(0,0)}25%{transform:translate(14px,75px)}50%{transform:translate(-6px,150px)}75%{transform:translate(12px,225px)}100%{transform:translate(0,300px)}}
-  @keyframes wxFlash{0%,91%,100%{background:rgba(230,235,255,0)}92%{background:rgba(230,235,255,.35)}93%{background:rgba(230,235,255,.05)}94.5%{background:rgba(230,235,255,.28)}96%{background:rgba(230,235,255,0)}}
-  /* Animations off: weather stands still */
-  :host(.still) .bgwx *{animation:none!important}
+  /* the balloon: far away in the sky band, about four minutes across */
+  .bgwx .wxb{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;opacity:.92;pointer-events:none}
+  .bgwx .wxb.soft{filter:blur(.55px)}
+  .bgwx .wxbd{animation:wxBalloon 230s linear -70s infinite}
+  .bgwx .wxbd.still{animation-play-state:paused}
+  @keyframes wxBalloon{0%{transform:translate(-90px,0) rotate(0deg)}25%{transform:translate(260px,-7px) rotate(2deg)}50%{transform:translate(560px,3px) rotate(-2deg)}75%{transform:translate(830px,-6px) rotate(2deg)}100%{transform:translate(1100px,0) rotate(0deg)}}
+  /* Animations off: weather stands still (<weather-bg> holds its own particles through paused="true") */
+  :host(.still) .bgwx .fog i{animation:none!important}
 `;
