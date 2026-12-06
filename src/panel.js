@@ -415,12 +415,11 @@ class HacasaNova extends LitElement {
   /** the time of day and the weather the home photo series is picked by: from sun.sun and the weather entity, or the ones
       chosen in the preview (moodPreview) */
   moodNow() {
-    if (this.moodPreview) return { ph: this.moodPreview.ph, wx: this.moodPreview.wx };
-    const sun = this.hass.states["sun.sun"], el = sun ? Number(sun.attributes.elevation) : NaN;
-    const ph = !sun ? "day" : Number.isFinite(el) ? (el < -6 ? "night" : el < 8 ? (sun.attributes.rising ? "dawn" : "dusk") : "day") : sun.state === "below_horizon" ? "night" : "day";
-    const c = this.home.weather?.state || "";
-    const wx = /snow/.test(c) ? "snow" : /rain|pour|lightning|hail|exceptional/.test(c) ? "rain" : c === "fog" ? "fog" : /cloud|windy/.test(c) ? "cloudy" : "clear";
-    return { ph, wx };
+    const pv = this.moodPreview, sun = this.hass.states["sun.sun"], el = sun ? Number(sun.attributes.elevation) : NaN;
+    const ph = pv ? pv.ph : !sun ? "day" : Number.isFinite(el) ? (el < -6 ? "night" : el < 8 ? (sun.attributes.rising ? "dawn" : "dusk") : "day") : sun.state === "below_horizon" ? "night" : "day";
+    const c = (pv ? pv.cond : this.home.weather?.state) || "";
+    const wx = /snow/.test(c) ? "snow" : /rain|pour|lightning|hail|exceptional/.test(c) ? "rain" : c === "fog" ? "fog" : c !== "partlycloudy" && /cloud|windy/.test(c) ? "cloudy" : "clear";   // partly cloudy: the clear photo, it has the blue sky
+    return { ph, wx, cond: c };
   }
   moodImages() {
     let dir = (this.moodPreview?.dir ?? this.config.homeMood ?? "").trim(); if (!dir) return [];
@@ -844,13 +843,15 @@ class HacasaNova extends LitElement {
   renderMoodPreview() {
     const m = this.moodPreview, set = k => v => { this.moodPreview = { ...m, [k]: v }; };
     const PH = [["dawn", t("Ochtend")], ["day", t("Dag")], ["dusk", t("Avond")], ["night", t("Nacht")]];
-    const WX = [["clear", t("Helder")], ["cloudy", t("Bewolkt")], ["rain", t("Regen")], ["snow", t("Sneeuw")], ["fog", t("Mist")]];
+    // every weather Home Assistant knows, so the weather over the photo can be seen in each; the photo follows the nearest
+    const WX = ["sunny", "partlycloudy", "cloudy", "windy", "fog", "rainy", "pouring", "lightning-rainy", "hail", "snowy"].map(c => [c, condText(c)]);
+    const wx = this.moodNow().wx, dir = (m.dir || "").trim();
     const shown = (this.bgUrl(null) || "").replace(/\?.*$/, "").split("/").pop();
-    const want = `${m.ph}-${m.wx}.jpg`, exact = shown === want || (m.wx === "clear" && shown === `${m.ph}.jpg`);
+    const want = `${m.ph}-${wx}.jpg`, exact = !dir || shown === want || (wx === "clear" && shown === `${m.ph}.jpg`);
     return html`<div class="moodprev pill">
       <div class="seg">${PH.map(([v, l]) => html`<button class=${m.ph === v ? "on" : ""} @click=${() => set("ph")(v)}>${l}</button>`)}</div>
-      <div class="seg">${WX.map(([v, l]) => html`<button class=${m.wx === v ? "on" : ""} @click=${() => set("wx")(v)}>${l}</button>`)}</div>
-      <span class=${exact ? "f" : "f miss"}>${shown || "–"}${exact ? nothing : html` · ${t("{f} ontbreekt", { f: want })}`}</span>
+      <div class="seg">${WX.map(([v, l]) => html`<button class=${m.cond === v ? "on" : ""} @click=${() => set("cond")(v)}>${l}</button>`)}</div>
+      ${dir ? html`<span class=${exact ? "f" : "f miss"}>${shown || "–"}${exact ? nothing : html` · ${t("{f} ontbreekt", { f: want })}`}</span>` : nothing}
       <button class="done" @click=${() => { this.moodPreview = null; }}>${t("Klaar")}</button>
     </div>`;
   }
