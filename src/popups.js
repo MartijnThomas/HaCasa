@@ -677,7 +677,7 @@ export function renderPopup(p, pop) {
       return wrap(g.name, on ? t("{n} van {m} aan", { n: on, m: m.length }) : t("Alles uit"), t("tik op een onderdeel om te schakelen, houd vast voor details"), html`
         <div class="modes n2"><button @click=${() => m.forEach(x => p.call(svc(x.id), "turn_on", { entity_id: x.id }))}>${t("Alles aan")}</button><button @click=${() => m.forEach(x => p.call(svc(x.id), "turn_off", { entity_id: x.id }))}>${t("Alles uit")}</button></div>
         ${dimIds.length ? html`<div class="prow light-group-controls">
-          ${tunable.length ? html`<div class="seg light-group-icons" role="group" aria-label=${t("Licht")}>
+          ${tunable.length ? html`<div class="seg light-group-icons" role="group" aria-label=${g.name}>
             ${[["brightness", t("Helderheid"), "mdi:brightness-6"], ["temperature", t("Kleurtemperatuur"), "mdi:thermometer"]].map(([v, label, icon]) => {
               const selected = (v === "temperature") === temp;
               return html`<button class=${selected ? "on" : ""} title=${label} aria-label=${label} aria-pressed=${String(selected)} @click=${() => p.openPopup({ ...pop, lightControl: v })}><ha-icon icon=${icon}></ha-icon></button>`;

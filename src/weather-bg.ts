@@ -106,12 +106,12 @@ const SHADOW_CSS = `
 .hailstone.hb{background:radial-gradient(circle at 34% 30%,rgba(255,255,255,.6),rgba(240,246,255,.14) 55%,rgba(255,255,255,.32) 100%);box-shadow:inset 0 0 0 .6px rgba(255,255,255,.55);}
 .hailstone{position:absolute;top:-16%;width:4px;height:4px;border-radius:50%;background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.98),rgba(195,225,255,.95) 60%,rgba(145,188,230,.95));animation:hail-fall linear infinite;}
 @keyframes hail-fall{from{top:-16%;opacity:0}8%{opacity:1}to{top:112%;transform:translate3d(var(--x-drift),0,0);opacity:0}}
-.leaf{position:absolute;top:-12%;left:-20%;width:12px;height:8px;border-radius:70% 30% 70% 30%;background:linear-gradient(135deg,rgba(165,216,110,.95),rgba(112,168,64,.95));animation:leaf-fly linear infinite;opacity:0;}
+.leaf{position:absolute;top:-12%;left:-20%;width:12px;height:8px;border-radius:70% 30% 70% 30%;background:linear-gradient(135deg,rgba(150,124,82,.9),rgba(100,82,54,.9));animation:leaf-fly linear infinite;opacity:0;}
 :host([reduced="true"]) .star{box-shadow:none;}
 :host([reduced="true"]) .drop{background:rgba(160,208,255,0.80);box-shadow:none;}
 :host([reduced="true"]) .flake{box-shadow:none;}
 :host([reduced="true"]) .hailstone{background:rgba(210,228,248,0.95);}
-:host([reduced="true"]) .leaf{background:rgba(140,196,88,0.95);}
+:host([reduced="true"]) .leaf{background:rgba(126,104,68,0.9);}
 @media(prefers-reduced-motion:reduce){.star,.cloud-img,.drop,.rdrop,.sunglow,.sunray,.mote,.flake,.hailstone,.leaf{animation:none!important;}}
 /* Held still, not removed: the widget sets paused="true" when the dashboard's
    own Reduce Motion switch is on (which the media query above cannot see) or
@@ -254,7 +254,7 @@ function buildMoonSVG(phase: string): string {
 // ── Web component ─────────────────────────────────────────────────────────────
 
 class WeatherBgElement extends HTMLElement {
-  static get observedAttributes() { return ["condition","cloud-src","is-night","transparent","moon-phase","colored-bg","compact","paused","overlay"]; }
+  static get observedAttributes() { return ["condition","cloud-src","is-night","transparent","moon-phase","colored-bg","compact","paused","overlay","low-sun"]; }
 
   private _flashTimer: ReturnType<typeof setTimeout> | null = null;
   private _rendered = false;
@@ -307,6 +307,8 @@ class WeatherBgElement extends HTMLElement {
     const v = this.getAttribute("transparent");
     return v !== null && v !== "false" && v !== "0";
   }
+  /** HaCasa: dawn or dusk; no midday sun glow or rays then, a low sun does not shine down from above */
+  private get lowSun(): boolean { return this.getAttribute("low-sun") === "true"; }
   private get isOverlay(): boolean {
     const v = this.getAttribute("overlay");
     return v !== null && v !== "false" && v !== "0";
@@ -519,39 +521,43 @@ class WeatherBgElement extends HTMLElement {
     // Sun glow (overlay only): sunny by day at full strength, partly cloudy at about
     // half; never at night or under grey skies. Upper LEFT (the painted shadows fall to the right), its centre outside the tile.
     this.$sunglow.style.opacity = "0";
-    if (this.isOverlay && !night && (cond === "sunny" || cond === "partlycloudy")) {
+    if (this.isOverlay && !night && !this.lowSun && (cond === "sunny" || cond === "partlycloudy")) {
       const f = this.pictureFrame();
-      const d = f.Hp * 1.5;                                    // diameter, follows the picture
+      // HaCasa: partly cloudy gets a smaller, fainter glow, a big one read as haze over the photo
+      const d = f.Hp * (cond === "partlycloudy" ? 0.9 : 1.1);   // diameter, follows the picture (HaCasa: sunny 1.1 instead of 1.5, a veil otherwise)
       // The centre lies OUTSIDE the tile, above its top edge (the sun is meant to be out of frame, same for sunny and partly cloudy):
       // only the glow reaching into the sky is seen, never a disc or a hot centre.
       const cx = f.W * 0.2, cy = -d * 0.2;
       this.$sunglow.style.width = this.$sunglow.style.height = `${d.toFixed(0)}px`;
       this.$sunglow.style.left = `${(cx - d / 2).toFixed(0)}px`;
       this.$sunglow.style.top = `${(cy - d / 2).toFixed(0)}px`;
-      this.$sunglow.style.opacity = "1";
+      this.$sunglow.style.opacity = cond === "partlycloudy" ? "0.45" : "0.75";
     }
 
     // Rays and motes (overlay, sunny by day only).
     this.$sunrays.style.opacity = this.$motes.style.opacity = "0";
-    if (this.isOverlay && !night && cond === "sunny") {
+    if (this.isOverlay && !night && !this.lowSun && cond === "sunny") {
       const f = this.pictureFrame();
       const sx = f.W * 0.2, sy = -f.Hp * 0.3;                  // the source: off-tile, upper left
       const reach = Math.hypot(f.W, f.H) * 1.15;
       if (this.$sunrays.dataset.k !== `${Math.round(f.W / 8)}x${Math.round(f.H / 8)}`) {
         this.$sunrays.dataset.k = `${Math.round(f.W / 8)}x${Math.round(f.H / 8)}`;
         this.$sunrays.innerHTML = "";
-        // A fan of soft, wide beams from the source, angled down-right across the sky.
+        // A fan of soft, wide beams from the source, angled down-right across the sky (as in the GlassHome Weather Landscape
+        // widget). HaCasa: on a full-screen photo the widget's beams were thin lines, so they are about 2.5 times as wide
+        // here, softer in proportion to their width and twice as strong.
         const beams = [ { rot: -38, w: 0.075, a: .11 }, { rot: -26, w: 0.05, a: .15 }, { rot: -14, w: 0.09, a: .1 }, { rot: -3, w: 0.045, a: .13 }, { rot: 9, w: 0.07, a: .09 }, { rot: 22, w: 0.05, a: .08 } ];
         beams.forEach((b, i) => {
           const el = document.createElement("span");
           el.className = "sunray";
-          const wpx = f.Hp * b.w * 1.6;
+          const wpx = f.Hp * b.w * 4;
           el.style.width = `${wpx.toFixed(0)}px`;
           el.style.height = `${reach.toFixed(0)}px`;
           el.style.left = `${(sx - wpx / 2).toFixed(0)}px`;
           el.style.top = `${sy.toFixed(0)}px`;
+          el.style.filter = `blur(${Math.max(7, wpx * 0.08).toFixed(0)}px)`;
           el.style.setProperty("--rot", `${b.rot}deg`);
-          el.style.setProperty("--ra", `${b.a}`);
+          el.style.setProperty("--ra", `${(b.a * 2).toFixed(2)}`);   // twice the widget's strength: the wide beams spread their light
           el.style.setProperty("--rlo", `${0.25 + 0.15 * ((i * 0.37) % 1)}`);
           el.style.transform = `rotate(${b.rot}deg)`;
           el.style.animationDuration = `${(11 + 5 * ((i * 0.61) % 1)).toFixed(1)}s`;
@@ -583,12 +589,13 @@ class WeatherBgElement extends HTMLElement {
       this.$motes.style.opacity = "1";
     }
 
-    // Stars: inside the sky of the picture (its top ~36 %), wherever that lies in the tile.
+    // Stars: inside the sky of the picture, wherever that lies in the tile. HaCasa: only above the horizon of a house photo
+    // (hills at about 15-20 % of its height), so the top 13 %, thinning out towards it
     if (this.isOverlay) {
       const f = this.pictureFrame();
-      const top = Math.max(0, f.off), span = Math.max(8, f.off + f.Hp * 0.36 - top);
+      const top = Math.max(0, f.off), span = Math.max(8, f.off + f.Hp * 0.13 - top);
       this.$stars.querySelectorAll<HTMLElement>(".star").forEach((el) => {
-        el.style.top = `${(top + span * Number(el.dataset.r ?? 0.5)).toFixed(0)}px`;
+        el.style.top = `${(top + span * Math.pow(Number(el.dataset.r ?? 0.5), 1.4)).toFixed(0)}px`;
       });
     }
 
@@ -620,8 +627,10 @@ class WeatherBgElement extends HTMLElement {
       // balloon (light DOM, slot="mid"), then the front cloud layer — so the balloon
       // floats between the clouds. Both containers get the same look.
       const front = this.ensureFrontClouds();
-      const cOpacity = drifts && !night ? (partly ? "0.7" : rainy ? "0.85" : "0.95") : "0";
-      const cFilter = partly ? "brightness(1.15) drop-shadow(0 0 10px rgba(255,255,255,.8))" : rainy ? "grayscale(.4) brightness(0.72)" : "grayscale(.3) brightness(0.92)";
+      const cOpacity = drifts && !night ? (partly ? "0.8" : rainy ? "0.85" : "0.95") : "0";
+      // HaCasa: no white glow around partly cloudy clouds (on a photo it read as haze), and the grey deck a bit darker so it
+      // shows against the already grey sky of a cloudy photo
+      const cFilter = partly ? "brightness(1.05)" : rainy ? "grayscale(.4) brightness(0.72)" : "grayscale(.3) brightness(0.82)";
       for (const el of [this.$clouds, front]) { el.style.opacity = cOpacity; el.style.filter = cFilter; el.style.mixBlendMode = "normal"; }
       // Overlay clouds: more of them, smaller, higher and slower than the standalone
       // widget's three (26/33/41 s per crossing). The sky band of a landscape picture
@@ -637,8 +646,8 @@ class WeatherBgElement extends HTMLElement {
         // difference is what reads as depth (parallax). Each layer is its own
         // container so the back one can be blurred and dimmed as a whole.
         const layers: Array<{ n: number; h: number[]; top?: number[]; tgt?: number[]; dur: number[]; op: number; blur: string }> = [
-          { n: dense ? 10 : 4, h: [0.5, 0.8],   tgt: [0.03, 0.2], dur: [255, 345], op: 0.75, blur: "blur(1.8px) brightness(0.96)" },   // back: small, pale, soft, slow
-          { n: dense ? 6 : 2, h: [1.0, 1.6],   top: [-0.7, -0.42],  dur: [104, 140],   op: 1,    blur: "drop-shadow(0 0 10px rgba(255,255,255,.7)) brightness(1.08)" },   // front: large, bright, crisp, fast
+          { n: dense ? 10 : 4, h: [0.5, 0.8],   tgt: [0.03, 0.2], dur: [480, 620], op: 0.75, blur: "blur(1.8px) brightness(0.96)" },   // back: small, pale, soft, slow
+          { n: dense ? 6 : 2, h: [1.0, 1.6],   top: [-0.7, -0.42],  dur: [230, 300],   op: 1,    blur: "drop-shadow(0 0 10px rgba(255,255,255,.7)) brightness(1.08)" },   // front: large, bright, crisp, fast
         ];
         layers.forEach((L, li) => {
           const box = document.createElement("div");
@@ -671,8 +680,11 @@ class WeatherBgElement extends HTMLElement {
         });
       }
 
-      const y0 = Math.max(0, f.off + f.Hp * 0.215), y1 = Math.max(y0 + 1, f.off + f.Hp * 0.36);
-      const mask = `linear-gradient(to bottom,#000 0,#000 ${y0.toFixed(0)}px,transparent ${y1.toFixed(0)}px)`;
+      // HaCasa: the band ends higher than in the widget, a house photo has its roof at about a fifth of the height
+      // and fades out over a long, eased stretch (a short linear fade drew a visible edge across the sky)
+      const y0 = Math.max(0, f.off + f.Hp * 0.04), y1 = Math.max(y0 + 1, f.off + f.Hp * 0.25);
+      const at = (k: number) => (y0 + (y1 - y0) * k).toFixed(0);
+      const mask = `linear-gradient(to bottom,#000 0,#000 ${y0.toFixed(0)}px,rgba(0,0,0,.82) ${at(.2)}px,rgba(0,0,0,.55) ${at(.42)}px,rgba(0,0,0,.28) ${at(.64)}px,rgba(0,0,0,.09) ${at(.84)}px,transparent ${y1.toFixed(0)}px)`;
       for (const el of [this.$clouds, front]) { el.style.setProperty("-webkit-mask-image", mask); el.style.setProperty("mask-image", mask); }
     }
 
@@ -875,7 +887,7 @@ class WeatherBgElement extends HTMLElement {
       el.style.setProperty("--leaf-top",     `${12 + 70 * Math.random()}%`);
       el.style.setProperty("--leaf-rise",    `${-10 - 24 * Math.random()}px`);
       el.style.setProperty("--leaf-fall",    `${8  + 22 * Math.random()}px`);
-      el.style.setProperty("--leaf-opacity", `${0.5 + 0.45 * Math.random()}`);
+      el.style.setProperty("--leaf-opacity", `${0.35 + 0.35 * Math.random()}`);   // HaCasa: muted brown, a bit fainter, so they sit in the photo
       el.style.animationDuration = `${2.2 + 2.6 * Math.random()}s`;
       el.style.animationDelay    = `${2.2 * Math.random()}s`;
       frag.appendChild(el);
@@ -914,17 +926,19 @@ class WeatherBgElement extends HTMLElement {
     };
     const d = (pts: Array<[number, number]>) => "M" + pts.map((q) => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join("L");
 
-    const x0 = 330 + 340 * Math.random(), y0 = 88 + 10 * Math.random();
-    const x1 = x0 + (Math.random() - 0.5) * 120, y1 = 215 + 30 * Math.random();
-    const main = jag(x0, y0, x1, y1, 16, 13);
+    // HaCasa: only in the sky above the roofs (a house photo has its roof at about a fifth of the height), shorter than
+    // the widget's bolt down to the horizon
+    const x0 = 330 + 340 * Math.random(), y0 = 4 + 8 * Math.random();
+    const x1 = x0 + (Math.random() - 0.5) * 90, y1 = 62 + 16 * Math.random();
+    const main = jag(x0, y0, x1, y1, 10, 9);
     let paths = [{ d: d(main), w: 1 }];
     // Two or three branches leave the main stroke going sideways and down.
     const nb = 2 + Math.floor(Math.random() * 2);
     for (let b = 0; b < nb; b++) {
       const at = main[1 + Math.floor(Math.random() * (main.length - 3))];
       const dir = Math.random() < 0.5 ? -1 : 1;
-      const len = 50 + 90 * Math.random();
-      paths.push({ d: d(jag(at[0], at[1], at[0] + dir * len, at[1] + len * (0.25 + 0.4 * Math.random()), 12, 8)), w: 0.6 });
+      const len = 25 + 45 * Math.random();
+      paths.push({ d: d(jag(at[0], at[1], at[0] + dir * len, Math.min(85, at[1] + len * (0.2 + 0.3 * Math.random())), 9, 6)), w: 0.6 });
     }
     svg.innerHTML = "";
     const layer = (w: number, color: string, blur: string) => {
@@ -976,6 +990,8 @@ class WeatherBgElement extends HTMLElement {
   }
 }
 
-if (!customElements.get("weather-bg")) {
-  customElements.define("weather-bg", WeatherBgElement as unknown as CustomElementConstructor);
+// own tag name: a dashboard resource of the standalone Weather Landscape card (or an older copy) may already have
+// registered <weather-bg> without the overlay mode, and that one would paint its full sky over the photo
+if (!customElements.get("hcn-weather-bg")) {
+  customElements.define("hcn-weather-bg", WeatherBgElement as unknown as CustomElementConstructor);
 }
