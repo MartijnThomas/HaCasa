@@ -17,7 +17,7 @@ export const PAGES = {
   energie: { label: t("Energie"), sub: t("verbruik en opwek"), icon: "mdi:lightning-bolt-outline", ha: "/energy" },
   beveiliging: { label: t("Beveiliging"), sub: t("alarm, camera's, deuren en sloten"), icon: "mdi:shield-home-outline", ha: null },
   systeem: { label: "Systeem", sub: "server, updates, netwerk", icon: "mdi:server-outline", ha: "/config/system" },
-  mediatheek: { label: t("Mediatheek"), sub: t("recent toegevoegde films en series"), icon: "mdi:movie-open-outline", ha: null },   // fork: only listed when there is a media source (moreItems)
+  mediatheek: { label: t("Mediatheek"), sub: t("films en series van je mediaserver"), icon: "mdi:movie-open-outline", ha: null },   // fork: only listed when there is a media source (moreItems)
 };
 
 const sec = (title, cards, meta = "") => cards.length ? html`<section class="sec"><h3>${title}${meta ? html`<b>${meta}</b>` : nothing}</h3><div class="cgrid">${cards}</div></section>` : nothing;
