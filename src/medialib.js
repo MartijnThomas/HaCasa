@@ -293,7 +293,34 @@ export function mlibRoom(p) {
   return { title, cards };
 }
 
+/** Settings → Mediatheek → "Which sources?": every kind of source and player, what it needs, and whether it is there now */
+export function mlibHelp(p) {
+  const ents = Object.values(p.hass.entities || {}), st = p.hass.states, has = pf => ents.some(e => e.platform === pf && st[e.entity_id]);
+  const sensors = mediaCandidates(p).filter(g => g.id.startsWith("sensor.")).length;
+  const row = (name, need, what, ok) => html`<div class="mlh-r"><i class=${ok ? "ok" : ""}>${ico(ok ? "mdi:check-circle" : "mdi:circle-outline")}</i>
+    <div><b>${name}</b><small>${need}</small><span>${what}</span></div></div>`;
+  return html`<div class="mlh">
+    <h3>${t("Bronnen voor de weergave")}</h3>
+    ${row("Jellyfin", t("JellyHA (HACS)"), t("de hele bibliotheek: films, series, video's, nieuwste afleveringen; gezien, favorieten, genres"), jhKey(p) != null)}
+    ${row("Plex", t("Plex-integratie (in Home Assistant)"), t("eerst wat nieuw is, dan de hele film- en seriebibliotheek"), !!plexEntity(p))}
+    ${row("Emby, Sonarr, Radarr …", t("een sensor in het formaat van de Upcoming Media Card, bv. mediarr (HACS)"), sensors ? t("{n} sensoren gevonden; alleen de titels die de sensor levert", { n: sensors }) : t("alleen de titels die de sensor levert"), sensors > 0)}
+    <h3>${t("Afspelen op apparaten")}</h3>
+    ${row(t("Jellyfin-app op tv, telefoon of pc"), t("Jellyfin-integratie (in Home Assistant)"), t("de app moet open zijn"), has("jellyfin"))}
+    ${row("Chromecast", t("JellyHA voor Jellyfin, de Plex-integratie voor Plex"), t("ook zonder app op het apparaat"), jhKey(p) != null || has("plex"))}
+    ${row(t("DLNA-tv, Kodi, Apple TV, Roku"), t("de integratie van het apparaat en de Jellyfin-integratie als mediabron"), t("Home Assistant stuurt de stream naar het apparaat"), has("jellyfin") && [...VIDEO_PF].some(has))}
+    ${row(t("Plex-apps"), t("Plex-integratie (in Home Assistant)"), t("de app moet open zijn"), has("plex"))}
+    <p>${t("Bronnen worden vanzelf herkend en staan standaard allemaal aan; onder Bronnen zet je er een uit.")}</p></div>`;
+}
+
 export const mlibStyles = `
+  .mlh h3{margin:18px 0 6px;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.6}
+  .mlh h3:first-child{margin-top:4px}
+  .mlh-r{display:grid;grid-template-columns:22px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+  .mlh-r i{opacity:.35;display:flex;padding-top:1px} .mlh-r i.ok{opacity:1;color:#7bd88f}
+  .mlh-r ha-icon{--mdc-icon-size:18px}
+  .mlh-r b{display:block;font-size:13px} .mlh-r small{display:block;font-size:11px;opacity:.75;margin-top:2px} .mlh-r span{display:block;font-size:11px;opacity:.55;margin-top:2px}
+  .mlh p{margin:14px 0 0;font-size:11px;opacity:.6}
+  .mlnone{font-size:12px;opacity:.55}
   .card.mlib{grid-template-areas:"i c" ". ." "n n" "s s";grid-template-rows:max-content 1fr max-content max-content;isolation:isolate;overflow:hidden}
   .card.mlib .mlbg{position:absolute;inset:0;z-index:-2;background:center/cover no-repeat;animation:mlin .9s ease both}
   .card.mlib .mlbg.post{background-position:center 20%}

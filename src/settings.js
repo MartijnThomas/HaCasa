@@ -238,7 +238,8 @@ export function renderSettings(p) {
         ${field(t("Tonen"), check(md.off !== true, v => setMd("off", v ? undefined : true)))}
         ${field(t("In de kamerbalk"), check(md.room !== false, v => setMd("room", v ? undefined : false)), t("de Mediatheek als laatste kamer in de balk met de kamers; anders via Meer"))}
         ${cands.length ? field(t("Bronnen"), chips(cands, md.sensors, cands.map(s => s.entity_id), l => setMd("sensors", l.length === cands.length ? undefined : l)), t("sensoren in het formaat van de Upcoming Media Card (Emby, mediarr …), JellyHA voor Jellyfin en de Plex-integratie; standaard alle"))
-          : html`<div class="sub">${t("Geen bron gevonden: nodig is voor Jellyfin de integratie JellyHA uit HACS, voor Plex de Plex-integratie van Home Assistant, of een sensor in het formaat van de Upcoming Media Card (bv. emby_upcoming_media, mediarr).")}</div>`}
+          : field(t("Bronnen"), html`<span class="mlnone">${t("geen gevonden")}</span>`, t("welke integraties je nodig hebt: zie Uitleg hieronder"))}
+        <div class="f"><span>${t("Welke bronnen?")}<small>${t("wat herkend wordt en welke integraties je nodig hebt")}</small></span><button @click=${() => p.openPopup({ type: "mlhelp" })}>${t("Uitleg")}</button></div>
         ${field(t("Titels per bron"), html`<input type="number" min="1" max="30" .value=${String(md.max || 12)} @change=${e => setMd("max", +e.target.value && +e.target.value !== 12 ? +e.target.value : undefined)}>`)}`); })()}
       ${sec(t("Zwevende mediaspeler"), t("op telefoons een nu-speelt-balk boven de navigatie; tik erop voor de bediening"), html`
         ${field(t("Tonen"), check(!!d.home?.nowPlaying?.on, v => setNp("on", v || undefined)))}
