@@ -877,19 +877,24 @@ class WeatherBgElement extends HTMLElement {
   }
 
   private spawnLeaves(count: number) {
+    const LEAF_TONES = [["rgba(186,146,74,.95)","rgba(132,100,50,.95)"],["rgba(168,104,58,.95)","rgba(116,70,40,.95)"],["rgba(150,136,72,.95)","rgba(104,92,48,.95)"]];
     const frag = document.createDocumentFragment();
     for (let i = 0; i < count; i++) {
       const el = document.createElement("span");
-      const w = 7 + 8 * Math.random();
+      // HaCasa: sized with the screen (fixed px vanished on a wall screen), a few muted
+      // autumn tones instead of one brown, and slower so a leaf can be followed by eye.
+      const w = 0.55 + 0.6 * Math.random();
+      const tone = LEAF_TONES[i % LEAF_TONES.length];
       el.className = "leaf";
-      el.style.width  = `${w}px`;
-      el.style.height = `${Math.max(5, 0.62 * w)}px`;
-      el.style.setProperty("--leaf-top",     `${12 + 70 * Math.random()}%`);
-      el.style.setProperty("--leaf-rise",    `${-10 - 24 * Math.random()}px`);
-      el.style.setProperty("--leaf-fall",    `${8  + 22 * Math.random()}px`);
-      el.style.setProperty("--leaf-opacity", `${0.35 + 0.35 * Math.random()}`);   // HaCasa: muted brown, a bit fainter, so they sit in the photo
-      el.style.animationDuration = `${2.2 + 2.6 * Math.random()}s`;
-      el.style.animationDelay    = `${2.2 * Math.random()}s`;
+      el.style.width  = `${w}vw`;
+      el.style.height = `${0.6 * w}vw`;
+      el.style.background = `linear-gradient(135deg,${tone[0]},${tone[1]})`;
+      el.style.setProperty("--leaf-top",     `${18 + 62 * Math.random()}%`);
+      el.style.setProperty("--leaf-rise",    `${-2 - 5 * Math.random()}vh`);
+      el.style.setProperty("--leaf-fall",    `${2 + 5 * Math.random()}vh`);
+      el.style.setProperty("--leaf-opacity", `${0.6 + 0.25 * Math.random()}`);
+      el.style.animationDuration = `${5 + 4 * Math.random()}s`;
+      el.style.animationDelay    = `${-9 * Math.random()}s`;
       frag.appendChild(el);
     }
     this.$wind.appendChild(frag);

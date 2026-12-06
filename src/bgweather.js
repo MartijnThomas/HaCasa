@@ -27,6 +27,10 @@ export function weatherLayer(p, room) {
   const lit = p.home.lightsOn.length > 0;
   const still = !!p.config.noMotion || matchMedia("(prefers-reduced-motion: reduce)").matches;
   const balloon = !night && (cond === "sunny" || cond === "partlycloudy");   // not in wind: balloons stay on the ground then
+  // the time-of-day tint: off by setting, and left out when the photo on screen is already the dawn, dusk or night photo of
+  // the home photo series (it shows that light itself; a tint on top made an evening photo twice as dark and blue)
+  const shown = (p.bgUrl(null) || "").replace(/\?.*$/, "").split("/").pop() || "";
+  const tint = p.config.bgTint !== false && !(phase !== "day" && shown.startsWith(phase));
   return html`<div class="bgwx ${phase} ${lit ? "lit" : ""}" aria-hidden="true">
     ${!night && phase === "day" && (cond === "sunny" || cond === "partlycloudy") ? html`<div class="sky"></div>` : nothing}
     ${p.config.perfMode ? nothing : html`
@@ -35,7 +39,7 @@ export function weatherLayer(p, room) {
           ${balloonSvg(still)}</svg>`) : nothing}
       </hcn-weather-bg>
       ${cond === "fog" ? html`<div class="fog"><i></i><i></i></div>` : nothing}`}
-    <div class="tint"></div>
+    ${tint ? html`<div class="tint"></div>` : nothing}
   </div>`;
 }
 
