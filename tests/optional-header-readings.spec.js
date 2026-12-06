@@ -5,6 +5,7 @@ test("None hides either header reading independently without changing the home a
   await page.waitForFunction(() => window.panel?.home);
   const header = page.locator(".title .temp");
   const popup = page.locator(".popup");
+  const reading = label => popup.locator("label.f").filter({ has: page.getByText(label, { exact: true }) }).locator("select");
   const save = () => popup.getByRole("button", { name: "Opslaan", exact: true }).click();
   const open = key => page.evaluate(key => window.panel.openPopup({ type: "page", key }), key);
 
@@ -12,20 +13,20 @@ test("None hides either header reading independently without changing the home a
   await expect(header).toContainText("luchtvochtigheid");
   const before = await header.textContent();
 
-  await page.evaluate(() => { window.panel.route = { path: "/living_room", prefix: "" }; });
+  await page.evaluate(() => { window.panel.route = { path: "/living-room", prefix: "" }; });
   await open("living_room");
-  await popup.getByLabel("Luchtvochtigheid", { exact: true }).selectOption({ label: "Geen" });
+  await reading("Luchtvochtigheid").selectOption({ label: "Geen" });
   await save();
   await expect(header).toContainText("binnen");
   await expect(header).not.toContainText("luchtvochtigheid");
   await open("living_room");
-  await expect(popup.getByLabel("Luchtvochtigheid", { exact: true })).toHaveValue("none");
+  await expect(reading("Luchtvochtigheid")).toHaveValue("none");
   await popup.getByRole("button", { name: "Annuleren", exact: true }).click();
 
   await page.evaluate(() => { window.panel.route = { path: "/", prefix: "" }; });
   await expect(header).toHaveText(before);
   await open("home");
-  const temperature = popup.getByLabel("Temperatuur", { exact: true });
+  const temperature = reading("Temperatuur");
   await temperature.selectOption({ label: "Geen" });
   await save();
   await expect(header).not.toContainText("binnen");
