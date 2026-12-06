@@ -61,9 +61,17 @@ export function mergeConfig(...layers) {
     setting forms only, never on the cards themselves), so it is clear what
     differs from Damian's version. Dutch keys, compared after translation; keep in step when a setting is added or upstreamed */
 const FORK_ONLY = ["Agenda in de meldingen", "Bij muziek: MilkDrop", "Kamericoon", "Kamerknoppen", "Knopgrootte", "Muziek visualiseren", "Nachts dimmen", "Persoonlijkheid", "Persoonlijkheid: taal", "Prestatiemodus", "Randen van de kaartenrij", "Situatie uit helper", "Startfoto volgt weer en tijd", "Startpagina volgt de situatie", "Voordeur", "Voorstellen uit gewoonten", "Weer op de startpagina", "Weer over de foto", "Weerinfo: UV-index", "Weerinfo: luchtkwaliteit", "Weerinfo: waarschuwingen", "Weerkaart", "Weerkaart: taal", "Weerkaart: tekst", "‘Ik ga weg’ zet het alarm aan", "Bediening", "Tegelgrootte", "’s Nachts", "Foto met licht aan", "Effecten", "Extra kopwaarden", "Weerinfo: pollen", "Nieuw in de mediatheek", "In de kamerbalk", "Mediatheek"];
-let forkSet = null, forkLang = null;
-const forkOnly = label => { const l = t("Weerkaart"); if (forkLang !== l) { forkLang = l; forkSet = new Set(FORK_ONLY.map(k => t(k))); } return typeof label === "string" && forkSet.has(label); };
-export const forkTag = label => forkOnly(label) ? html`<em class="fk" title=${t("alleen in deze fork, niet in de originele HaCasa")}>${t("Fork")}</em>` : nothing;
+/** fork settings already offered to the original as a pull request (still open): the label also gets a "PR #n" tag that
+    links to it; drop an entry once the PR is merged or closed */
+const UPSTREAM_PR = { "Foto met licht aan": 257, "Effecten": 257, "Prestatiemodus": 275 };
+let forkSet = null, forkPr = null, forkLang = null;
+const forkOnly = label => { const l = t("Weerkaart"); if (forkLang !== l) { forkLang = l; forkSet = new Set(FORK_ONLY.map(k => t(k))); forkPr = new Map(Object.entries(UPSTREAM_PR).map(([k, n]) => [t(k), n])); } return typeof label === "string" && forkSet.has(label); };
+export const forkTag = label => {
+  if (!forkOnly(label)) return nothing;
+  const pr = forkPr.get(label);
+  const tag = html`<em class="fk" title=${t("alleen in deze fork, niet in de originele HaCasa")}>${t("Fork")}</em>`;
+  return !pr ? tag : html`<span class="fks">${tag}<a class="fk pr" href=${`https://github.com/damianeickhoff/HaCasa/pull/${pr}`} target="_blank" rel="noopener" title=${t("als pull request voorgesteld aan de originele HaCasa, nog niet overgenomen")} @click=${e => e.stopPropagation()}>PR #${pr}</a></span>`;
+};
 export const field = (label, control, sub) => html`<label class="f"><span>${label}${forkTag(label)}${sub ? html`<small>${sub}</small>` : nothing}</span>${control}</label>`;
 export const text = (v, on, ph = "") => html`<input type="text" .value=${v ?? ""} placeholder=${ph} @change=${e => on(e.target.value || null)}>`;
 const number = (v, on) => html`<input type="number" .value=${v ?? ""} @change=${e => on(e.target.value === "" ? null : +e.target.value)}>`;
@@ -324,7 +332,9 @@ export function renderSettings(p) {
 }
 
 export const settingsStyles = `
-  em.fk{display:inline-block;vertical-align:2px;margin-left:8px;padding:2px 7px;border-radius:999px;font-style:normal;font-size:9px;font-weight:800;letter-spacing:1px;text-transform:uppercase;line-height:1.3;color:#1b1b1b;background:rgba(255,196,110,.9)}
+  .fk{display:inline-block;vertical-align:2px;margin-left:8px;padding:2px 7px;border-radius:999px;font-style:normal;font-size:9px;font-weight:800;letter-spacing:1px;text-transform:uppercase;line-height:1.3;color:#1b1b1b;background:rgba(255,196,110,.9)}
+  .fks{white-space:nowrap}
+  a.fk.pr{margin-left:4px;text-decoration:none;color:inherit;background:transparent;box-shadow:inset 0 0 0 1px rgba(255,196,110,.9)}
   .settings .sbody{display:grid;grid-template-columns:250px minmax(0,760px);gap:16px;align-items:start}
   .settings .tabs{display:flex;flex-direction:column;gap:4px;position:sticky;top:0}
   .settings .tabs button{display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;border-radius:var(--r-sm);background:var(--card);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font-size:14px;font-weight:700;line-height:1.25}
