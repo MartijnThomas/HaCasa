@@ -104,7 +104,7 @@ function plexFull(p) {
       PX.full = await Promise.all(libs.map(async l => {
         const id = `plex:${l.lib.media_content_id}`, recent = await plexRecent(p, ent, l);
         const all = await plexItems(p, (await browse(p, ent, "library", l.lib.media_content_id).catch(() => null))?.children), seen = new Set(recent.map(x => x.pid));
-        return { id, name: plexName(l, many), items: [...recent, ...all.filter(x => !seen.has(x.pid))] };
+        return { id, name: plexName(l, many), items: [...recent.map(x => ({ ...x, recent: true })), ...all.filter(x => !seen.has(x.pid))] };
       }));
       p._mlPage = null; p.requestUpdate();
     })().catch(() => {}).finally(() => { PX.fullBusy = false; });
@@ -116,7 +116,7 @@ function plexFull(p) {
 export function mediaCandidates(p) {
   const c = p._mlCache; if (c && c.states === p.hass.states) return c.list;
   const sensors = Object.values(p.hass.states).filter(s => s.entity_id.startsWith("sensor.") && s.attributes?.data)
-    .map(s => ({ id: s.entity_id, name: s.attributes.friendly_name || s.entity_id, items: mediaItems(s) })).filter(g => g.items.some(x => x.poster || x.fanart));
+    .map(s => ({ id: s.entity_id, name: s.attributes.friendly_name || s.entity_id, items: mediaItems(s).map(x => ({ ...x, recent: true })) })).filter(g => g.items.some(x => x.poster || x.fanart));
   const list = [...sensors, ...jellyGroups(p), ...plexGroups(p)];
   p._mlCache = { states: p.hass.states, list };
   return list;
@@ -217,11 +217,14 @@ function playOn(p, pl, x) {
 /** a source's name in the filter bar: when all come from one server ("Jellyfin · Filme", "Jellyfin · Videos"), without it */
 const shortName = (src, g) => { const pre = n => (n.match(/^(.+?) · /) || [])[1]; const p0 = pre(src[0].name);
   return p0 && src.every(x => pre(x.name) === p0) ? g.name.slice(p0.length + 3) : g.name; };
-// f.view: "all" (default), "unseen", "fav" or "src:<n>"; f.genre: one genre or none. A title is known by its Jellyfin id, else
+// f.view: "all" (default), "new", "unseen", "fav" or "src:<n>"; f.genre: one genre or none. A title is known by its Jellyfin id, else
 // title and year, so the tile and the page (which have different lists) point at the same one
 const keyOf = x => x.jid || x.pid || `${x.title}|${x.release || ""}`;
+// "new": added in the last NEW_DAYS days where the source says when (JellyHA), else what the source itself lists as new
+// (the Plex "Recently added" hub, a sensor's list)
+const NEW_DAYS = 30, isNew = x => x.added ? Date.now() - Date.parse(x.added) < NEW_DAYS * 864e5 : !!x.recent;
 const passes = (f, e) => { const v = f.view || "all";
-  return (v === "all" || (v === "unseen" && e.x.played === false) || (v === "fav" && e.x.fav) || v === `src:${e.gi}`) && (!f.genre || genresOf(e.x).includes(f.genre)); };
+  return (v === "all" || (v === "new" && isNew(e.x)) || (v === "unseen" && e.x.played === false) || (v === "fav" && e.x.fav) || v === `src:${e.gi}`) && (!f.genre || genresOf(e.x).includes(f.genre)); };
 function mlibSel(p) {
   const src = pageSources(p); if (!src.length) return null;
   const f = p._mlFilt || {}, all = src.flatMap((g, gi) => g.items.map((x, ii) => ({ gi, ii, x }))), list = all.filter(e => passes(f, e));
@@ -256,7 +259,7 @@ export function mlibRoom(p) {
   const gcount = new Map(); for (const e of all.filter(e => passes({ ...f, genre: null }, e))) for (const g of genresOf(e.x)) gcount.set(g, (gcount.get(g) || 0) + 1);
   const genres = [...gcount.keys()].sort((a, b) => gcount.get(b) - gcount.get(a) || a.localeCompare(b)); if (f.genre && !genres.includes(f.genre)) genres.unshift(f.genre);
   // a segmented bar like the other HaCasa pages (the chosen view white), the genre as a select pill next to it
-  const views = [["all", t("Alle titels")], ...(all.some(e => e.x.played === false) ? [["unseen", t("Ongezien")]] : []),
+  const views = [["all", t("Alle titels")], ...(all.some(e => isNew(e.x)) ? [["new", t("Nieuw")]] : []), ...(all.some(e => e.x.played === false) ? [["unseen", t("Ongezien")]] : []),
     ...(all.some(e => e.x.fav) ? [["fav", t("Favorieten")]] : []), ...(src.length > 1 ? src.map((g, i) => [`src:${i}`, shortName(src, g)]) : [])];
   const view = f.view || "all";
   const filters = views.length > 1 || genres.length ? html`<div class="mlfilt" @click=${stop}>
