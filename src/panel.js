@@ -20,7 +20,7 @@ import { renderPopup, moreItems } from "./popups.js";
 import { renderSettings, loadUserConfig, saveUserConfig, mergeConfig, diffConfig } from "./settings.js";
 import { renderPage, PAGES, PAGE_ALIAS, PAGE_URL, pageKey } from "./pages.js";
 import { nowPlaying } from "./nowplaying.js";
-import { mlibBg, mlibRoom } from "./medialib.js";
+import { mlibBg, mlibRoom, mlibReady } from "./medialib.js";
 import { subscribeNotifications, hourlyToday, idleScreen } from "./extras.js";
 import { fetchEvents, fetchHistory, nextEvent, applianceState, applianceEnd, tickerCalendars } from "./extras2.js";
 import { isHidden, pressDir, label, cardCfg, APPLIANCE_ACTIVE, applianceIcon, condHiddenBy, deviceHidden, anyIco, wxDays, wxQuip, wxSky } from "./cards.js";
@@ -858,6 +858,12 @@ class HacasaNova extends LitElement {
   roomButtons() { return this.config.navStyle === "buttons" && this.config.navMode !== "floors" && !matchMedia("(max-width:900px)").matches; }
   /** every room as its own button in the top row, between the title and the people, wrapping into more rows below it,
       so all rooms are always in sight (a wall panel: nobody has to know the bar scrolls); size S / M / L, icons optional */
+  /** fork: the Mediatheek as the last "room" in the room bar (Settings → Home page → New in the library → In the room bar;
+   *  on by default), only when there is a media source; null otherwise */
+  navMedia() {
+    if (this.config.media?.room === false || !mlibReady(this)) return null;
+    return { name: t("Mediatheek"), icon: "mdi:movie-open-outline", active: !this.settings && this.page === "mediatheek", go: () => { this.drawer = false; this.navFloor = null; this.goPath("__mediatheek__"); } };
+  }
   roomGrid(room, isPage) {
     if (!this.roomButtons()) return nothing;
     // label: "both" (icon + name, default), "name" or "icon" (the name as tooltip; a room without an icon keeps its name)
@@ -865,13 +871,16 @@ class HacasaNova extends LitElement {
     const btn = (ico, name, active, go, cls = "") => { const only = label === "icon" && ico;
       return html`<button class=${classMap({ pill: true, active, io: !!only, [cls]: !!cls })} title=${only ? name : nothing} aria-label=${name} @click=${go}>
         ${ico && label !== "name" ? html`<ha-icon icon=${ico}></ha-icon>` : nothing}${only ? nothing : html`<span>${name}</span>`}</button>`; };
+    const mv = this.navMedia();
     return html`<div class=${classMap({ links: true, roomgrid: true, [size]: true })}>${this.rooms.map(r => btn(r.icon, r.name, room?.id === r.id, () => this.go(r)))}
-      ${btn("mdi:dots-horizontal", t("Meer"), !!isPage, () => { this.drawer = false; this.openPopup({ type: "more" }); }, "more")}
+      ${mv ? btn(mv.icon, mv.name, mv.active, mv.go) : nothing}
+      ${btn("mdi:dots-horizontal", t("Meer"), !!isPage && !mv?.active, () => { this.drawer = false; this.openPopup({ type: "more" }); }, "more")}
       <button class=${classMap({ pill: true, srchb: true, active: !!this.searchOpen })} title=${t("Zoeken")} aria-label=${t("Zoeken")} @click=${() => { this.searchOpen = !this.searchOpen; if (!this.searchOpen) this.search = ""; }}><img class="ico" src=${icon("search")} alt=""></button></div>`;
   }
   renderLinks(room, isPage) {
     if (this.searchOpen && !this.drawer && !matchMedia("(max-width:900px)").matches) return html`<div class="links pill srch">${searchBar(this)}</div>`;
-    let more = html`<span class="sep"></span><a class=${classMap({ more: true, active: !!isPage })} @click=${() => { this.drawer = false; this.openPopup({ type: "more" }); }}>${t("Meer")}</a><a class=${classMap({ search: true, active: !!this.searchOpen })} title=${t("Zoeken")} @click=${() => { this.searchOpen = !this.searchOpen; if (!this.searchOpen) this.search = ""; }}><img class="ico" src=${icon("search")} alt=""></a>`;
+    const mv = this.navMedia();
+    let more = html`<span class="sep"></span><a class=${classMap({ more: true, active: !!isPage && !mv?.active })} @click=${() => { this.drawer = false; this.openPopup({ type: "more" }); }}>${t("Meer")}</a><a class=${classMap({ search: true, active: !!this.searchOpen })} title=${t("Zoeken")} @click=${() => { this.searchOpen = !this.searchOpen; if (!this.searchOpen) this.search = ""; }}><img class="ico" src=${icon("search")} alt=""></a>`;
     const groups = this.config.navMode === "floors" ? this.floorGroups : [];
     let homeLink = nothing;   // (the bar has its own home tab)
     if (this.drawer && this.config.phoneNav === "top" && matchMedia("(max-width:900px)").matches) {
@@ -886,10 +895,10 @@ class HacasaNova extends LitElement {
     }
     if (groups.length < 2 && this.roomButtons()) return this.roomGrid(room, isPage);   // rooms, More and search as buttons of their own, in the top row
     if (groups.length < 2) return html`<div class="links pill">${homeLink}
-      <div class="rl">${this.rooms.map(r => html`<a class=${classMap({ active: room?.id === r.id })} @click=${() => this.go(r)}>${r.name}</a>`)}
+      <div class="rl">${this.rooms.map(r => html`<a class=${classMap({ active: room?.id === r.id })} @click=${() => this.go(r)}>${r.name}</a>`)}${mv ? html`<a class=${classMap({ active: mv.active })} @click=${mv.go}>${mv.name}</a>` : nothing}
         <div class=${classMap({ fl: true, ovf: true, open: this.navFloor === "ovf" })} @mouseleave=${() => { if (this.navFloor === "ovf") this.navFloor = null; }}>
           <a @click=${() => { this.navFloor = this.navFloor === "ovf" ? null : "ovf"; }}><b class="cnt"></b><ha-icon icon="mdi:chevron-down"></ha-icon></a>
-          <div class="dd">${this.rooms.map(r => html`<a class=${classMap({ active: room?.id === r.id })} @click=${() => { this.navFloor = null; this.go(r); }}>${r.name}</a>`)}</div>
+          <div class="dd">${this.rooms.map(r => html`<a class=${classMap({ active: room?.id === r.id })} @click=${() => { this.navFloor = null; this.go(r); }}>${r.name}</a>`)}${mv ? html`<a class=${classMap({ active: mv.active })} @click=${mv.go}>${mv.name}</a>` : nothing}</div>
         </div></div>${more}</div>`;
     const all = this.drawer && this.config.navExpand;   // mobile menu: every floor open, headers are just headings
     return html`<div class=${classMap({ links: true, pill: true, floors: true, expanded: all })}>${homeLink}
@@ -897,7 +906,7 @@ class HacasaNova extends LitElement {
         return html`<div class=${classMap({ fl: true, open: all || this.navFloor === g.id })} @mouseleave=${() => { if (!this.drawer && this.navFloor === g.id) this.navFloor = null; }}>
           <a class=${classMap({ active: here })} @click=${() => { if (!all) this.navFloor = this.navFloor === g.id ? null : g.id; }}>${g.name}${here ? html`<small>${room.name}</small>` : nothing}${all ? nothing : html`<ha-icon icon="mdi:chevron-down"></ha-icon>`}</a>
           <div class="dd">${g.rooms.map(r => html`<a class=${classMap({ active: room?.id === r.id })} @click=${() => { this.navFloor = null; this.go(r); }}>${r.name}</a>`)}</div>
-        </div>`; })}${more}</div>`;
+        </div>`; })}${mv ? html`<div class="fl"><a class=${classMap({ active: mv.active })} @click=${mv.go}>${mv.name}</a></div>` : nothing}${more}</div>`;
   }
 
   /** the title ticker shows its next line by moving the "show" class, without re-rendering the whole panel every 4 s
