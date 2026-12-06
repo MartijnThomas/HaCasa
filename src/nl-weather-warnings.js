@@ -35,7 +35,7 @@ export function warningData(source, now = Date.now(), language = "en") {
       if (typeof name !== "string" || !name) { invalid = true; continue; }
       const end = timestamp(attributes[`warning_${index}_end`]);
       if (end && end.getTime() <= now) continue;
-      warnings.push({ name, level: Number(attributes[`warning_${index}_level`]) || 1, color: attributes[`warning_${index}_color`] || "#ffeb3b", start: timestamp(attributes[`warning_${index}_start`]), end, headline: attributes[`warning_${index}_headline`] || "", text: attributes[`warning_${index}_description`] || "" });
+      warnings.push({ name: name.charAt(0) + name.slice(1).toLowerCase(), level: Number(attributes[`warning_${index}_level`]) || 1, color: attributes[`warning_${index}_color`] || "#ffeb3b", start: timestamp(attributes[`warning_${index}_start`]), end, headline: attributes[`warning_${index}_headline`] || "", text: attributes[`warning_${index}_description`] || "" });
     }
     return { status: invalid ? "invalid" : "ok", warnings: warnings.sort((left, right) => right.level - left.level) };
   }

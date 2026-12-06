@@ -1,8 +1,9 @@
 // "Outside": the weather card for when the background photo already shows the weather and the block next to the greeting
 // says how it feels (config.wxAnim = "outside"). It holds what is worth knowing and shown nowhere else, the most pressing
-// first: an official warning (DWD), pollen while they fly, UV from 3, the air when it is poor; then today's high / low, the
-// wind and sunrise / sunset. The sensors are found by their integration (nl_weather, kleenex_pollenradar, openuv, an
-// "aqi" sensor); the settings can pick others.
+// first: an official warning (KNMI via NL Weather, else DWD), pollen while they fly (DWD Pollenflug and Kleenex Pollenradar,
+// whichever is installed, or both), UV from 3, the air when it is poor; then today's high / low, the wind and sunrise /
+// sunset. The sensors are found by their integration (nl_weather, dwd_weather_warnings, dwd_pollenflug,
+// kleenex_pollenradar, openuv, an "aqi" sensor); the settings can pick others. Kleenex and KNMI: thanks to MartijnThomas.
 import { html, nothing } from "lit";
 import { t, locale, timeOpts } from "./i18n.js";
 import { num, unavailable } from "./util.js";
@@ -23,10 +24,11 @@ const byPlatform = (p, platform, tk) => reg(p).find(e => e.platform === platform
 export function outsideSources(p) {
   const c = p.config || {}, hass = p.hass;
   const warn = warningSource(hass.states, hass.entities, c.outWarn, p.home?.weather?.entity_id);
-  const pollen = pollenSources(hass.states, hass.entities, c.outPollenNative);
+  const pollen = c.outPollen?.length ? c.outPollen : reg(p).filter(e => e.platform === "dwd_pollenflug" && hass.states[e.entity_id]).map(e => e.entity_id);
+  const kleenex = pollenSources(hass.states, hass.entities, c.outPollenNative);
   const uv = c.outUv || byPlatform(p, "openuv", "current_uv_index") || null;
   const aqi = c.outAqi || Object.keys(hass.states).filter(id => id.startsWith("sensor.") && hass.states[id].attributes.device_class === "aqi").sort((a, b) => /u_?s_/.test(b) - /u_?s_/.test(a))[0] || null;
-  return { warn, pollen, uv, aqi };
+  return { warn, pollen, kleenex, uv, aqi };
 }
 
 /** the active warnings of a DWD-style sensor: [{ name, level, color, start, end, headline, text }], the worst first */
@@ -34,11 +36,19 @@ export function warnings(s) {
   return warningData(s, Date.now(), locale()).warnings;
 }
 const warningFailed = (p, src) => src.warn && warningData(st(p, src.warn), Date.now(), locale()).status !== "ok";
-/** the pollen kinds flying today or tomorrow: [{ name, today, tomorrow }], the strongest first */
+/** DWD Pollenflug: the kinds flying today or tomorrow: [{ name, today, tomorrow }], the strongest first */
 export function pollenToday(p, src) {
-  const states = kleenexStates(src.pollen.map(id => st(p, id)), p.hass.states, p.hass.entities, new Date(), p.hass.config?.time_zone);
-  const cards = pollenCards(states, locale());
-  return cards.length || !src.pollen.length ? cards : [{ name: t("Pollen"), today: null, tomorrow: null, details: [] }];
+  return src.pollen.map(id => st(p, id)).filter(ok).map(s => ({ name: s.attributes.friendly_name || s.entity_id, today: num(s.state) ?? 0, tomorrow: num(s.attributes.state_tomorrow) ?? 0 }))
+    .filter(x => x.today > 0 || x.tomorrow > 0).sort((x, y) => y.today - x.today || y.tomorrow - x.tomorrow);
+}
+/** Kleenex Pollenradar: one card per group (trees, grasses, weeds) with the elevated species as details:
+ *  [{ name, group, today, tomorrow, details: [...] }]; a placeholder card while its sensors have no data */
+export function kleenexPollen(p, src) {
+  if (!src.kleenex.length) return [];
+  const states = kleenexStates(src.kleenex.map(id => st(p, id)), p.hass.states, p.hass.entities, new Date(), p.hass.config?.time_zone);
+  const names = { trees: t("Bomen"), grass: t("Grassen"), weeds: t("Kruiden") };
+  const cards = pollenCards(states, locale()).map(c => ({ ...c, name: names[c.group] || c.name }));
+  return cards.length ? cards : [{ name: t("Pollen"), today: null, tomorrow: null, details: [] }];
 }
 /** UV and air quality as numbers (null when unknown); UV falls back to the weather's own index */
 export function uvAqi(p, src, w) {
@@ -55,7 +65,7 @@ export const AQI_WORD = v => v > 150 ? t("ongezond") : v > 100 ? t("bedenkelijk"
 function facts(p, w, src) {
   const out = [], hass = p.hass, a = w?.attributes || {};
   // pollen: the strongest kind flying today
-  const pol = pollenToday(p, src).flatMap(card => [card, ...card.details]).filter(row => row.today != null).sort((left, right) => right.today - left.today)[0];
+  const pol = [...pollenToday(p, src), ...kleenexPollen(p, src).flatMap(card => [card, ...card.details])].filter(row => row.today != null).sort((left, right) => right.today - left.today)[0];
   if (pol && pol.today > 0) out.push({ k: "pollen", icon: "mdi:flower-pollen-outline", label: t("Pollen"), value: `${pol.name} · ${POLLEN_WORD(pol.today)}`, hot: pol.today >= 1.5 });
   const uvs = st(p, src.uv), uv = ok(uvs) ? num(uvs.state) : num(a.uv_index);
   if (uv != null && uv >= 3) out.push({ k: "uv", icon: "mdi:sun-wireless-outline", label: "UV", value: `${Math.round(uv)} · ${UV_WORD(uv)}`, hot: uv >= 6 });

@@ -1,8 +1,7 @@
 # Kleenex pollen in Weather info
 
-HaCasa reads pollen exclusively from the installed Kleenex Pollen Radar
-integration. No other pollen provider, fixed species catalogue, concentration
-threshold table or manually imported pollen sensor list is used.
+HaCasa shows grouped pollen forecasts from Kleenex Pollen Radar and pollen readings
+from DWD-Pollenflug when those integrations are installed.
 
 ## Sources
 
@@ -18,8 +17,8 @@ never combining locations. Choose another device's Trees sensor under
 **Settings → General → Weather info: pollen**. The optional `outPollenNative`
 setting stores that selection; no manual configuration is otherwise required.
 A deleted selection stays unknown until cleared or changed in settings.
-Only native Kleenex sources are accepted. Previous imported pollen lists are
-not read. Missing Kleenex data never causes a switch to another pollen provider.
+The Kleenex selector accepts native Kleenex sources. DWD-Pollenflug sensors
+are detected independently and appear as a list in the same weather popup.
 
 ## Display and conversion
 
@@ -33,7 +32,7 @@ not read. Missing Kleenex data never causes a switch to another pollen provider.
   A stale date sensor makes today's value unknown. Missing/unknown/unavailable
   data is a dash, not a fabricated low value. With only a group level sensor,
   show its current classification without inventing details or a forecast.
-- All weather figure cards have a fixed 96px height. The summary is left of a
+- When Kleenex cards are displayed, the weather figure grid uses 96px rows. The summary is left of a
   vertical divider, with elevated details on the right. Long lists scroll
   internally using touch, mouse or keyboard; long names use ellipsis with a
   full-name tooltip and accessible text.

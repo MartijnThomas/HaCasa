@@ -11,7 +11,7 @@ import { liveTick } from "./cards2.js";
 import { energyFlow } from "./cards2.js";
 import { calendarBody, whenText } from "./calendar.js";
 import { sky, wxIcon, feelsLike, precipUnit, precipText, nightAt, nightCond } from "./sky.js";
-import { outsideSources, warnBlock, pollenToday, uvAqi, POLLEN_WORD, UV_WORD, AQI_WORD } from "./outside.js";
+import { outsideSources, warnBlock, pollenToday, kleenexPollen, uvAqi, POLLEN_WORD, UV_WORD, AQI_WORD } from "./outside.js";
 
 const hm = d => new Date(d).toLocaleTimeString(locale(), timeOpts());
 /** colour weather glyphs for the popup (the cards keep the thin-line icons) */
@@ -72,7 +72,7 @@ export function weatherPopup(p, pop, ui) {
   const bearing = b => typeof b === "number" ? [t("N"), t("NO"), t("O"), t("ZO"), t("Z"), t("ZW"), t("W"), t("NW")][Math.round(b / 45) % 8] : b;
   const sun = home.sun, feels = feelsLike(a);
   // what the "Outside" card shows, in full: the warnings on top, pollen below the week, UV and air quality among the figures
-  const src = outsideSources(p), pollen = pollenToday(p, src), { uv, aqi } = uvAqi(p, src, w), gust = num(a.wind_gust_speed);
+  const src = outsideSources(p), pollen = pollenToday(p, src), kpollen = kleenexPollen(p, src), { uv, aqi } = uvAqi(p, src, w), gust = num(a.wind_gust_speed);
   const kpis = [
     feels != null ? { k: "feels", v: Math.round(feels) + "°", u: "", n: t("Voelt als") } : null,
     a.wind_speed != null ? { k: "wind", v: Math.round(a.wind_speed), u: `${a.wind_speed_unit || t("km/u")}${a.wind_bearing != null ? " " + bearing(a.wind_bearing) : ""}`, n: gust != null && gust > num(a.wind_speed) + 4 ? `${t("Wind")} · ${t("vlagen {n}", { n: Math.round(gust) })}` : t("Wind") } : null,
@@ -98,8 +98,10 @@ export function weatherPopup(p, pop, ui) {
       <div class="wk" data-sec="week">${dfc.map(f => { const d = new Date(f.datetime), isT = d.toDateString() === todayKey, l = num(f.templow), h = num(f.temperature);
         return html`<div class=${classMap({ wd: true, today: isT })}><span>${isT ? t("Vandaag") : d.toLocaleDateString(locale(), { weekday: "short" }).replace(".", "")}</span>${wxIcon(f.condition, 22)}<span class="lo">${l != null ? Math.round(l) + "°" : ""}</span><div class="range"><i style=${`left:${((l ?? h) - lo) / span * 100}%;width:${Math.max(4, ((h ?? l) - (l ?? h)) / span * 100)}%`}></i></div><span class="hi">${h != null ? Math.round(h) + "°" : ""}</span><em>${prob(f)}</em></div>`; })}</div>` : nothing}
     ${!hourly.length && !dfc.length ? html`<div class="sub">${pop.loading ? t("Laden…") : t("Geen verwachting beschikbaar")}</div>` : nothing}
-    ${kpis.length || pollen.length ? html`<div class="wkpi">${kpis.map(k => html`<div data-sec=${`kpi-${k.k}`}><b>${k.v}<small>${k.u}</small></b><span>${k.n}</span></div>`)}
-      ${pollen.map((card, index) => html`<div class="pollen-card" data-sec=${index === 0 ? "pollen" : `pollen-${index}`}>
+    ${pollen.length ? html`<div class="prow"><span>${t("Pollen")}</span><b>${t("vandaag")} · ${t("morgen")}</b></div>
+      <div class="pollen" data-sec="pollen">${pollen.map(x => html`<span>${x.name}</span><b class=${x.today >= 1.5 ? "hot" : ""}>${x.today > 0 ? POLLEN_WORD(x.today) : "–"}</b><em>${x.tomorrow > 0 ? POLLEN_WORD(x.tomorrow) : "–"}</em>`)}</div>` : nothing}
+    ${kpis.length || kpollen.length ? html`<div class=${kpollen.length ? "wkpi kc" : "wkpi"}>${kpis.map(k => html`<div data-sec=${`kpi-${k.k}`}><b>${k.v}<small>${k.u}</small></b><span>${k.n}</span></div>`)}
+      ${kpollen.map((card, index) => html`<div class="pollen-card" data-sec=${index === 0 && !pollen.length ? "pollen" : `pollen-k${index}`}>
         <div class="pollen-summary"><b class=${card.today >= 1.5 ? "hot" : ""}>${POLLEN_WORD(card.today)}</b><span class="pollen-title">${t("Pollen")} · ${card.name}</span>
           <p class="pollen-forecast">${t("morgen")}: <em class=${card.tomorrow >= 1.5 ? "hot" : ""}>${POLLEN_WORD(card.tomorrow)}</em></p>
         </div>
@@ -250,7 +252,8 @@ export const popup2Styles = `
   .popup .wd .range{height:5px;border-radius:3px;background:rgba(255,255,255,.12);position:relative}
   .popup .wd .range i{position:absolute;top:0;height:100%;border-radius:3px;background:linear-gradient(90deg,#7db8ff,#f2b63a)}
   .popup .wd em{font-style:normal;font-size:10px;color:#9cc7ff;text-align:right}
-  .popup .wkpi{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:96px;gap:4px;margin-top:14px}
+  .popup .wkpi{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:14px}
+  .popup .wkpi.kc{grid-auto-rows:96px}   /* with Kleenex pollen cards: every tile one height, the species scroll inside */
   .popup .wkpi>div{box-sizing:border-box;padding:10px 12px;border-radius:var(--r-sm);background:rgba(255,255,255,.08);border:1px solid var(--line);min-width:0;min-height:0}
   .popup .pollen-card{display:flex;gap:8px;overflow:hidden}
   .popup .pollen-summary{flex:1;min-width:0;overflow:hidden}
