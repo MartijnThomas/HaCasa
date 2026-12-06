@@ -2,6 +2,7 @@
 // keepCase: room names inside a sentence keep their capital ("Bewegung in Küche"), as German nouns do.
 export const meta = { name: "Deutsch", locale: "de-DE", keepCase: true };
 export default {
+  "Kleur van het dagdeel": "Färbung nach Tageszeit", "'s ochtends rozig, 's avonds blauw-oranje, 's nachts donkerblauw over de foto; bij een fotoserie met eigen ochtend-, avond- en nachtfoto's vanzelf uit, die tonen dat licht al": "morgens rosig, abends blau-orange, nachts dunkelblau über dem Foto; bei einer Fotoserie mit eigenen Morgen-, Abend- und Nachtfotos automatisch aus, die zeigen dieses Licht schon",
   "Tik op iets om het uit deze kaart te laten of terug te halen.": "Tippe auf einen Eintrag, um ihn aus dieser Karte zu nehmen oder zurückzuholen.",
   "alleen in deze fork, niet in de originele HaCasa": "nur in diesem Fork, nicht im Original-HaCasa",
   "Fork": "Fork",

@@ -1,6 +1,7 @@
 // English. Keys are the Dutch text used in the source; see src/i18n.js for how to add a language.
 export const meta = { name: "English", locale: "en-GB" };
 export default {
+  "Kleur van het dagdeel": "Time-of-day tint", "'s ochtends rozig, 's avonds blauw-oranje, 's nachts donkerblauw over de foto; bij een fotoserie met eigen ochtend-, avond- en nachtfoto's vanzelf uit, die tonen dat licht al": "rosy at dawn, blue and orange at dusk, deep blue at night over the photo; off by itself with a photo series that has its own dawn, dusk and night photos, they already show that light",
   "Geef elke knop een naam en kies een icoon en entiteit. Tik na het opslaan op de knop om de actie uit te voeren.": "Name each button and choose an icon and entity. After saving, tap a button to run its action.",
   "Knoppen in het voorbeeld voeren geen acties uit.": "Preview buttons do not run actions.",
   "Laat Actie leeg voor de standaardactie: een lamp of schakelaar schakelen, een script starten of een automatisering uitvoeren.": "Leave Action blank to use the default: toggle a light or switch, start a script, or run an automation.",
