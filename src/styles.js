@@ -260,6 +260,7 @@ export const styles = css`
   /* desktop: the cards are zoomed (--cz) and a zoomed element measures its fixed background in zoomed px, so the photo's place on the screen is divided by the zoom, or the bitmap drifts away from the photo */
   @media (min-width:901px){ :host(.perf:not(.in-card)) .strip .card:not(.appart):not(.art){background-position:0 0,calc(var(--bgx,0px) / var(--cz,1)) calc(var(--bgy,0px) / var(--cz,1));background-size:auto,calc(var(--bgw) / var(--cz,1)) calc(var(--bgh) / var(--cz,1))} }
   :host(.perf) .strip .card.on{--hcn-tint:var(--card-on)}
+  :host(.perf) .strip .card.tinted{--hcn-tint:var(--tintc)}   /* a lit card's colour (cards.js lightTint) over the bitmap */
   :host(.perf) .strip .card.unavailable,:host(.perf) .strip .card.add{--hcn-tint:rgba(255,255,255,.04)}
   /* no transform on these cards: Firefox drops a fixed background to "scroll" on a transformed element, so the bitmap
      would jump. Entrance by opacity only, hover lift by top, no press shrink; same timing as the original */
@@ -411,6 +412,7 @@ export const styles = css`
   .card .apbar i{display:block;height:100%;background:rgba(255,255,255,.85);transition:width .6s var(--ease)}
   .card.appart{background:linear-gradient(135deg,color-mix(in srgb,var(--app,#8a8f96) 70%,#1c1c1c) 0%,color-mix(in srgb,var(--app,#8a8f96) 30%,#1c1c1c) 100%)}
   /* light colour tint */
+  .card.card.tinted{background:var(--tint)}   /* the light's colour (cards.js), over the card's live blur */
   .card.tinted .slider{background:rgba(255,255,255,.9)}
   /* vertical brightness / speed / position bar: full card height, fills from the bottom, value in the corner */
   .card.vs{padding-right:calc(var(--cp) + 26px)}
