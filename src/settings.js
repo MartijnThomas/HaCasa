@@ -89,13 +89,13 @@ export const ofDomains = (hass, doms) => {
  *  "not saved" check instead of twice per render */
 const _stripped = new WeakMap();
 const stripped = o => { if (!o || typeof o !== "object") return JSON.stringify(o); let v = _stripped.get(o); if (v === undefined) { v = JSON.stringify(o, (k, x) => x === undefined ? undefined : x); _stripped.set(o, v); } return v; };
-export const select = (hass, dom, v, on, { empty = t("automatisch"), filter = null, resetOnChange = false } = {}) => {
+export const select = (hass, dom, v, on, { empty = t("automatisch"), filter = null, resetOnChange = false, none = false } = {}) => {
   const all = ofDomains(hass, dom), opts = filter ? all.filter(filter) : all;
   return html`<select @change=${e => {
     const value = e.currentTarget.value || null;
     if (resetOnChange) e.currentTarget.value = "";
     on(value);
-  }}><option value="">${empty}</option>${opts.map(s => html`<option value=${s.entity_id} ?selected=${s.entity_id === v}>${s.attributes.friendly_name || s.entity_id}</option>`)}</select>`;
+  }}><option value="" ?selected=${!v}>${empty}</option>${none ? html`<option value="none" ?selected=${v === "none"}>${t("Geen")}</option>` : nothing}${opts.map(s => html`<option value=${s.entity_id} ?selected=${s.entity_id === v}>${s.attributes.friendly_name || s.entity_id}</option>`)}</select>`;
 };
 export const selectDoms = (hass, doms, v, on, empty = t("kies")) => {
   const opts = ofDomains(hass, doms);
@@ -237,8 +237,8 @@ export function renderSettings(p) {
     startpagina: html`
       ${sec(t("Aandacht"), "", attentionSettings(p, d.home, rules => setHome("attention", rules), value => setHome("lowBattery", value)))}
       ${sec(t("Kop"), "", html`
-        ${field(t("Temperatuur"), select(hass, "sensor", d.home?.temperature, v => setHome("temperature", v), { empty: t("gemiddelde van de kamers"), filter: s => s.attributes.device_class === "temperature" }))}
-        ${field(t("Luchtvochtigheid"), select(hass, "sensor", d.home?.humidity, v => setHome("humidity", v), { empty: t("gemiddelde van de kamers"), filter: s => s.attributes.device_class === "humidity" }))}
+        ${field(t("Temperatuur"), select(hass, "sensor", d.home?.temperature, v => setHome("temperature", v), { none: true, empty: t("gemiddelde van de kamers"), filter: s => s.attributes.device_class === "temperature" }))}
+        ${field(t("Luchtvochtigheid"), select(hass, "sensor", d.home?.humidity, v => setHome("humidity", v), { none: true, empty: t("gemiddelde van de kamers"), filter: s => s.attributes.device_class === "humidity" }))}
         ${headerSensorFields(p, d.home?.headerSensors, sensors => setHome("headerSensors", sensors))}`)}
       ${sec(t("Zwevende mediaspeler"), t("op telefoons een nu-speelt-balk boven de navigatie; tik erop voor de bediening"), html`
         ${field(t("Tonen"), check(!!d.home?.nowPlaying?.on, v => setNp("on", v || undefined)))}
