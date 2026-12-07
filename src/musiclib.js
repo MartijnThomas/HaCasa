@@ -87,10 +87,13 @@ function queueList(p) {
   if (!QU.busy && (QU.key !== key || Date.now() - QU.at > 300000)) {   // own changes reset QU.at; changes made elsewhere show within 5 min
     if (QU.key.split("|")[0] !== np.id) QU.items = null;
     QU.busy = true; QU.key = key; QU.at = Date.now();
-    p.hass.callWS({ type: "call_service", domain: "mass_queue", service: "get_queue_items", service_data: { entity: np.id, limit_before: 5, limit_after: 54 }, return_response: true })
+    // a call can get lost (the connection to Home Assistant drops while it runs): give up after 15 s and ask again later
+    Promise.race([p.hass.callWS({ type: "call_service", domain: "mass_queue", service: "get_queue_items", service_data: { entity: np.id, limit_before: 5, limit_after: 54 }, return_response: true }),
+      new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 15000))])
       .then(r => { QU.items = ((r?.response || {})[np.id] || []).map(k => ({ uri: k.media_content_id, type: "track", name: k.media_title || "", artist: k.media_artist || "", album: k.media_album_name || "",
-        img: okImg(k.media_image), fav: !!k.favorite, qid: k.queue_item_id, play: true })).filter(y => y.qid && y.uri); return queueCovers(p, np); })
-      .catch(() => { QU.items = QU.items || []; }).finally(() => { QU.busy = false; p.requestUpdate(); });
+        img: okImg(k.media_image), fav: !!k.favorite, qid: k.queue_item_id, play: true })).filter(y => y.qid && y.uri); queueCovers(p, np); })   // the covers come in on their own
+      .catch(() => { if (!QU.items) QU.at = Date.now() - 300000 + 10000; QU.items = QU.items || null; })   // nothing yet: try again in 10 s
+      .finally(() => { QU.busy = false; p.requestUpdate(); });
   }
   return QU.items;
 }
@@ -271,6 +274,13 @@ function play(p, x, enqueue = "play") {
 const SKEY = "hcn:mu";
 const st = p => { if (!p._mu) { try { p._mu = JSON.parse(sessionStorage.getItem(SKEY) || "null"); } catch {} p._mu = p._mu || { view: "queue" }; } return p._mu; };
 const set = (p, o) => { p._muAt = Date.now(); p._muEnter = 0; p._mu = { ...st(p), ...o }; try { sessionStorage.setItem(SKEY, JSON.stringify(p._mu)); } catch {} p.requestUpdate(); };
+/* opening an album, playlist or artist is one step deeper; from an opened one (an artist's album) the one before is kept,
+   so "back" goes one step up (the artist), not straight to the view */
+function openIt(p, y) { const s = st(p); set(p, { open: y.uri, openItem: y, sel: null, back: s.open && s.openItem ? [...(s.back || []), { open: s.open, openItem: s.openItem }] : [] }); }
+function goBack(p) {
+  const s = st(p), b = [...(s.back || [])], prev = b.pop();
+  set(p, prev ? { open: prev.open, openItem: prev.openItem, sel: s.open, back: b } : { open: null, openItem: null, sel: s.openItem?.uri || null, back: [] });
+}
 function current(p) {
   const s = st(p), np = nowPlaying(p);
   if (s.view === "queue" && !s.q && !s.open && np && queueId(p)) {   // the queue: its own head on the right, the one playing picked
@@ -455,15 +465,18 @@ const DKEY = "hcn:muSide";
 const sideCover = () => { try { return localStorage.getItem(DKEY) === "cover"; } catch { return false; } };
 function detail(p, { list, openItem, sel, np }) {
   const head = openItem && openItem.type !== "artist" ? openItem : sel; if (!head) return nothing;
-  const ph = phone(), big = ph || sideCover(), opened = head === openItem, rows = big ? null : opened ? list : canOpen(head) ? children(p, head) : null;
+  const ph = phone(), big = ph || sideCover(), opened = head === openItem;
+  const inside = !!st(p).open && !!openItem && openItem.type !== "queue";   // in an opened album, playlist or artist (one step deeper)
+  if (ph && tall() && !inside && !st(p).sel) return nothing;   // phone upright: the panel only for what was tapped (or an opened album)
+  const rows = big ? null : opened ? list : canOpen(head) ? children(p, head) : null;
   const tog = html`<button class="dtog" title=${big ? t("Lijst tonen") : t("Hoes tonen")} @click=${ev => { ev.stopPropagation(); try { localStorage.setItem(DKEY, big ? "list" : "cover"); } catch {} QU.shown = ""; p.requestUpdate(); }}><ha-icon icon=${big ? "mdi:format-list-bulleted" : "mdi:image-outline"}></ha-icon></button>`;
-  const pickRow = y => opened ? set(p, { sel: y.uri === sel?.uri ? null : y.uri }) : y.type === "track" ? set(p, { open: head.uri, openItem: head, sel: y.uri }) : set(p, { open: y.uri, openItem: y, sel: null });
+  const pickRow = y => opened ? set(p, { sel: y.uri === sel?.uri ? null : y.uri }) : y.type === "track" ? set(p, { open: head.uri, openItem: head, sel: y.uri, back: [] }) : openIt(p, y);
   const total = (rows || []).reduce((a, y) => a + (y.dur || 0), 0);
   const meta = [head.type === "queue" ? "" : t(KIND[head.type] || "Nummer"), head.artist, head.year, rows?.length && head.type !== "artist" ? t("{n} nummers", { n: rows.length }) : "", total ? hm(total) : head.dur ? mmss(head.dur) : ""].filter(Boolean).join(" · ");
   const stop = ev => ev.stopPropagation();
   const acts = head.type === "queue" ? nothing : html`<div class="dact">${itemActs(p, head, { withPlay: true })}
-      ${opened ? html`<button title=${t("Terug")} @click=${ev => { stop(ev); set(p, { open: null, openItem: null, sel: openItem.uri }); }}><ha-icon icon="mdi:arrow-left"></ha-icon></button>`
-        : canOpen(head) ? html`<button title=${head.type === "artist" ? t("Albums") : t("Nummers")} @click=${ev => { stop(ev); set(p, { open: head.uri, openItem: head, sel: null }); }}><ha-icon icon="mdi:arrow-expand-down"></ha-icon></button>` : nothing}</div>`;
+      ${inside && ph ? nothing : opened ? html`<button title=${t("Terug")} @click=${ev => { stop(ev); goBack(p); }}><ha-icon icon="mdi:arrow-left"></ha-icon></button>`
+        : canOpen(head) ? html`<button title=${head.type === "artist" ? t("Albums") : t("Nummers")} @click=${ev => { stop(ev); openIt(p, head); }}><ha-icon icon="mdi:arrow-expand-down"></ha-icon></button>` : nothing}</div>`;
   if (big) {   // the item the card strip picked: in the queue the picked track (else the one playing), in an opened list the picked track
     const q = head.type === "queue", pick = st(p).sel;
     const y = q ? (pick && (list || []).find(x => x.uri === pick)) || (list || []).find(x => isNow(np, x)) || null : opened && sel && sel !== openItem ? sel : head;
@@ -471,7 +484,8 @@ function detail(p, { list, openItem, sel, np }) {
     const sub = y && y !== head ? [y.artist, y.album].filter(Boolean).join(" · ") : q ? [np?.artist, np?.albumName].filter(Boolean).join(" · ") : meta;
     const ba = !y ? nothing : q ? html`<div class="dact">${queueActs(p, y, isNow(np, y))}</div>` : y === head ? acts : html`<div class="dact">${itemActs(p, y, { withPlay: true, list: head.type === "playlist" ? head : null })}</div>`;
     if (ph) return html`<aside class="muside mudet mucomp" @click=${stop} @wheel=${stop} @pointerdown=${stop}>   <!-- phone: one line and its buttons, the strip below is the list -->
-      <div class="dhd">${thumb(y ? { ...y, img: img || y.img } : { ...head, img, name })}<div class="dti"><b>${name}</b><small>${sub}</small></div>${y ? favBtn(p, y) : nothing}</div>
+      <div class="dhd">${inside ? html`<button class="dbk" title=${t("Terug")} @click=${ev => { stop(ev); goBack(p); }}><ha-icon icon="mdi:chevron-left"></ha-icon></button>` : nothing}${thumb(y ? { ...y, img: img || y.img } : { ...head, img, name })}<div class="dti"><b>${name}</b><small>${sub}</small></div>${y ? favBtn(p, y) : nothing}
+        ${st(p).sel ? html`<button class="dx" title=${t("Sluiten")} @click=${ev => { stop(ev); set(p, { sel: null }); }}><ha-icon icon="mdi:close"></ha-icon></button>` : nothing}</div>
       ${ba}
     </aside>`;
     return html`<aside class="muside mudet mubig" @click=${stop} @wheel=${stop} @pointerdown=${stop}>
@@ -505,6 +519,7 @@ function player(p, np, where) {
     <h1>${t("Muziek")}</h1><div class="sub">${t("Er speelt niets: kies hieronder een album, playlist of zender")}</div>`;
   const id = np.id, len = String(np.name).length, btn = (icon, svc, tip, cls = "") => html`<button class=${cls} title=${tip} @click=${ev => { ev.stopPropagation(); p.call("media_player", svc, { entity_id: id }); }}><ha-icon icon=${icon}></ha-icon></button>`;
   return html`<div class="temp"><span>${t("Muziek")}</span><i class="dt"></i><span>${np.playing ? t("Speelt nu") : t("Gepauzeerd")}</span><i class="dt"></i><span>${target(p)?.name || ""}</span></div>
+    ${keyed(nowImg(p, np) || "none", html`<i class=${classMap({ npc: true, muph: !nowImg(p, np) || BAD.has(nowImg(p, np)) })} style=${nowImg(p, np) && !BAD.has(nowImg(p, np)) ? `background-image:url("${nowImg(p, np)}")` : `--h:${hue(np.name)}`}></i>`)}
     <h1 class=${classMap({ long: len > 24, xlong: len > 44, muq: !!queueId(p) })} title=${queueId(p) ? t("Wachtrij tonen") : ""} @click=${ev => { if (!queueId(p)) return; ev.stopPropagation(); set(p, { view: "queue", q: null, open: null, openItem: null, sel: null }); }}>${np.name}</h1>
     <div class="sub">${[np.artist, np.albumName].filter(Boolean).join(" · ")}</div>
     <div class="muplay" @click=${ev => ev.stopPropagation()}>
@@ -520,7 +535,7 @@ function player(p, np, where) {
    big in the middle, its neighbours turned away to both sides. Wheel, swipe or a tap on a neighbour turns it (and picks
    that item, so title, background and track list follow); a tap on the middle one plays it, holding opens it. Only the
    covers around the middle are drawn; in the performance mode they stay flat, without the turn and the reflection */
-const VKEY = "hcn:muView", phone = () => matchMedia("(max-width:900px)").matches;
+const VKEY = "hcn:muView", phone = () => matchMedia("(max-width:900px)").matches, tall = () => matchMedia("(orientation:portrait)").matches;
 const carMode = () => { try { return localStorage.getItem(VKEY) === "car"; } catch { return false; } };
 const CAR = { acc: 0, at: 0, x: null, moved: false };
 const viewToggle = p => phone() ? nothing : html`<div class="seg pseg muvm"><button class=${carMode() ? "" : "on"} title=${t("Kaarten")} @click=${() => { try { localStorage.setItem(VKEY, "cards"); } catch {} p.requestUpdate(); }}><ha-icon icon="mdi:view-column-outline"></ha-icon></button><button class=${carMode() ? "on" : ""} title=${t("Carrousel")} @click=${() => { try { localStorage.setItem(VKEY, "car"); } catch {} p.requestUpdate(); }}><ha-icon icon="mdi:view-carousel-outline"></ha-icon></button></div>`;
@@ -536,7 +551,7 @@ function carousel(p, list, sel, np) {
   return html`<div class=${classMap({ mucar: true, flat })} @wheel=${wheel} @pointerdown=${down} @pointerup=${up} @pointercancel=${() => { CAR.x = null; }} @click=${ev => ev.stopPropagation()}>
     ${repeat(shown, o => o.y.qid || o.y.uri, ({ y, k }) => { const d = k - idx, a = Math.abs(d), sg = Math.sign(d), now = isNow(np, y);
       const x = d === 0 ? 0 : sg * (0.66 + (a - 1) * 0.3), tf = `translateX(calc(-50% + ${x} * var(--cv))) ${flat || !d ? "" : `rotateY(${-sg * 52}deg)`} scale(${d ? 0.8 : 1})`;
-      const attrs = d === 0 ? pressDir(p, { tap: () => { if (!CAR.moved && canOpen(y)) set(p, { open: y.uri, openItem: y, sel: null }); }, hold: () => play(p, y) }) : nothing;
+      const attrs = d === 0 ? pressDir(p, { tap: () => { if (!CAR.moved && canOpen(y)) openIt(p, y); }, hold: () => play(p, y) }) : nothing;
       return html`<div class=${classMap({ mucv: true, mid: d === 0, munow: now, logo: y.type === "radio" })} style=${`transform:${tf};z-index:${20 - a};opacity:${a >= R ? 0 : 1}`}
         @click=${d ? () => { if (!CAR.moved) go(k); } : null} ${attrs}>
         <div class="art">${cover(p, y)}</div>
@@ -582,6 +597,8 @@ export function muRoom(p) {
     ${filters}
   </div>${detail(p, { list, openItem, sel, np })}</section>`;
   const CAP = 80, shown = (list || []).slice(0, CAP);
+  const lk = [vk, s.open || "", s.q || ""].join("|");   // another view, list or search: its list starts at the top (the queue at the one playing)
+  if (p._muLk !== lk) { p._muLk = lk; if (vk === "queue") QU.shown = ""; else p.updateComplete.then(() => { const strip = p.shadowRoot?.querySelector(".strip"); if (strip) { strip.scrollTop = 0; strip.scrollLeft = 0; } }); }
   if (vk === "queue" && list?.length && QU.shown !== QU.key) { QU.shown = QU.key;   // bring the one playing into view, right and below
     p.updateComplete.then(() => requestAnimationFrame(() => { const r = p.shadowRoot; if (!r) return;
       const row = r.querySelector(".mudet .murow.now"), box = row?.closest(".murows");
@@ -591,7 +608,12 @@ export function muRoom(p) {
         if (phone()) { const go = () => { const a2 = card.getBoundingClientRect(), b2 = strip.getBoundingClientRect(); strip.scrollTop = Math.max(0, strip.scrollTop + a2.top - b2.top - 4); };   // the phone's strip is a grid that scrolls down
           go(); setTimeout(go, 400); }   // again once the title above has its final height (the picked item's line comes in late)
         else strip.scrollLeft = Math.max(0, strip.scrollLeft + a.left - b.left - parseFloat(getComputedStyle(strip).paddingLeft || 0)); } })); }
-  const cards = shown.map((y, k) => { const now = isNow(np, y); return html`<div class=${classMap({ card: true, mlib: true, mu: true, solid: y.type !== "radio", mlsel: y.uri === sel.uri, mutrk: y.type === "track", munow: now })} ${pressDir(p, { tap: () => set(p, { sel: y.uri }), hold: y.play !== false ? () => play(p, y) : null })}>
+  const ph = phone(), pick = s.sel;
+  const cards = shown.map((y, k) => { const now = isNow(np, y);
+    if (ph && y.type === "track") return html`<div class=${classMap({ card: true, murc: true, mlsel: y.uri === pick, munow: now })} ${pressDir(p, { tap: () => set(p, { sel: y.uri === pick ? null : y.uri }), hold: y.play !== false ? () => play(p, y) : null })}>   <!-- phone: a track is a list row -->
+      ${thumb(y)}<span class="nm"><b>${y.name}</b><small>${y.artist}</small></span>
+      <span class="du">${now ? html`<ha-icon icon=${np.playing ? "mdi:volume-high" : "mdi:pause"}></ha-icon>` : y.dur ? mmss(y.dur) : ""}</span></div>`;
+    return html`<div class=${classMap({ card: true, mlib: true, mu: true, solid: y.type !== "radio", mlsel: y.uri === sel.uri, mutrk: y.type === "track", munow: now })} ${pressDir(p, { tap: () => ph && canOpen(y) ? openIt(p, y) : set(p, { sel: y.uri }), hold: y.play !== false ? () => play(p, y) : null })}>
       ${cover(p, y, { logo: y.type === "radio" })}
       ${y.type === "track" && openItem && openItem.type !== "artist" ? html`<div class="c">${y.pos || k + 1}${y.dur ? ` · ${mmss(y.dur)}` : ""}</div>` : s.q ? html`<div class="c">${t(KIND[y.type] || "Nummer")}</div>` : nothing}
       <div class="n">${y.name}</div>
@@ -707,6 +729,33 @@ export const muStyles = `
     .title.mutitle .muside.mucomp{margin-top:12px}
     .mudet.mucomp{flex-direction:row;flex-wrap:wrap;align-items:center;padding:8px;gap:4px 6px;max-height:none} .mudet.mucomp .dhd{flex:1 1 180px;min-width:0;padding:0 2px} .mudet.mucomp .dact{flex:0 1 auto;padding:0;border-bottom:0}
   }
+  .mutitle .npc{display:none}
+  /* tracks as list rows on phones (the strip there is a grid that scrolls down): small cover, name and artist, the length
+     or what plays; a row spans the whole width, albums, playlists and artists stay tiles */
+  .strip .card.murc{all:unset;box-sizing:border-box;grid-column:1 / -1;display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;height:58px;padding:6px 12px 6px 7px;border-radius:12px;background:rgba(255,255,255,.07);color:#fff;cursor:pointer;-webkit-user-select:none;user-select:none}
+  .strip .card.murc.munow{background:rgba(255,255,255,.13)} .strip .card.murc.munow .nm b{font-weight:700} .strip .card.murc.mlsel{background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7)}
+  .murc .th{width:44px;height:44px;border-radius:8px;background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center}
+  .murc .th.muph{background:linear-gradient(150deg,hsl(var(--h) 38% 34%),hsl(calc(var(--h) + 50) 34% 14%))} .murc .th ha-icon{--mdc-icon-size:18px;width:18px;height:18px;color:rgba(255,255,255,.4)}
+  .murc .nm{min-width:0} .murc .nm b,.murc .nm small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .murc .nm b{font-size:15px;font-weight:600} .murc .nm small{font-size:12.5px;opacity:.65;margin-top:1px}
+  .murc .du{font-size:12px;font-variant-numeric:tabular-nums;opacity:.7} .murc .du ha-icon{--mdc-icon-size:18px;width:18px;height:18px;opacity:1}
+  .mudet .dbk{all:unset;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center;width:30px;height:40px;margin:0 -6px 0 -4px;border-radius:10px;color:#fff} .mudet .dbk ha-icon{--mdc-icon-size:26px;width:26px;height:26px}
+  .mudet .dx{all:unset;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;color:#fff;opacity:.7} .mudet .dx ha-icon{--mdc-icon-size:18px;width:18px;height:18px}
+  /* the phone upright: the player as one block (small cover, title and artist beside it, the time line, the buttons), then
+     speaker and views; the list below gets the rest of the screen */
+  @media (max-width:900px) and (orientation:portrait){
+    .title.mutitle .tl:has(.npc){display:grid;grid-template-columns:64px minmax(0,1fr);grid-template-areas:"cov h1" "cov sub" "play play" "spk spk" "filt filt";column-gap:12px;align-items:center}
+    .title.mutitle .tl:has(.npc) .temp{display:none}
+    .mutitle .npc{grid-area:cov;display:flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:10px;background-size:cover;background-position:center;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+    .mutitle .npc.muph{background:linear-gradient(150deg,hsl(var(--h) 38% 34%),hsl(calc(var(--h) + 50) 34% 14%))}
+    .title.mutitle .tl:has(.npc) h1,.title.mutitle .tl:has(.npc) h1.long,.title.mutitle .tl:has(.npc) h1.xlong{grid-area:h1;align-self:end;font-size:21px;letter-spacing:-.3px;line-height:1.15;margin:0}
+    .title.mutitle .tl:has(.npc) .sub{grid-area:sub;align-self:start;font-size:13px;margin-top:3px}
+    .title.mutitle .tl:has(.npc) .muplay{grid-area:play;margin-top:12px}
+    .title.mutitle .tl:has(.npc) .muplay .mutl{order:-1;margin:0 0 4px}
+    .title.mutitle .tl:has(.npc) .muspk{grid-area:spk;margin-top:8px}
+    .title.mutitle .tl:has(.npc) .mlfilt{grid-area:filt}
+    .title.mutitle .muside.mucomp{margin-top:10px}
+  }
   /* the phone on its side: too low for player, views, picked item and cards one below the other. The title in two columns
      (the player left; views and the picked item right), without the line above the title and the artist line, and the
      cards smaller, four in a row */
@@ -721,6 +770,9 @@ export const muStyles = `
     .mltitle.mutitle .mlfilt{grid-area:filt;margin-top:0}
     .title.mutitle .muside.mucomp{grid-area:side;margin-top:0}
     .strip:has(> .card.mu){--card-h:96px;grid-template-columns:repeat(4,1fr)}
+    /* the notch (and the rounded corners) are left or right when the phone lies on its side: keep clear of them */
+    .title.mutitle{padding-left:max(var(--pad), var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));padding-right:max(var(--pad), var(--safe-area-inset-right, env(safe-area-inset-right, 0px)))}
+    .strip:has(> .card.mu){padding-left:max(var(--pad), var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));padding-right:max(var(--pad), var(--safe-area-inset-right, env(safe-area-inset-right, 0px)))}
   }
   .mudet{display:flex;flex-direction:column;max-height:min(44vh,460px);padding:12px 6px 6px;border:1px solid var(--line);border-radius:var(--radius, 18px);background:rgba(20,20,24,.32);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);color:#fff}
   .mudet .th{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:8px;background-size:cover;background-position:center}
