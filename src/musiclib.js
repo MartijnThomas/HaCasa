@@ -91,7 +91,12 @@ function queueList(p) {
     Promise.race([p.hass.callWS({ type: "call_service", domain: "mass_queue", service: "get_queue_items", service_data: { entity: np.id, limit_before: 5, limit_after: 54 }, return_response: true }),
       new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 15000))])
       .then(r => { QU.items = ((r?.response || {})[np.id] || []).map(k => ({ uri: k.media_content_id, type: "track", name: k.media_title || "", artist: k.media_artist || "", album: k.media_album_name || "",
-        img: okImg(k.media_image), fav: !!k.favorite, qid: k.queue_item_id, play: true })).filter(y => y.qid && y.uri); queueCovers(p, np); })   // the covers come in on their own
+        img: okImg(k.media_image), fav: !!k.favorite, qid: k.queue_item_id, play: true, radio: /:\/\/radio\//.test(k.media_content_id || "") })).filter(y => y.qid && y.uri);
+        // the one playing: up to five come before it, so it is the last of the first six that is what the player plays. By
+        // position, not by name: a radio station's entry is named after the station while the player names the song, and
+        // the same station or track can stand in the queue more than once
+        const L = QU.items; let c = -1; for (let i = Math.min(5, L.length - 1); i >= 0 && c < 0; i--) if (L[i].uri === np.uri) c = i;
+        QU.cur = c >= 0 ? L[c].qid : ""; QU.curKey = key; queueCovers(p, np); })   // the covers come in on their own
       .catch(() => { if (!QU.items) QU.at = Date.now() - 300000 + 10000; QU.items = QU.items || null; })   // nothing yet: try again in 10 s
       .finally(() => { QU.busy = false; p.requestUpdate(); });
   }
@@ -388,7 +393,7 @@ function nowPlaying(p) {
   const pl = target(p); if (!pl) return null;
   const s = p.hass.states[leaderOf(p, pl.id)], a = s?.attributes || {}; if (!s || !["playing", "paused"].includes(s.state) || !a.media_title) return null;
   return { playing: s.state === "playing", title: norm(a.media_title), album: norm(a.media_album_name), dur: +a.media_duration || 0, pos0: +a.media_position || 0, at: a.media_position_updated_at || "", id: s.entity_id,
-    name: a.media_title, artist: a.media_artist || "", albumName: a.media_album_name || "", queue: a.active_queue || "", img: okImg(a.entity_picture), seek: (+a.supported_features & 2) > 0,
+    name: a.media_title, artist: a.media_artist || "", uri: a.media_content_id || "", albumName: a.media_album_name || "", queue: a.active_queue || "", img: okImg(a.entity_picture), seek: (+a.supported_features & 2) > 0,
     shuffle: a.shuffle, repeat: a.repeat, canShuffle: (+a.supported_features & 32768) > 0 && a.shuffle != null, canRepeat: (+a.supported_features & 262144) > 0 && a.repeat != null };
 }
 /* the time line counts on its own: an element that redraws only itself once a second, so the page is not built anew
@@ -417,7 +422,8 @@ function seekBar(p, np) {
   return html`<hcn-museek class="mutl" .np=${np} .go=${v => p.call("media_player", "media_seek", { entity_id: np.id, seek_position: v })}
     @click=${stop} @pointerdown=${stop} @pointerup=${stop} @touchstart=${stop} @contextmenu=${stop}></hcn-museek>`;
 }
-const isNow = (np, y) => !!np && (y.type === "track" ? norm(y.name) === np.title : y.type === "album" && !!np.album && norm(y.name) === np.album);
+const isNow = (np, y) => !!np && (y.qid && QU.cur && QU.curKey === np.id + "|" + np.title ? y.qid === QU.cur
+  : y.type === "radio" || y.radio ? y.uri === np.uri : y.type === "track" ? norm(y.name) === np.title : y.type === "album" && !!np.album && norm(y.name) === np.album);
 const hm = sec => { const m = Math.round(sec / 60); return m < 60 ? t("{m} min", { m }) : t("{h} u {m} min", { h: Math.floor(m / 60), m: m % 60 }); };
 
 /* MilkDrop behind the page (optional, the wave button on the now-playing panel, kept per browser): the same MilkDrop Lite
@@ -612,7 +618,7 @@ export function muRoom(p) {
   const ph = phone(), pick = s.sel;
   const cards = shown.map((y, k) => { const now = isNow(np, y);
     if (ph && y.type === "track") return html`<div class=${classMap({ card: true, murc: true, mlsel: y.uri === pick, munow: now })} ${pressDir(p, { tap: () => set(p, { sel: y.uri === pick ? null : y.uri }), hold: y.play !== false ? () => play(p, y) : null })}>   <!-- phone: a track is a list row -->
-      ${thumb(y)}<span class="nm"><b>${y.name}</b><small>${y.artist}</small></span>
+      ${thumb(y)}<span class="nm"><b>${y.name}</b><small>${y.radio ? (now ? [np.name, np.artist].filter(Boolean).join(" · ") : t("Radiozender")) : y.artist}</small></span>   <!-- a station: the song on air while it plays -->
       <span class="du">${now ? html`<ha-icon icon=${np.playing ? "mdi:volume-high" : "mdi:pause"}></ha-icon>` : y.dur ? mmss(y.dur) : ""}</span></div>`;
     return html`<div class=${classMap({ card: true, mlib: true, mu: true, solid: y.type !== "radio", mlsel: y.uri === sel.uri, mutrk: y.type === "track", munow: now })} ${pressDir(p, { tap: () => ph && canOpen(y) ? openIt(p, y) : set(p, { sel: y.uri }), hold: y.play !== false ? () => play(p, y) : null })}>
       ${cover(p, y, { logo: y.type === "radio" })}
