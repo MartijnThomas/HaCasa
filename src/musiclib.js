@@ -691,6 +691,8 @@ export const muStyles = `
   .mucar .mucnt{position:absolute;left:50%;bottom:-28px;transform:translateX(-50%);font-size:11px;letter-spacing:1px;opacity:.55;font-variant-numeric:tabular-nums}
   hcn-milk.mubgmilk{position:absolute;inset:0;z-index:0;border-radius:0}
   hcn-milk.mubgmilk[live]{opacity:.85}
+  hcn-milk.mubgmilk canvas{filter:saturate(1.15) brightness(.62)}   /* MilkDrop's bright flashes stay under the title: dimmed, */
+  hcn-milk.mubgmilk::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.42),rgba(0,0,0,.12) 62%,rgba(0,0,0,.22))}   /* and darker on the left, where the text is */
   .mltitle .musrch{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px 0 12px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.10);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--fg-2)}
   .mltitle .musrch.on{background:rgba(255,255,255,.9);color:#1d1d1f}
   .mltitle .musrch ha-icon{--mdc-icon-size:16px;width:16px;height:16px}

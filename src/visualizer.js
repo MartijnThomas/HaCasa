@@ -169,6 +169,18 @@ if (!customElements.get("hcn-eq")) customElements.define("hcn-eq", Equalizer);
 const VIZ_BANDS = 28, VIZ_EDGES = edges(VIZ_BANDS, 40, 16000);
 const rgb = (c, a) => c ? `rgba(${c[0]},${c[1]},${c[2]},${a})` : `rgba(255,255,255,${a})`;
 const lighten = c => c ? c.map(v => Math.round(v + (255 - v) * 0.45)) : null;
+/** a colour MilkDrop can draw with: the cover's hue (turned by `turn` degrees), always saturated and never near white, so
+ *  the trails stay coloured where they add up; a grey cover (black and white photo) gets a hue that wanders with time */
+const vivid = (c, turn, t) => {
+  const [r, g, b] = (c || [128, 128, 128]).map(v => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0; if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h = h * 60; const s = d ? d / (1 - Math.abs(mx + mn - 1)) : 0;
+  if (s < 0.22) h = (t / 1000 * 4) % 360;   // grey: about one turn round the colour wheel in a minute and a half
+  h = (h + turn + 360) % 360;
+  const S = Math.max(s, 0.7), L = 0.55, C = (1 - Math.abs(2 * L - 1)) * S, X = C * (1 - Math.abs((h / 60) % 2 - 1)), m = L - C / 2;
+  const [R, G, B] = h < 60 ? [C, X, 0] : h < 120 ? [X, C, 0] : h < 180 ? [0, C, X] : h < 240 ? [0, X, C] : h < 300 ? [X, 0, C] : [C, 0, X];
+  return [R, G, B].map(v => Math.round((v + m) * 255));
+};
 export class Visualizer extends Live {
   setup() {
     if (this.cv) return;
@@ -246,7 +258,7 @@ export class Milk extends Live {
     this.bass = this.bass * 0.7 + ((lv[0] + lv[1] + lv[2] + lv[3]) / 4) * 0.3;
     if (beat) { this.kickV = 1; if (Math.random() < 0.25) this.dir *= -1; }
     this.kickV *= 0.85; this.phase += 0.01;
-    const col = this.feed?.color || {}, c1 = col.primary || col.vibrant || [180, 200, 255], c2 = lighten(col.accent && col.accent.some(v => v > 90) ? col.accent : c1) || [255, 255, 255];
+    const col = this.feed?.color || {}, base = col.vibrant || col.primary, c1 = vivid(base, Math.sin(this.phase * 0.7) * 25, now), c2 = vivid(col.accent && col.accent.some(v => v > 90) ? col.accent : base, 140, now);   // the beat colour: a different hue, not white
     const { ctx, tctx } = this;
     // feedback: the last image, zoomed / turned / drifted and faded
     tctx.clearRect(0, 0, MW, MH); tctx.drawImage(this.cv, 0, 0);
@@ -257,7 +269,7 @@ export class Milk extends Live {
     ctx.drawImage(this.tmp, 0, 0); ctx.restore();
     // the sound on top
     ctx.globalCompositeOperation = "lighter"; ctx.lineWidth = 1.3; ctx.lineJoin = "round";
-    ctx.strokeStyle = rgb(this.kickV > 0.5 ? c2 : c1, 0.55 + this.kickV * 0.35);
+    ctx.strokeStyle = rgb(this.kickV > 0.5 ? c2 : c1, 0.5 + this.kickV * 0.3);
     const u = f?.u8, cx = MW / 2, cy = MH / 2;
     if (u) {
       ctx.beginPath();
