@@ -564,7 +564,6 @@ export function muRoom(p) {
   VIEWS.forEach(([k]) => { if (k !== s.view) view(p, k); });   // the others load in the background, so the bar can drop empty ones
   const runQ = q => set(p, { q: q.trim() || null, open: null, openItem: null, sel: null });
   const filters = html`<div class="mlfilt" @click=${stop}>
-    <ha-icon class="fi" icon="mdi:filter-variant"></ha-icon>
     <div class="seg pseg">${views.map(([k, l]) => html`<button class=${!s.q && (!openItem || openItem.type === "queue") && vk === k ? "on" : ""} @click=${() => set(p, { view: k, q: null, open: null, openItem: null, sel: null })}>${t(l)}</button>`)}</div>
     <label class=${classMap({ musrch: true, on: !!s.q })}><ha-icon icon="mdi:magnify"></ha-icon>
       <input type="search" placeholder=${t("Zoeken")} .value=${s.q || ""} @keydown=${ev => { ev.stopPropagation(); if (ev.key === "Enter") runQ(ev.target.value); }} @change=${ev => runQ(ev.target.value)}></label>
