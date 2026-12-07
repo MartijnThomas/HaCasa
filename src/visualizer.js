@@ -144,7 +144,7 @@ class Live extends HTMLElement {
     const tick = () => {
       this.raf = requestAnimationFrame(tick);
       const r = this.feed?.now(); if (!r) return;
-      if (r.f) { this.quiet = 0; this.live(true); } else if (++this.quiet > 90) this.live(false);
+      if (r.f) { this.quiet = 0; this.live(true); } else if (++this.quiet > (this.patience || 90)) this.live(false);   // frames, not seconds: ~1.5 s at 60 Hz
       const beat = r.beat > this.seenBeat && r.t - r.beat < 150000; if (r.beat > this.seenBeat) this.seenBeat = r.beat;
       this.frame(r.f, beat, r.t);
     };
@@ -240,6 +240,7 @@ export class Milk extends Live {
     this.cv = document.createElement("canvas"); this.cv.width = MW; this.cv.height = MH; this.appendChild(this.cv);
     this.ctx = this.cv.getContext("2d"); this.tmp = document.createElement("canvas"); this.tmp.width = MW; this.tmp.height = MH; this.tctx = this.tmp.getContext("2d");
     this.ro = new ResizeObserver(() => this.fit()); this.ro.observe(this); this.fit();
+    this.patience = 360;   // fade out only after ~6 s without sound (see frame: short gaps are bridged)
     this.gain = new Gain(VIZ_BANDS, 18, 1.4, 0.85); this.bass = 0; this.kickV = 0; this.dir = 1; this.last = 0; this.phase = 0;
     this.pick(STYLE_KEYS[Math.floor(Math.random() * STYLE_KEYS.length)], true);
   }
@@ -259,6 +260,9 @@ export class Milk extends Live {
   }
   frame(f, beat, t) {
     const now = performance.now(); if (now - this.last < 32) return; this.last = now;   // ~30 fps
+    // a short gap (a radio station's next song: Music Assistant starts the stream anew and buffers a few seconds) is
+    // bridged with the last sound heard, so the picture keeps moving instead of fading out and in again
+    if (f) { this.held = f; this.heldAt = now; } else if (this.held && now - this.heldAt < 6000) f = this.held;
     if (now > this.until) this.pick(STYLE_KEYS.filter(k => k !== this.style)[Math.floor(Math.random() * (STYLE_KEYS.length - 1))]);
     const trk = this.feed?.trackGen; if (trk != null && trk !== this.trk) { if (this.trk != null) this.pick(STYLE_KEYS.filter(k => k !== this.style)[Math.floor(Math.random() * (STYLE_KEYS.length - 1))]); this.trk = trk; }
     for (const k of NUM) this.p[k] += ((this.target[k] ?? 0) - (this.p[k] ?? 0)) * 0.03;

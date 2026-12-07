@@ -435,8 +435,13 @@ const milkOk = p => !!p.hass.user?.is_admin && !p.config.noMotion && !p.config.p
 /** the MilkDrop layer for the page (panel.js renderMusic puts it under the title) */
 export function muMilk(p) {
   if (!milkOn() || !milkOk(p)) return nothing;
-  const np = nowPlaying(p); if (!np?.queue) return nothing;
-  return html`<hcn-milk class="mubgmilk" .hass=${p.hass} .player=${np.queue}></hcn-milk>`;
+  // a radio station's next song (or a track change) can leave the player without a title for a moment: MilkDrop stays for
+  // up to 15 s then, instead of being taken off the page and connecting anew (which looked like a pause)
+  const np = nowPlaying(p), k = p._milkQ;
+  if (np?.queue) { clearTimeout(k?.t); p._milkQ = { q: np.queue, at: Date.now() }; }
+  else if (!k || Date.now() - k.at > 15000) return nothing;
+  else k.t = k.t || setTimeout(() => p.requestUpdate(), 15500);   // drop it once the grace is over, should nothing else redraw the page
+  return html`<hcn-milk class="mubgmilk" .hass=${p.hass} .player=${p._milkQ.q}></hcn-milk>`;
 }
 const milkBtn = (p, np) => !milkOk(p) || !np.queue ? nothing : html`<button class=${classMap({ mk: true, on: milkOn() })} title=${t("MilkDrop op de achtergrond")} @click=${ev => { ev.stopPropagation(); try { localStorage.setItem(MKEY, milkOn() ? "0" : "1"); } catch {} p.requestUpdate(); }}><ha-icon icon="mdi:waveform"></ha-icon></button>`;
 
