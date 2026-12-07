@@ -265,7 +265,40 @@ function current(p) {
   return { s, vk, base, list, openItem, sel };
 }
 /** the page background: the cover of the picked item, blurred (see .bg.mublur) */
-export function muBg(p) { const c = current(p), ok = u => u && !BAD.has(u) ? u : ""; return ok(nowImg(p, nowPlaying(p))) || ok(c.sel?.img) || ok(c.openItem?.img) || ""; }
+export function muBg(p) { const c = current(p), ok = u => u && !BAD.has(u) ? u : ""; return soft(p, ok(nowImg(p, nowPlaying(p))) || ok(c.sel?.img) || ok(c.openItem?.img) || ""); }
+/* the blur is done once, not by the browser on every paint: the cover is drawn small (96 px) into a canvas, blurred there
+   (three box passes ≈ a gaussian) with the colour of .mublur baked in, and shown as a plain picture that the browser only
+   scales up. A full-screen filter:blur(44px) is gone, so the background is a flat picture for the glass above it. Covers
+   from another site can not be read back (the canvas would be tainted): those keep the CSS blur */
+const SOFT = new Map(), SZ = 96;   // cover url → its blurred picture (data url), or "" when it can not be done
+let lastSoft = "";
+function soft(p, u) {
+  if (!u) return "";
+  const v = SOFT.get(u); if (v) return lastSoft = v; if (v === "") return u;
+  if (!SOFT.has(u)) { SOFT.set(u, null);
+    let same = false; try { same = /^data:/.test(u) || new URL(u, location.href).origin === location.origin; } catch {}
+    const im = new Image(); im.onload = () => { SOFT.set(u, same ? blurred(im) : ""); p.requestUpdate(); }; im.onerror = () => { SOFT.set(u, ""); p.requestUpdate(); };
+    if (same) im.src = u; else SOFT.set(u, ""); }
+  return SOFT.get(u) === "" ? u : lastSoft || u;   // while it is made the last one stays (the panel fades the new one in)
+}
+function blurred(im) {
+  try {
+    const cv = document.createElement("canvas"); cv.width = cv.height = SZ; const x = cv.getContext("2d");
+    const w = im.naturalWidth || SZ, h = im.naturalHeight || SZ, s = Math.min(w, h);   // the middle square, like background-size:cover
+    x.imageSmoothingQuality = "high"; x.drawImage(im, (w - s) / 2, (h - s) / 2, s, s, 0, 0, SZ, SZ);
+    const d = x.getImageData(0, 0, SZ, SZ), px = d.data, R = 3, tmp = new Float32Array(SZ * SZ * 3), buf = new Float32Array(SZ * SZ * 3);
+    for (let i = 0; i < SZ * SZ; i++) for (let c = 0; c < 3; c++) buf[i * 3 + c] = px[i * 4 + c];
+    const pass = (src, dst, horiz) => { for (let a = 0; a < SZ; a++) for (let c = 0; c < 3; c++) { let sum = 0;
+      const at = k => { const q = Math.max(0, Math.min(SZ - 1, k)); return (horiz ? a * SZ + q : q * SZ + a) * 3 + c; };
+      for (let k = -R; k <= R; k++) sum += src[at(k)];
+      for (let b = 0; b < SZ; b++) { dst[(horiz ? a * SZ + b : b * SZ + a) * 3 + c] = sum / (2 * R + 1); sum += src[at(b + R + 1)] - src[at(b - R)]; } } };
+    for (let n = 0; n < 3; n++) { pass(buf, tmp, true); pass(tmp, buf, false); }
+    for (let i = 0; i < SZ * SZ; i++) {   // saturate(1.25) brightness(.8), as the CSS filter did
+      const r = buf[i * 3], g = buf[i * 3 + 1], b = buf[i * 3 + 2], l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      px[i * 4] = (l + (r - l) * 1.25) * 0.8; px[i * 4 + 1] = (l + (g - l) * 1.25) * 0.8; px[i * 4 + 2] = (l + (b - l) * 1.25) * 0.8; px[i * 4 + 3] = 255; }
+    x.putImageData(d, 0, 0); return cv.toDataURL("image/jpeg", 0.92);
+  } catch { return ""; }   // tainted after all: the CSS blur
+}
 
 /** home card: the newest albums in turn (every 10 s), the cover over the whole card */
 export function muCard(p) {
@@ -539,6 +572,7 @@ export function muRoom(p) {
 
 export const muStyles = `
   .bg.mublur{inset:-6%;filter:blur(44px) saturate(1.25) brightness(.8);animation:fadeIn .4s ease-out both}   /* no slow zoom: invisible on a blurred cover, and it made every glass element above it re-blur each frame */
+  .bg.mublur[style*="data:image/jpeg"]{inset:0;filter:none}   /* blurred already (soft()): just scaled up */
   .card.mlib.mu .mlbg{background-position:center}
   .card.mlib.mu .mlbg.logo{background-size:70% auto;background-color:rgba(255,255,255,.06)}
   .card.mlib .mlbg.muph{background:linear-gradient(150deg,hsl(var(--h) 38% 34%),hsl(calc(var(--h) + 50) 34% 14%));display:flex;align-items:center;justify-content:center}
