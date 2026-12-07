@@ -455,7 +455,7 @@ const DKEY = "hcn:muSide";
 const sideCover = () => { try { return localStorage.getItem(DKEY) === "cover"; } catch { return false; } };
 function detail(p, { list, openItem, sel, np }) {
   const head = openItem && openItem.type !== "artist" ? openItem : sel; if (!head) return nothing;
-  const big = sideCover(), opened = head === openItem, rows = big ? null : opened ? list : canOpen(head) ? children(p, head) : null;
+  const ph = phone(), big = ph || sideCover(), opened = head === openItem, rows = big ? null : opened ? list : canOpen(head) ? children(p, head) : null;
   const tog = html`<button class="dtog" title=${big ? t("Lijst tonen") : t("Hoes tonen")} @click=${ev => { ev.stopPropagation(); try { localStorage.setItem(DKEY, big ? "list" : "cover"); } catch {} QU.shown = ""; p.requestUpdate(); }}><ha-icon icon=${big ? "mdi:format-list-bulleted" : "mdi:image-outline"}></ha-icon></button>`;
   const pickRow = y => opened ? set(p, { sel: y.uri === sel?.uri ? null : y.uri }) : y.type === "track" ? set(p, { open: head.uri, openItem: head, sel: y.uri }) : set(p, { open: y.uri, openItem: y, sel: null });
   const total = (rows || []).reduce((a, y) => a + (y.dur || 0), 0);
@@ -470,6 +470,10 @@ function detail(p, { list, openItem, sel, np }) {
     const name = y ? y.name : np?.name || head.name, img = y ? (q && isNow(np, y) ? y.img || nowImg(p, np) : y.img) : nowImg(p, np);
     const sub = y && y !== head ? [y.artist, y.album].filter(Boolean).join(" · ") : q ? [np?.artist, np?.albumName].filter(Boolean).join(" · ") : meta;
     const ba = !y ? nothing : q ? html`<div class="dact">${queueActs(p, y, isNow(np, y))}</div>` : y === head ? acts : html`<div class="dact">${itemActs(p, y, { withPlay: true, list: head.type === "playlist" ? head : null })}</div>`;
+    if (ph) return html`<aside class="muside mudet mucomp" @click=${stop} @wheel=${stop} @pointerdown=${stop}>   <!-- phone: one line and its buttons, the strip below is the list -->
+      <div class="dhd">${thumb(y ? { ...y, img: img || y.img } : { ...head, img, name })}<div class="dti"><b>${name}</b><small>${sub}</small></div>${y ? favBtn(p, y) : nothing}</div>
+      ${ba}
+    </aside>`;
     return html`<aside class="muside mudet mubig" @click=${stop} @wheel=${stop} @pointerdown=${stop}>
       <div class="bigc">${img && !BAD.has(img) ? html`<i class="bc" style=${`background-image:url("${img}")`}></i>` : html`<i class="bc muph" style=${`--h:${hue(name)}`}><ha-icon icon=${ICON[y?.type || "track"] || "mdi:music"}></ha-icon></i>`}${tog}</div>
       <div class="dhd"><div class="dti"><b>${name}</b><small>${sub}</small></div>${y ? favBtn(p, y) : nothing}</div>
@@ -583,7 +587,10 @@ export function muRoom(p) {
       const row = r.querySelector(".mudet .murow.now"), box = row?.closest(".murows");
       if (row && box) box.scrollTop += row.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 2 + row.offsetHeight / 2;
       const card = r.querySelector(".strip .card.munow"), strip = card?.closest(".strip");   // the playing card first in the strip, like a picked title
-      if (card && strip) strip.scrollLeft = Math.max(0, strip.scrollLeft + card.getBoundingClientRect().left - strip.getBoundingClientRect().left - parseFloat(getComputedStyle(strip).paddingLeft || 0)); })); }
+      if (card && strip) { const a = card.getBoundingClientRect(), b = strip.getBoundingClientRect();
+        if (phone()) { const go = () => { const a2 = card.getBoundingClientRect(), b2 = strip.getBoundingClientRect(); strip.scrollTop = Math.max(0, strip.scrollTop + a2.top - b2.top - 4); };   // the phone's strip is a grid that scrolls down
+          go(); setTimeout(go, 400); }   // again once the title above has its final height (the picked item's line comes in late)
+        else strip.scrollLeft = Math.max(0, strip.scrollLeft + a.left - b.left - parseFloat(getComputedStyle(strip).paddingLeft || 0)); } })); }
   const cards = shown.map((y, k) => { const now = isNow(np, y); return html`<div class=${classMap({ card: true, mlib: true, mu: true, solid: y.type !== "radio", mlsel: y.uri === sel.uri, mutrk: y.type === "track", munow: now })} ${pressDir(p, { tap: () => set(p, { sel: y.uri }), hold: y.play !== false ? () => play(p, y) : null })}>
       ${cover(p, y, { logo: y.type === "radio" })}
       ${y.type === "track" && openItem && openItem.type !== "artist" ? html`<div class="c">${y.pos || k + 1}${y.dur ? ` · ${mmss(y.dur)}` : ""}</div>` : s.q ? html`<div class="c">${t(KIND[y.type] || "Nummer")}</div>` : nothing}
@@ -681,6 +688,40 @@ export const muStyles = `
   @media (min-width:1101px){ .title.mutitle{padding-right:calc(min(24vw,360px) + 40px)} .title.mutitle .muside{position:absolute;right:0;bottom:0} }
   @media (max-width:1100px) and (min-width:901px){ .title.mutitle .muside{width:300px;align-self:end} }
   @media (max-width:900px){ .title.mutitle .muside{width:auto;margin-top:18px} }
+  /* the phone: title and strip share the screen (the strip scrolls below it), so the title stays compact. The title in two
+     lines at most, the time line under the buttons, speaker, volume and MilkDrop in one row, the views scroll sideways with
+     the search as a button at their end, and on the right only the picked item with its buttons (the strip is the list) */
+  @media (max-width:900px){
+    .title.mutitle h1,.title.mutitle h1.long,.title.mutitle h1.xlong{font-size:30px;letter-spacing:-.8px;line-height:1.1;margin:6px 0 4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .title.mutitle .sub{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .mutitle .muplay{flex-wrap:wrap;justify-content:center;gap:2px 8px;margin-top:8px}
+    .mutitle .muplay .mutl{flex:1 1 100%;margin:2px 0 0;min-width:0}
+    .mutitle .muspk{flex-wrap:nowrap;margin-top:10px}
+    .mutitle .muspkb{flex:0 0 auto;min-width:0;max-width:48%} .mutitle .muspkb span{overflow:hidden;text-overflow:ellipsis}
+    .mutitle .muvol{flex:1 1 0;min-width:0;padding:0 10px;gap:6px} .mutitle .muvol input{flex:1;width:auto;min-width:30px}
+    .mutitle .muspk>button.mk{flex:none}
+    .mltitle.mutitle .mlfilt{flex-wrap:nowrap;margin-top:12px;gap:6px}
+    .mltitle.mutitle .mlfilt .seg{flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+    .mltitle.mutitle .mlfilt .seg::-webkit-scrollbar{display:none}
+    .mltitle.mutitle .musrch{flex:none;padding:0 12px} .mltitle.mutitle .musrch input{width:0;transition:width .2s} .mltitle.mutitle .musrch:focus-within input,.mltitle.mutitle .musrch.on input{width:110px}
+    .title.mutitle .muside.mucomp{margin-top:12px}
+    .mudet.mucomp{flex-direction:row;flex-wrap:wrap;align-items:center;padding:8px;gap:4px 6px;max-height:none} .mudet.mucomp .dhd{flex:1 1 180px;min-width:0;padding:0 2px} .mudet.mucomp .dact{flex:0 1 auto;padding:0;border-bottom:0}
+  }
+  /* the phone on its side: too low for player, views, picked item and cards one below the other. The title in two columns
+     (the player left; views and the picked item right), without the line above the title and the artist line, and the
+     cards smaller, four in a row */
+  @media (max-width:900px) and (orientation:landscape) and (max-height:560px){
+    .title.mutitle{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,46%);grid-template-areas:"h1 filt" "play side" "spk side";gap:6px 16px;align-items:start;padding-top:74px;padding-bottom:8px}
+    .title.mutitle .tl{display:contents}
+    .title.mutitle .temp,.title.mutitle .sub{display:none}
+    .title.mutitle h1,.title.mutitle h1.long,.title.mutitle h1.xlong{grid-area:h1;font-size:24px;-webkit-line-clamp:1;margin:0;align-self:center}
+    .mutitle .muplay{grid-area:play;flex-wrap:nowrap;justify-content:flex-start;margin-top:0}
+    .mutitle .muplay .mutl{flex:1 1 auto;margin:0 0 0 6px}
+    .mutitle .muspk{grid-area:spk;margin-top:0}
+    .mltitle.mutitle .mlfilt{grid-area:filt;margin-top:0}
+    .title.mutitle .muside.mucomp{grid-area:side;margin-top:0}
+    .strip:has(> .card.mu){--card-h:96px;grid-template-columns:repeat(4,1fr)}
+  }
   .mudet{display:flex;flex-direction:column;max-height:min(44vh,460px);padding:12px 6px 6px;border:1px solid var(--line);border-radius:var(--radius, 18px);background:rgba(20,20,24,.32);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);color:#fff}
   .mudet .th{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:8px;background-size:cover;background-position:center}
   .mudet .th.big{width:64px;height:64px;border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,.35)}
