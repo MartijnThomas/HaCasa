@@ -266,6 +266,7 @@ function play(p, x, enqueue = "play") {
   const pl = target(p); if (!pl || !x?.uri) return;
   if (x.qid && enqueue === "play") { p.call("mass_queue", "play_queue_item", { entity: leaderOf(p, pl.id), queue_item_id: x.qid }).catch(() => {}); return; }
   const done = p.call(MA, "play_media", { entity_id: leaderOf(p, pl.id), media_id: x.uri, media_type: x.type, enqueue });
+  if (enqueue === "play" && phone()) set(p, { view: "queue", q: null, open: null, openItem: null, sel: null });   // a phone has no room for both: once it plays, the queue (the one playing first) instead of the covers
   done.then(() => p.showToast?.(enqueue === "play" ? t("Speelt op {n}", { n: pl.name }) : enqueue === "next" ? t("Speelt hierna op {n}", { n: pl.name }) : t("Achteraan in de wachtrij op {n}", { n: pl.name }), 2500, "ok")).catch(() => {});
 }
 
@@ -758,9 +759,9 @@ export const muStyles = `
   }
   /* the phone on its side: too low for player, views, picked item and cards one below the other. The title in two columns
      (the player left; views and the picked item right), without the line above the title and the artist line, and the
-     cards smaller, four in a row */
+     cards four in a row, like every page on its side */
   @media (max-width:900px) and (orientation:landscape) and (max-height:560px){
-    .title.mutitle{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,46%);grid-template-areas:"h1 filt" "play side" "spk side";gap:6px 16px;align-items:start;padding-top:74px;padding-bottom:8px}
+    .title.mutitle{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,46%);grid-template-areas:"h1 filt" "play side" "spk side";gap:6px 16px;align-items:start}
     .title.mutitle .tl{display:contents}
     .title.mutitle .temp,.title.mutitle .sub{display:none}
     .title.mutitle h1,.title.mutitle h1.long,.title.mutitle h1.xlong{grid-area:h1;font-size:24px;-webkit-line-clamp:1;margin:0;align-self:center}
@@ -769,7 +770,6 @@ export const muStyles = `
     .mutitle .muspk{grid-area:spk;margin-top:0}
     .mltitle.mutitle .mlfilt{grid-area:filt;margin-top:0}
     .title.mutitle .muside.mucomp{grid-area:side;margin-top:0}
-    .strip:has(> .card.mu){--card-h:96px;grid-template-columns:repeat(4,1fr)}
   }
   .mudet{display:flex;flex-direction:column;max-height:min(44vh,460px);padding:12px 6px 6px;border:1px solid var(--line);border-radius:var(--radius, 18px);background:rgba(20,20,24,.32);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);color:#fff}
   .mudet .th{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:8px;background-size:cover;background-position:center}
