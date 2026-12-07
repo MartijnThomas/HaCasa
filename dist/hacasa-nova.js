@@ -326,9 +326,6 @@ var bl=Object.defineProperty;var yh=(e,t,n)=>t in e?bl(e,t,{enumerable:!0,config
     .mltitle.mutitle .mlfilt{grid-area:filt;margin-top:0}
     .title.mutitle .muside.mucomp{grid-area:side;margin-top:0}
     .strip:has(> .card.mu){--card-h:96px;grid-template-columns:repeat(4,1fr)}
-    /* the notch (and the rounded corners) are left or right when the phone lies on its side: keep clear of them */
-    .title.mutitle{padding-left:max(var(--pad), var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));padding-right:max(var(--pad), var(--safe-area-inset-right, env(safe-area-inset-right, 0px)))}
-    .strip:has(> .card.mu){padding-left:max(var(--pad), var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));padding-right:max(var(--pad), var(--safe-area-inset-right, env(safe-area-inset-right, 0px)))}
   }
   .mudet{display:flex;flex-direction:column;max-height:min(44vh,460px);padding:12px 6px 6px;border:1px solid var(--line);border-radius:var(--radius, 18px);background:rgba(20,20,24,.32);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);color:#fff}
   .mudet .th{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:8px;background-size:cover;background-position:center}
@@ -10626,6 +10623,10 @@ zodiac-virgo|horoscope`;var Jp=null,xf=()=>Jp||(Jp=Up.split(`
   .card.unavailable .i,.card.unavailable .c,.card.unavailable .lbl,.card.unavailable .prog,.card.unavailable hcn-cam-snap{display:none}
   .card.unavailable .n{margin-bottom:6px}
   @media (max-width:900px){ .card.unavailable{padding:0 16px} }
+  /* fork: a phone on its side has the notch (and the rounded corners) left or right. Every page margin comes from --pad, so
+     it grows to the safe area there: title, cards, top bar and bottom bar all keep clear of it. Not in a dashboard card
+     (Home Assistant's own layout keeps that clear) */
+  @media (max-width:900px) and (orientation:landscape){ :host(:not(.in-card)){--pad:max(20px, var(--safe-area-inset-left, env(safe-area-inset-left, 0px)), var(--safe-area-inset-right, env(safe-area-inset-right, 0px)))} }
   ${ge(Ec)}
   ${ge(bp)}
   ${ge(Jm)}

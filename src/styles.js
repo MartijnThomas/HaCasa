@@ -1058,6 +1058,10 @@ export const styles = css`
   .card.unavailable .i,.card.unavailable .c,.card.unavailable .lbl,.card.unavailable .prog,.card.unavailable hcn-cam-snap{display:none}
   .card.unavailable .n{margin-bottom:6px}
   @media (max-width:900px){ .card.unavailable{padding:0 16px} }
+  /* fork: a phone on its side has the notch (and the rounded corners) left or right. Every page margin comes from --pad, so
+     it grows to the safe area there: title, cards, top bar and bottom bar all keep clear of it. Not in a dashboard card
+     (Home Assistant's own layout keeps that clear) */
+  @media (max-width:900px) and (orientation:landscape){ :host(:not(.in-card)){--pad:max(20px, var(--safe-area-inset-left, env(safe-area-inset-left, 0px)), var(--safe-area-inset-right, env(safe-area-inset-right, 0px)))} }
   ${unsafeCSS(skyStyles)}
   ${unsafeCSS(diaryStyles)}
   ${unsafeCSS(travelStyles)}

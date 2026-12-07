@@ -770,9 +770,6 @@ export const muStyles = `
     .mltitle.mutitle .mlfilt{grid-area:filt;margin-top:0}
     .title.mutitle .muside.mucomp{grid-area:side;margin-top:0}
     .strip:has(> .card.mu){--card-h:96px;grid-template-columns:repeat(4,1fr)}
-    /* the notch (and the rounded corners) are left or right when the phone lies on its side: keep clear of them */
-    .title.mutitle{padding-left:max(var(--pad), var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));padding-right:max(var(--pad), var(--safe-area-inset-right, env(safe-area-inset-right, 0px)))}
-    .strip:has(> .card.mu){padding-left:max(var(--pad), var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));padding-right:max(var(--pad), var(--safe-area-inset-right, env(safe-area-inset-right, 0px)))}
   }
   .mudet{display:flex;flex-direction:column;max-height:min(44vh,460px);padding:12px 6px 6px;border:1px solid var(--line);border-radius:var(--radius, 18px);background:rgba(20,20,24,.32);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);color:#fff}
   .mudet .th{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:8px;background-size:cover;background-position:center}
