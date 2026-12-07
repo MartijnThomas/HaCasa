@@ -1,5 +1,6 @@
 // Popup renderers. `pop` is the panel's open popup descriptor {type, ...}; `p` the panel.
 import { mlibReady, mlibHelp } from "./medialib.js";
+import { muReady, muSpeakers, muPlaylists } from "./musiclib.js";
 import { leavingPopup, coversPopup, nightDefault } from "./situation.js";
 import { t, locale, timeOpts } from "./i18n.js";
 import { html, nothing } from "lit";
@@ -246,7 +247,7 @@ function haCamPlayer(p) {
 }
 
 /** what the More menu offers: edit this page, the overview pages, the user's own links, Home Assistant and settings (popup and phone drawer) */
-export const moreItems = p => [...(canEdit(p) && !p.page && !p.settings ? [{ label: p.room ? t("Kamer bewerken") : t("Startpagina bewerken"), sub: t("kaarten toevoegen, verbergen en ordenen"), icon: "mdi:pencil-outline", wide: true, action: () => p.startEdit(p.room?.id || "home") }] : []), ...Object.entries(PAGES).filter(([k]) => k !== "mediatheek" || (mlibReady(p) && !p.navMedia?.())).map(([k, v]) => ({ key: k, label: t(v.label), sub: t(v.sub), icon: v.icon, path: "__" + k + "__" })), ...(p.config.more || []), { label: t("Tijdreis"), sub: t("de laatste 24 uur als tijdlijn"), icon: "mdi:history", action: () => p.openPopup({ type: "timeline" }) }, { label: t("Home Assistant"), sub: t("Instellingen"), icon: "mdi:cog-outline", path: "/config" }, { label: t("Profiel"), sub: t("gebruiker en thema"), icon: "mdi:account-circle-outline", path: "/profile" }, { key: "settings", label: t("HaCasa instellingen"), sub: t("kamers, kaarten, foto's"), icon: "mdi:tune", path: "__settings__" }];
+export const moreItems = p => [...(canEdit(p) && !p.page && !p.settings ? [{ label: p.room ? t("Kamer bewerken") : t("Startpagina bewerken"), sub: t("kaarten toevoegen, verbergen en ordenen"), icon: "mdi:pencil-outline", wide: true, action: () => p.startEdit(p.room?.id || "home") }] : []), ...Object.entries(PAGES).filter(([k]) => (k !== "mediatheek" || (mlibReady(p) && !p.navMedia?.())) && (k !== "muziek" || (muReady(p) && !p.navMusic?.()))).map(([k, v]) => ({ key: k, label: t(v.label), sub: t(v.sub), icon: v.icon, path: "__" + k + "__" })), ...(p.config.more || []), { label: t("Tijdreis"), sub: t("de laatste 24 uur als tijdlijn"), icon: "mdi:history", action: () => p.openPopup({ type: "timeline" }) }, { label: t("Home Assistant"), sub: t("Instellingen"), icon: "mdi:cog-outline", path: "/config" }, { label: t("Profiel"), sub: t("gebruiker en thema"), icon: "mdi:account-circle-outline", path: "/profile" }, { key: "settings", label: t("HaCasa instellingen"), sub: t("kamers, kaarten, foto's"), icon: "mdi:tune", path: "__settings__" }];
 
 const ONE_ENTITY = ["switch", "fan", "lock", "vacuum", "humidifier", "cover", "climate", "sensor"];
 export function renderPopup(p, pop) {
@@ -500,6 +501,8 @@ export function renderPopup(p, pop) {
             <span></span>
             <button class="on" @click=${() => last ? p.finishWizard(d) : goStep(step + 1)}>${last ? t("Klaar") : t("Volgende")}</button></div></div></div>`;
     }
+    case "mupl": return wrap(t("Muziek"), t("Aan playlist"), pop.item ? `${pop.item.name}${pop.item.artist ? " · " + pop.item.artist : ""}` : "", muPlaylists(p, pop.item));
+    case "muspk": return wrap(t("Muziek"), t("Speakers"), t("tik op een speaker om daar af te spelen; met de schakel koppel je speakers aan elkaar"), muSpeakers(p));
     case "mlhelp": return wrap(t("Mediatheek"), t("Bronnen en integraties"), t("wat herkend wordt en wat je ervoor nodig hebt; een vinkje: nu gevonden"), mlibHelp(p));
     case "confirm":
       return html`<div class="popup"><h2>${pop.title || t("Bevestigen")} ${hbtns(p, pop)}</h2><div class="big">${pop.big}</div><div class="sub confirm-text">${pop.sub || ""}</div>

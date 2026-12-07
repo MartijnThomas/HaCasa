@@ -1,5 +1,6 @@
 // Card renderers. Each returns a lit template. `p` is the panel (for hass, popups, services).
 import { mlibReady, mlibCard } from "./medialib.js";
+import { muReady, muCard } from "./musiclib.js";
 import { t, locale, timeOpts, getLang } from "./i18n.js";
 import { html, nothing } from "lit";
 import { directive, Directive, PartType } from "lit/directive.js";
@@ -724,6 +725,7 @@ function homeAllCards(p, h) {
   if (evReady(p)) add("ev", t("Auto"), evCard(p));
   if (solarReady(p)) add("solar", t("Zon"), solarCard(p));
   if (mlibReady(p)) add("medialib", t("Nieuw in de mediatheek"), mlibCard(p));
+  if (muReady(p)) { const mc = muCard(p); if (mc) add("musiclib", t("Nieuw in de muziek"), mc); }
   const openCard =(key, title, all, open, popup, mdi, svg) => { const closed = all.filter(e => !open.includes(e)), nm = e => name(p.hass, e);
     const latest = all.map(e => e.state?.last_changed).filter(Boolean).sort().at(-1);
     return add(key, title, html`<div class=${classMap({ card: true, on: open.length > 0, foot: true })} ${pressDir(p, { tap: () => p.openPopup({ type: popup }) })}>

@@ -14,7 +14,7 @@ const RATE = 44100, N = 1024;
 
 /* ---------- ingress: one session for the page, kept alive like HA's ingress panel does ---------- */
 let ingress = null;   // Promise<{ base, hass }>
-async function ingressBase(hass) {
+export async function ingressBase(hass) {
   if (!ingress) ingress = (async () => {
     const list = await hass.callWS({ type: "supervisor/api", endpoint: "/addons", method: "get" });
     const addon = (list.addons || []).find(a => SLUG_RE.test(a.slug) && a.state === "started");
