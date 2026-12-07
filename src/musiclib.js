@@ -405,12 +405,31 @@ class MuSeek extends LitElement {
   disconnectedCallback() { super.disconnectedCallback(); clearInterval(this._t); }
   render() {
     const np = this.np; if (!np?.dur) return nothing;
-    const run = np.playing && np.at ? (Date.now() - new Date(np.at)) / 1000 : 0, pos = Math.min(np.dur, Math.max(0, np.pos0 + run));
-    const stop = ev => ev.stopPropagation();
+    const run = np.playing && np.at ? (Date.now() - new Date(np.at)) / 1000 : 0, now = Date.now();
+    let pos = np.pos0 + run;
+    // after a jump the player reports its new place only a moment later: until it does (or for 8 s), count on from where
+    // the jump went, so the line does not fall back to the old place first
+    const sk = this._sk;
+    if (sk) { const there = sk.v + (np.playing ? (now - sk.at) / 1000 : 0);
+      if (now - sk.at > 8000 || (np.at !== sk.npAt && Math.abs(pos - there) < 3)) this._sk = null; else pos = there; }
+    if (this._drag && this._dv != null) pos = this._dv;   // while dragging: the times and the bar follow the finger, and an update in between does not pull the knob back
+    pos = Math.min(np.dur, Math.max(0, pos));
+    const end = () => { this._drag = false; this._dv = null; }, jump = v => { end(); this._sk = { v, at: Date.now(), npAt: this.np?.at }; this.go?.(v); this.requestUpdate(); };
+    // dragged by hand, not by the browser's range input: iOS moves a range only from its own (here invisible) knob, so a
+    // finger on the line did nothing. Down anywhere on the line puts the knob there, it follows the finger, release jumps
+    const down = ev => {
+      if (!np.seek || ev.button > 0) return; ev.stopPropagation(); ev.preventDefault();
+      const bar = ev.currentTarget, at = e => { const r = bar.getBoundingClientRect(); return Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (this.np?.dur || np.dur)); };
+      try { bar.setPointerCapture(ev.pointerId); } catch { }
+      this._drag = true; this._dv = at(ev); this.requestUpdate();
+      const move = e => { e.stopPropagation(); this._dv = at(e); this.requestUpdate(); };
+      const off = () => { bar.removeEventListener("pointermove", move); bar.removeEventListener("pointerup", up); bar.removeEventListener("pointercancel", cancel); };
+      const up = e => { e.stopPropagation(); off(); jump(at(e)); }, cancel = () => { off(); end(); this.requestUpdate(); };
+      bar.addEventListener("pointermove", move); bar.addEventListener("pointerup", up); bar.addEventListener("pointercancel", cancel);
+    };
     return html`<span class="tm">${mmss(pos)}</span>
-      <span class="bar" style=${`--p:${pos / np.dur * 100}%`}>${np.seek ? html`<input type="range" min="0" max=${Math.round(np.dur)} step="1" .value=${String(Math.round(pos))}
-        @pointerdown=${ev => { stop(ev); this._drag = true; }} @pointerup=${ev => { stop(ev); this._drag = false; }} @pointercancel=${() => { this._drag = false; }}
-        @change=${ev => { this._drag = false; this.go?.(+ev.target.value); }}>` : nothing}</span>
+      <span class=${np.seek ? "bar sk" : "bar"} style=${`--p:${pos / np.dur * 100}%`} @pointerdown=${down}>${np.seek ? html`<input type="range" tabindex="0" aria-label=${t("Positie")} min="0" max=${Math.round(np.dur)} step="1" .value=${String(Math.round(pos))}
+        @change=${ev => jump(+ev.target.value)}>` : nothing}</span>
       <span class="tm">-${mmss(np.dur - pos)}</span>`;
   }
 }
@@ -683,7 +702,9 @@ export const muStyles = `
   .mutl .tm:last-child{text-align:right}
   .mutl .bar{position:relative;flex:1;height:4px;border-radius:2px;background:linear-gradient(90deg,#fff var(--p),rgba(255,255,255,.25) var(--p))}
   .mutl .bar::after{content:"";position:absolute;left:var(--p);top:50%;width:12px;height:12px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);box-shadow:0 1px 4px rgba(0,0,0,.4)}
-  .mutl .bar input{position:absolute;left:-6px;right:-6px;top:50%;width:calc(100% + 12px);height:32px;margin:0;transform:translateY(-50%);opacity:0;cursor:pointer;touch-action:none}
+  .mutl .bar.sk{cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+  .mutl .bar.sk::before{content:"";position:absolute;left:-8px;right:-8px;top:-14px;bottom:-14px}   /* a finger-sized place to grab the thin line */
+  .mutl .bar input{position:absolute;left:0;top:50%;width:100%;height:4px;margin:0;transform:translateY(-50%);opacity:0;pointer-events:none}   /* only for the keyboard: the line itself takes the pointer */
   .mutitle .muvm{height:36px} .mutitle .muvm button{padding:0 12px} .mltitle .muvm ha-icon{--mdc-icon-size:18px;width:18px;height:18px;display:block}
   .mucar{--cv:calc(200px * var(--cz, 1));position:absolute;left:0;right:0;bottom:91px;height:var(--cv);perspective:1400px;perspective-origin:50% 40%;touch-action:pan-y;user-select:none;-webkit-user-select:none;z-index:2}
   .mucv{position:absolute;left:50%;top:0;width:var(--cv);height:var(--cv);transition:transform .5s var(--ease), opacity .4s;transform-style:preserve-3d;cursor:pointer;will-change:transform}

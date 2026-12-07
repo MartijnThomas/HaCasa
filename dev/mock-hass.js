@@ -212,6 +212,7 @@ export function makeHass(onChange) {
         if (service === "volume_set") set(s.state, { volume_level: data.volume_level });
         if (service === "shuffle_set") set(s.state, { shuffle: !!data.shuffle });
         if (service === "repeat_set") set(s.state, { repeat: data.repeat });
+        if (service === "media_seek") setTimeout(() => { states[id] = { ...states[id], attributes: { ...states[id].attributes, media_position: data.seek_position, media_position_updated_at: now() } }; onChange(hass); }, 1500);   // like Music Assistant: the new place is reported a moment later
         if (service === "open_cover") set("open", { current_position: 100 });
         if (service === "close_cover") set("closed", { current_position: 0 });
         if (service === "set_cover_position") set(data.position > 0 ? "open" : "closed", { current_position: data.position });
