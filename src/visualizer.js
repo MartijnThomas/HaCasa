@@ -239,8 +239,17 @@ export class Milk extends Live {
     if (this.cv) return;
     this.cv = document.createElement("canvas"); this.cv.width = MW; this.cv.height = MH; this.appendChild(this.cv);
     this.ctx = this.cv.getContext("2d"); this.tmp = document.createElement("canvas"); this.tmp.width = MW; this.tmp.height = MH; this.tctx = this.tmp.getContext("2d");
+    this.ro = new ResizeObserver(() => this.fit()); this.ro.observe(this); this.fit();
     this.gain = new Gain(VIZ_BANDS, 18, 1.4, 0.85); this.bass = 0; this.kickV = 0; this.dir = 1; this.last = 0; this.phase = 0;
     this.pick(STYLE_KEYS[Math.floor(Math.random() * STYLE_KEYS.length)], true);
+  }
+  /** the canvas takes the shape of the element (as many pixels as 240 × 150, so just as light), so rings stay round on a
+   *  wide screen and on a phone held upright */
+  fit() {
+    const w = this.clientWidth, h = this.clientHeight; if (!w || !h) return;
+    const k = Math.sqrt(MW * MH / (w * h)), W = Math.max(48, Math.min(480, Math.round(w * k))), H = Math.max(48, Math.min(480, Math.round(h * k)));
+    if (W === this.cv.width && H === this.cv.height) return;
+    this.cv.width = this.tmp.width = W; this.cv.height = this.tmp.height = H;
   }
   /** move to a style; the numbers slide there over ~2 s, the waveform shape switches at once (the trails hide the cut) */
   pick(key, now) {
@@ -259,7 +268,7 @@ export class Milk extends Live {
     if (beat) { this.kickV = 1; if (Math.random() < 0.25) this.dir *= -1; }
     this.kickV *= 0.85; this.phase += 0.01;
     const col = this.feed?.color || {}, base = col.vibrant || col.primary, c1 = vivid(base, Math.sin(this.phase * 0.7) * 25, now), c2 = vivid(col.accent && col.accent.some(v => v > 90) ? col.accent : base, 140, now);   // the beat colour: a different hue, not white
-    const { ctx, tctx } = this;
+    const { ctx, tctx } = this, MW = this.cv.width, MH = this.cv.height, S = Math.min(MW, MH);   // sizes of the sound's shapes go by the shorter side
     // feedback: the last image, zoomed / turned / drifted and faded
     tctx.clearRect(0, 0, MW, MH); tctx.drawImage(this.cv, 0, 0);
     ctx.clearRect(0, 0, MW, MH);
@@ -274,16 +283,16 @@ export class Milk extends Live {
     if (u) {
       ctx.beginPath();
       if (this.wave === "ring") {
-        const R = MH * (0.16 + this.bass * 0.12);
+        const R = S * (0.16 + this.bass * 0.12);
         for (let i = 0; i <= 128; i++) { const a = i / 128 * Math.PI * 2, s = (u[(i % 128) * 8] - 128) / 128, rr = R * (1 + s * 0.45); i ? ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr) : ctx.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
         ctx.closePath();
       } else if (this.wave === "rays") {
-        const n = VIZ_BANDS * 2, R0 = MH * 0.08;
-        for (let i = 0; i < n; i++) { const b = i < VIZ_BANDS ? i : n - 1 - i, a = i / n * Math.PI * 2 + this.phase, L = R0 + MH * 0.42 * lv[b]; ctx.moveTo(cx + Math.cos(a) * R0, cy + Math.sin(a) * R0); ctx.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L); }
+        const n = VIZ_BANDS * 2, R0 = S * 0.08;
+        for (let i = 0; i < n; i++) { const b = i < VIZ_BANDS ? i : n - 1 - i, a = i / n * Math.PI * 2 + this.phase, L = R0 + S * 0.42 * lv[b]; ctx.moveTo(cx + Math.cos(a) * R0, cy + Math.sin(a) * R0); ctx.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L); }
       } else if (this.wave === "kaleido") {
         // kaleidoscope: one stretch of the waveform, bent into an arc, drawn eight times around the centre (four turns,
         // each with its mirror image); the turn and the feedback grow it into a symmetric, slowly turning pattern
-        const R0 = MH * 0.06, R1 = MH * (0.38 + this.bass * 0.12), seg = 48;
+        const R0 = S * 0.06, R1 = S * (0.38 + this.bass * 0.12), seg = 48;
         for (let m = 0; m < 8; m++) {
           const base = (m >> 1) * Math.PI / 2 + this.phase * 0.6, flip = m & 1 ? -1 : 1;
           for (let i = 0; i < seg; i++) {
@@ -299,11 +308,11 @@ export class Milk extends Live {
         const sp = 1 + this.bass * 1.8 + this.kickV;
         for (let i = st.length - 1; i >= 0; i--) {
           const q = st[i], r0 = q.r; q.r *= 1 + q.v * sp; q.r += 0.4 * sp;
-          if (q.r > MW * 0.75) { st.splice(i, 1); continue; }
+          if (q.r > Math.max(MW, MH) * 0.75) { st.splice(i, 1); continue; }
           const ca = Math.cos(q.a), sa = Math.sin(q.a); ctx.moveTo(cx + ca * r0, cy + sa * r0); ctx.lineTo(cx + ca * q.r, cy + sa * q.r);
         }
       } else {
-        const amp = MH * (0.18 + this.bass * 0.15);
+        const amp = S * (0.18 + this.bass * 0.15);
         for (let i = 0; i < 128; i++) { const x = MW * i / 127, y = cy + ((u[i * 8] - 128) / 128) * amp; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
       }
       ctx.stroke();
