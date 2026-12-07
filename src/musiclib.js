@@ -123,6 +123,25 @@ function queueCovers(p, np) {
 /* the cover of what plays now: the one found for it in the queue when there is one (the player's own picture can be one
    that does not load), else the player's */
 const nowImg = (p, np) => (QU.items || []).find(y => y.img && isNow(np, y))?.img || np?.img || "";
+/* favourite on/off through Music Assistant's own API (mass_queue's send_command), the same commands as the heart in Music
+   Assistant's own app (it passes the heart on to providers that keep favourites, Apple Music's "Favourite Songs"). Taking
+   it off needs the library id (libUri). The heart flips everywhere on the page, the Favourites view is loaded again */
+const libId = uri => String(uri || "").match(/^library:\/\/(\w+)\/(\d+)$/);
+const canFav = (p, y) => !!queueId(p) && !!y?.uri && y.type !== "queue";
+/* the item's address in the library: a search hit or a track in the queue may come straight from a provider (apple_music://…).
+   Music Assistant's library/add_item gives the library item for it, the one already there when there is one (a favourite
+   always is: Music Assistant puts it in the library), so taking the heart off works right after it was put on */
+const libUri = (p, y) => libId(y.uri) ? Promise.resolve(y.uri) : y.lib ? Promise.resolve(y.lib)
+  : cmd(p, "music/library/add_item", { item: y.uri }).then(r => { if (!libId(r?.uri)) throw new Error("not in the library"); return (y.lib = r.uri); });
+function toggleFav(p, y) {
+  const on = !y.fav, same = x => x === y || x.uri === y.uri || (!!y.lib && x.uri === y.lib) || (!!x.lib && x.lib === y.lib);
+  libUri(p, y).then(u => { const m = libId(u); return on ? cmd(p, "music/favorites/add_item", { item: u }) : cmd(p, "music/favorites/remove_item", { media_type: m[1], library_item_id: m[2] }); })
+    .then(() => { y.fav = on; LIB.delete("fav"); [...LIB.values(), ...SRCH.values(), ...OPEN.values()].forEach(c => (c.items || []).forEach(x => { if (same(x)) x.fav = on; }));
+      (QU.items || []).forEach(x => { if (same(x)) x.fav = on; }); p.showToast?.(on ? t("Aan favorieten toegevoegd") : t("Uit favorieten gehaald"), 2000, "ok"); p.requestUpdate(); })
+    .catch(() => p.showToast?.(t("Favoriet aanpassen lukte niet"), 3500));
+}
+const favBtn = (p, y) => canFav(p, y) ? html`<button class=${classMap({ fav: true, on: !!y.fav })} title=${y.fav ? t("Uit favorieten") : t("Aan favorieten")} @click=${ev => { ev.stopPropagation(); toggleFav(p, y); }}><ha-icon icon=${y.fav ? "mdi:heart" : "mdi:heart-outline"}></ha-icon></button>`
+  : y?.fav ? html`<ha-icon class="fav" icon="mdi:heart"></ha-icon>` : nothing;
 const forget = uri => { OPEN.delete(uri); PLS.at = 0; LIB.delete("playlists"); };
 /** add a track or an album (Music Assistant unwraps it into its tracks) to a playlist; a new one is made first when asked */
 async function addTo(p, x, pl, name) {
@@ -182,13 +201,13 @@ function cover(p, y, cls = {}) {
 }
 const KIND = { queue: "Wachtrij", album: "Album", playlist: "Playlist", artist: "Artiest", radio: "Radiozender", track: "Nummer" };
 const muItem = x => ({ uri: x.uri, type: x.media_type, name: x.name || "", artist: (x.artists || []).map(a => a.name).filter(Boolean).join(", ") || x.owner || "",
-  img: okImg(x.image), fav: !!x.favorite, year: x.year || "" });
+  album: x.album?.name || "", img: okImg(x.image), fav: !!x.favorite, year: x.year || "" });
 
 /* the views: each one library request, kept 10 minutes. Empty ones (no favourites, no stations) are left out of the bar */
 const VIEWS = [
   ["new", "Nieuw", { media_type: "album", order_by: "timestamp_added_desc" }],
   ["recent", "Laatst gehoord", { media_type: "album", order_by: "last_played_desc" }],
-  ["fav", "Favorieten", { media_type: "album", favorite: true, order_by: "timestamp_added_desc" }],
+  ["fav", "Favorieten", [{ media_type: "album", favorite: true, order_by: "timestamp_added_desc", limit: 30 }, { media_type: "track", favorite: true, order_by: "timestamp_added_desc", limit: 50 }]],   // albums, then tracks with a heart
   ["playlists", "Playlists", { media_type: "playlist", order_by: "last_played_desc" }],
   ["artists", "Artiesten", { media_type: "artist", order_by: "name" }],
   ["radio", "Radio", { media_type: "radio", order_by: "name" }],
@@ -200,7 +219,7 @@ function view(p, key) {
   const c = LIB.get(key) || { at: 0, busy: false, items: null };
   if (!c.busy && Date.now() - c.at > TTL) {
     c.busy = true; c.at = Date.now(); LIB.set(key, c);
-    ask(p, "get_library", { limit: 60, ...v[2] }).then(r => { c.items = (r.items || []).map(muItem).filter(x => x.uri && x.name); })
+    Promise.all([].concat(v[2]).map(q => ask(p, "get_library", { limit: 60, ...q }))).then(rs => { c.items = rs.flatMap(r => r.items || []).map(muItem).filter(x => x.uri && x.name); })
       .catch(() => { c.items = c.items || []; c.err = true; }).finally(() => { c.busy = false; p.requestUpdate(); });
   }
   return c.items;
@@ -358,7 +377,8 @@ function nowPlaying(p) {
   const pl = target(p); if (!pl) return null;
   const s = p.hass.states[leaderOf(p, pl.id)], a = s?.attributes || {}; if (!s || !["playing", "paused"].includes(s.state) || !a.media_title) return null;
   return { playing: s.state === "playing", title: norm(a.media_title), album: norm(a.media_album_name), dur: +a.media_duration || 0, pos0: +a.media_position || 0, at: a.media_position_updated_at || "", id: s.entity_id,
-    name: a.media_title, artist: a.media_artist || "", albumName: a.media_album_name || "", queue: a.active_queue || "", img: okImg(a.entity_picture), seek: (+a.supported_features & 2) > 0 };
+    name: a.media_title, artist: a.media_artist || "", albumName: a.media_album_name || "", queue: a.active_queue || "", img: okImg(a.entity_picture), seek: (+a.supported_features & 2) > 0,
+    shuffle: a.shuffle, repeat: a.repeat, canShuffle: (+a.supported_features & 32768) > 0 && a.shuffle != null, canRepeat: (+a.supported_features & 262144) > 0 && a.repeat != null };
 }
 /* the time line counts on its own: an element that redraws only itself once a second, so the page is not built anew
    every second while music plays (that was a whole-page render per second, the most expensive thing on a wall tablet) */
@@ -452,11 +472,11 @@ function detail(p, { list, openItem, sel, np }) {
     const ba = !y ? nothing : q ? html`<div class="dact">${queueActs(p, y, isNow(np, y))}</div>` : y === head ? acts : html`<div class="dact">${itemActs(p, y, { withPlay: true, list: head.type === "playlist" ? head : null })}</div>`;
     return html`<aside class="muside mudet mubig" @click=${stop} @wheel=${stop} @pointerdown=${stop}>
       <div class="bigc">${img && !BAD.has(img) ? html`<i class="bc" style=${`background-image:url("${img}")`}></i>` : html`<i class="bc muph" style=${`--h:${hue(name)}`}><ha-icon icon=${ICON[y?.type || "track"] || "mdi:music"}></ha-icon></i>`}${tog}</div>
-      <div class="dhd"><div class="dti"><b>${name}</b><small>${sub}</small></div>${y?.fav ? html`<ha-icon class="fav" icon="mdi:heart"></ha-icon>` : nothing}</div>
+      <div class="dhd"><div class="dti"><b>${name}</b><small>${sub}</small></div>${y ? favBtn(p, y) : nothing}</div>
       ${ba}
     </aside>`; }
   return html`<aside class="muside mudet" @click=${stop} @wheel=${stop} @pointerdown=${stop}>
-    <div class="dhd">${thumb(head, "big")}<div class="dti"><b>${head.name}</b><small>${meta}</small></div>${head.fav ? html`<ha-icon class="fav" icon="mdi:heart"></ha-icon>` : nothing}${tog}</div>
+    <div class="dhd">${thumb(head, "big")}<div class="dti"><b>${head.name}</b><small>${meta}</small></div>${favBtn(p, head)}${tog}</div>
     ${acts}
     ${rows == null && (canOpen(head) || head.type === "queue") ? html`<div class="dempty">${t("laden…")}</div>` : nothing}
     ${rows?.length ? html`<div class="murows">${rows.map((y, k) => { const now = isNow(np, y), on = opened && sel && y.uri === sel.uri && y.uri !== head.uri && (head.type !== "queue" || st(p).sel === y.uri);
@@ -471,6 +491,9 @@ function detail(p, { list, openItem, sel, np }) {
   </aside>`;
 }
 
+/* shuffle and repeat beside the transport buttons: dimmed when off, the state in the icon and the tooltip */
+const modeBtn = (p, icon, tip, on, go) => html`<button class=${classMap({ mode: true, on })} title=${tip} @click=${ev => { ev.stopPropagation(); go(); }}><ha-icon icon=${icon}></ha-icon></button>`;
+
 /** the left: what plays now on the speaker (title, artist and album, back / play-pause / next, the time line to seek in,
  *  MilkDrop), or "Muziek" when nothing plays. The library is browsed below and on the right, so this stays the player */
 function player(p, np, where) {
@@ -481,7 +504,10 @@ function player(p, np, where) {
     <h1 class=${classMap({ long: len > 24, xlong: len > 44, muq: !!queueId(p) })} title=${queueId(p) ? t("Wachtrij tonen") : ""} @click=${ev => { if (!queueId(p)) return; ev.stopPropagation(); set(p, { view: "queue", q: null, open: null, openItem: null, sel: null }); }}>${np.name}</h1>
     <div class="sub">${[np.artist, np.albumName].filter(Boolean).join(" · ")}</div>
     <div class="muplay" @click=${ev => ev.stopPropagation()}>
+      ${np.canShuffle ? modeBtn(p, np.shuffle ? "mdi:shuffle-variant" : "mdi:shuffle-disabled", np.shuffle ? t("Shuffle aan") : t("Shuffle uit"), !!np.shuffle, () => p.call("media_player", "shuffle_set", { entity_id: id, shuffle: !np.shuffle }).then(() => { QU.at = 0; p.requestUpdate(); })) : nothing}
       ${btn("mdi:skip-previous", "media_previous_track", t("Vorige"))}${btn(np.playing ? "mdi:pause" : "mdi:play", "media_play_pause", np.playing ? t("Pauze") : t("Afspelen"), "pp")}${btn("mdi:skip-next", "media_next_track", t("Volgende"))}
+      ${np.canRepeat ? modeBtn(p, np.repeat === "one" ? "mdi:repeat-once" : np.repeat === "all" ? "mdi:repeat" : "mdi:repeat-off", np.repeat === "one" ? t("Herhaal één") : np.repeat === "all" ? t("Herhaal alles") : t("Herhalen uit"), np.repeat !== "off",
+        () => p.call("media_player", "repeat_set", { entity_id: id, repeat: { off: "all", all: "one" }[np.repeat] || "off" })) : nothing}
       ${seekBar(p, np)}
     </div>`;
 }
@@ -646,6 +672,7 @@ export const muStyles = `
   .mutitle .muplay{display:flex;align-items:center;gap:6px;margin-top:16px;max-width:620px}
   .mutitle .muplay>button{all:unset;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;color:#fff}
   .mutitle .muplay>button:hover{background:rgba(255,255,255,.1)}
+  .mutitle .muplay>button.mode{width:36px;height:36px;opacity:.45} .mutitle .muplay>button.mode.on{opacity:1} .mutitle .muplay>button.mode ha-icon{--mdc-icon-size:20px;width:20px;height:20px}
   .mutitle .muplay>button.pp{width:48px;height:48px;background:rgba(255,255,255,.92);color:#1d1d1f}
   .mutitle .muplay>button ha-icon{--mdc-icon-size:24px;width:24px;height:24px}
   .mutitle .muspk>button.mk{all:unset;cursor:pointer;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid var(--line);border-radius:50%;background:rgba(255,255,255,.08);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#fff;opacity:.7} .mutitle .muspk>button.mk ha-icon{--mdc-icon-size:18px;width:18px;height:18px} .mutitle .muspk>button.mk.on{opacity:1;background:rgba(255,255,255,.9);color:#1d1d1f}
@@ -663,7 +690,9 @@ export const muStyles = `
   .mudet .dhd{display:flex;align-items:center;gap:12px;padding:0 8px}
   .mudet .dti{min-width:0;flex:1} .mudet .dti b,.mudet .dti small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .mudet .dti b{font-size:16px} .mudet .dti small{font-size:12px;opacity:.7;margin-top:2px}
-  .mudet .fav{--mdc-icon-size:18px;width:18px;height:18px;opacity:.8}
+  .mudet ha-icon.fav{--mdc-icon-size:18px;width:18px;height:18px;opacity:.8}
+  .mudet button.fav{all:unset;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;color:#fff;opacity:.6} .mudet button.fav:hover{opacity:1;background:rgba(255,255,255,.12)} .mudet button.fav.on{opacity:.95}
+  .mudet button.fav ha-icon{--mdc-icon-size:19px;width:19px;height:19px}
   .mudet .dtog{all:unset;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.08);color:#fff} .mudet .dtog:hover{background:rgba(255,255,255,.18)}
   .mudet .dtog ha-icon{--mdc-icon-size:18px;width:18px;height:18px}
   .mudet.mubig{padding:10px;gap:10px}

@@ -36,7 +36,7 @@ export function makeHass(onChange) {
   add("media_player.sony_kd_55x85l_2", null, "on", { friendly_name: "Bedroom TV", app_name: "com.amazon.amazonvideo.livingroom", volume_level: .2 }, { device: dS1 });
   add("media_player.sony_kd_55x85l_4", null, "on", { friendly_name: "Sony KD-55X85L", source: "HDMI 1" }, { device: dS2 });
   add("media_player.sony_kd_55x85l", null, "playing", { friendly_name: "SONY KD-55X85L", app_name: "Prime Video", media_series_title: "The Boys", media_title: "S4 E3 · We'll Keep the Red Flag Flying Here", entity_picture: "/images/rooms/livingroom.png" }, { device: dS3 });
-  add("media_player.speaker", "living_room", "playing", { friendly_name: "Speaker", media_title: "B2b", media_artist: "Charli xcx", media_album_name: "Brat", app_name: "Spotify", media_content_type: "music", volume_level: .35, entity_picture: "http://192.168.1.6:8095/imageproxy/mock?size=512", entity_picture_local: "/images/rooms/lounge.png", media_duration: 178, media_position: 72, media_position_updated_at: now(), supported_features: 524288 + 4096 + 4, group_members: ["media_player.speaker"], active_queue: "mock_speaker" }, { reg: { platform: "music_assistant", config_entry_id: "mock_ma" } });
+  add("media_player.speaker", "living_room", "playing", { friendly_name: "Speaker", media_title: "B2b", media_artist: "Charli xcx", media_album_name: "Brat", app_name: "Spotify", media_content_type: "music", volume_level: .35, entity_picture: "http://192.168.1.6:8095/imageproxy/mock?size=512", entity_picture_local: "/images/rooms/lounge.png", media_duration: 178, media_position: 72, media_position_updated_at: now(), supported_features: 524288 + 4096 + 4 + 32768 + 262144 + 2, shuffle: false, repeat: "off", group_members: ["media_player.speaker"], active_queue: "mock_speaker" }, { reg: { platform: "music_assistant", config_entry_id: "mock_ma" } });
   add("media_player.kitchen_speaker", "kitchen", "idle", { friendly_name: "Kitchen speaker", volume_level: .2, supported_features: 524288 }, { reg: { platform: "music_assistant", config_entry_id: "mock_ma" } });
   add("media_player.bedroom_speaker", "bedroom", "idle", { friendly_name: "Bedroom speaker", volume_level: .25, supported_features: 524288 }, { reg: { platform: "music_assistant", config_entry_id: "mock_ma" } });
   add("cover.blind_living_room", "living_room", "open", { friendly_name: "Blind", current_position: 100 });
@@ -210,6 +210,8 @@ export function makeHass(onChange) {
         if (service === "turn_off") set("off");
         if (service === "media_play_pause") set(s.state === "playing" ? "paused" : "playing");
         if (service === "volume_set") set(s.state, { volume_level: data.volume_level });
+        if (service === "shuffle_set") set(s.state, { shuffle: !!data.shuffle });
+        if (service === "repeat_set") set(s.state, { repeat: data.repeat });
         if (service === "open_cover") set("open", { current_position: 100 });
         if (service === "close_cover") set("closed", { current_position: 0 });
         if (service === "set_cover_position") set(data.position > 0 ? "open" : "closed", { current_position: data.position });
@@ -271,7 +273,9 @@ export function makeHass(onChange) {
         const ar = [...new Set(al.map(x => x.artists[0].name))].map((n, i) => ({ media_type: "artist", uri: `library://artist/${i + 1}`, name: n, image: i % 2 ? null : cover(n.split(" ")[1] || n, 120 + i * 30) }));
         const ra = [{ media_type: "radio", uri: "library://radio/1", name: "Radio Lighthouse", image: cover("FM", 10), favorite: true }];
         const d = msg.service_data;
-        if (msg.service === "get_library") { const by = { album: al, playlist: pl, artist: ar, radio: ra }[d.media_type] || [];
+        if (msg.service === "get_library") { const tr = [["Night Drive", "Lake Atlas"], ["Paper Moon", "Mira Holt"], ["Static Bloom", "June Okafor"]].map(([n, a], i) => ({ media_type: "track", uri: i === 2 ? "apple_music://track/7731" : `library://track/${500 + i}`, name: n, image: cover(n.split(" ")[0], 120 + i * 50), favorite: true, artists: [{ name: a }], album: { name: "Mock Album" } }));
+          const by = { album: al, playlist: pl, artist: ar, radio: ra, track: tr }[d.media_type] || [];
+          const U = window.__unfav || new Set(), id = x => x.uri.split("/").pop(); by.forEach(x => { if (U.has(id(x))) x.favorite = false; else if (window.__fav?.has(id(x))) x.favorite = true; });
           let items = d.favorite ? by.filter(x => x.favorite) : by.slice(); if (d.order_by === "last_played_desc") items = items.slice().reverse(); return Promise.resolve({ response: { items } }); }
         if (msg.service === "search") { const q = String(d.name || "").toLowerCase(), m = x => x.name.toLowerCase().includes(q) || (x.artists || []).some(a => a.name.toLowerCase().includes(q));
           return Promise.resolve({ response: { artists: ar.filter(m), albums: al.filter(m), playlists: pl.filter(m), tracks: [], radio: ra.filter(m) } }); }
@@ -292,6 +296,11 @@ export function makeHass(onChange) {
         if (msg.service === "play_queue_item") return Promise.resolve({ response: {} });
         if (msg.service === "remove_playlist_tracks") { const l = M[+d.playlist_id]; d.positions_to_remove.slice().sort((a, b) => b - a).forEach(i => l?.splice(i - 1, 1)); return Promise.resolve({ response: {} }); }
         if (msg.service === "send_command") { const c = d.command, x = d.data || {};
+          if (c === "music/library/add_item") { const m = String(x.item).match(/^\w+:\/\/(\w+)\/(\w+)$/); return Promise.resolve({ response: { response: m ? { uri: `library://${m[1]}/${/^\d+$/.test(m[2]) ? m[2] : 4242}` } : null } }); }
+          if (c === "music/favorites/add_item" || c === "music/favorites/remove_item") { (window.__favLog = window.__favLog || []).push(c + " " + JSON.stringify(x));
+            const U = window.__unfav = window.__unfav || new Set(), F = window.__fav = window.__fav || new Set(), k = String(x.library_item_id || String(x.item).split("/").pop());
+            if (c.endsWith("add_item")) { U.delete(k); F.add(k); } else { U.add(k); F.delete(k); } }
+          if (c === "music/favorites/add_item" || c === "music/favorites/remove_item") return Promise.resolve({ response: { response: null } });
           if (c === "player_queues/get") return Promise.resolve({ response: { response: { queue_id: x.queue_id, current_index: 12 } } });
           if (c === "player_queues/items") return Promise.resolve({ response: { response: Array.from({ length: x.limit }, (_, k) => ({ queue_item_id: "q" + (x.offset - 10 + k), image: { proxy_id: "px" + (x.offset - 10 + k) } })) } });
           if (c === "music/playlists/library_items") return Promise.resolve({ response: { response: [{ item_id: "1", uri: "library://playlist/1", name: "Sunday Morning", is_editable: false }, { item_id: "2", uri: "library://playlist/2", name: "Focus", is_editable: false }, { item_id: "3", uri: "library://playlist/3", name: "Dinner", is_editable: true }, ...Object.keys(M).filter(k => k > 3).map(k => ({ item_id: k, uri: `library://playlist/${k}`, name: M[k].name, is_editable: true }))] } });
