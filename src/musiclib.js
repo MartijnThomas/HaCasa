@@ -305,7 +305,7 @@ export function muCard(p) {
   const items = (view(p, "new") || []).slice(0, 8);
   if (!items.length) return null;
   const x = items[Math.floor(Date.now() / 10000) % items.length];
-  return html`<div class="card mlib mu" ${pressDir(p, { tap: () => { p._mu = null; p._muKeep = true; set(p, { view: "new", q: null, open: null, openItem: null, sel: x.uri }); p.goPath("__muziek__"); } })}>
+  return html`<div class="card mlib mu solid" ${pressDir(p, { tap: () => { p._mu = null; p._muKeep = true; set(p, { view: "new", q: null, open: null, openItem: null, sel: x.uri }); p.goPath("__muziek__"); } })}>
     ${keyed(x.uri, cover(p, x))}
     <div class="i">${ico("mdi:music-box-multiple-outline", "music")}</div>
     <div class="c">${t("Nieuw in de muziek")}</div>
@@ -559,7 +559,7 @@ export function muRoom(p) {
       if (row && box) box.scrollTop += row.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 2 + row.offsetHeight / 2;
       const card = r.querySelector(".strip .card.munow"), strip = card?.closest(".strip");   // the playing card first in the strip, like a picked title
       if (card && strip) strip.scrollLeft = Math.max(0, strip.scrollLeft + card.getBoundingClientRect().left - strip.getBoundingClientRect().left - parseFloat(getComputedStyle(strip).paddingLeft || 0)); })); }
-  const cards = shown.map((y, k) => { const now = isNow(np, y); return html`<div class=${classMap({ card: true, mlib: true, mu: true, mlsel: y.uri === sel.uri, mutrk: y.type === "track", munow: now })} ${pressDir(p, { tap: () => set(p, { sel: y.uri }), hold: y.play !== false ? () => play(p, y) : null })}>
+  const cards = shown.map((y, k) => { const now = isNow(np, y); return html`<div class=${classMap({ card: true, mlib: true, mu: true, solid: y.type !== "radio", mlsel: y.uri === sel.uri, mutrk: y.type === "track", munow: now })} ${pressDir(p, { tap: () => set(p, { sel: y.uri }), hold: y.play !== false ? () => play(p, y) : null })}>
       ${cover(p, y, { logo: y.type === "radio" })}
       ${y.type === "track" && openItem && openItem.type !== "artist" ? html`<div class="c">${y.pos || k + 1}${y.dur ? ` · ${mmss(y.dur)}` : ""}</div>` : s.q ? html`<div class="c">${t(KIND[y.type] || "Nummer")}</div>` : nothing}
       <div class="n">${y.name}</div>
@@ -574,6 +574,7 @@ export const muStyles = `
   .bg.mublur{inset:-6%;filter:blur(44px) saturate(1.25) brightness(.8);animation:fadeIn .4s ease-out both}   /* no slow zoom: invisible on a blurred cover, and it made every glass element above it re-blur each frame */
   .bg.mublur[style*="data:image/jpeg"]{inset:0;filter:none}   /* blurred already (soft()): just scaled up */
   .card.mlib.mu .mlbg{background-position:center}
+  .card.mlib.mu.solid{backdrop-filter:none;-webkit-backdrop-filter:none}   /* the cover fills the card: a glass blur under it is never seen, yet it was paid for on ~60 cards (radio logos are not full, they keep it) */
   .card.mlib.mu .mlbg.logo{background-size:70% auto;background-color:rgba(255,255,255,.06)}
   .card.mlib .mlbg.muph{background:linear-gradient(150deg,hsl(var(--h) 38% 34%),hsl(calc(var(--h) + 50) 34% 14%));display:flex;align-items:center;justify-content:center}
   .card.mlib .mlbg.muph ha-icon{--mdc-icon-size:72px;width:72px;height:72px;color:rgba(255,255,255,.22);margin-top:-12%}
