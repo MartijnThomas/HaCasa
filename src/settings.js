@@ -2,6 +2,7 @@
 // frontend user-data storage (frontend/set_user_data). config.json stays the base; user data overrides it.
 // The page is split into tabs (left) so each topic stays small.
 import { mediaCandidates } from "./medialib.js";
+import { muPlayers } from "./musiclib.js";
 import { habitStatus } from "./habits.js";
 import { situationOf, SITUATION_LABEL } from "./situation.js";
 import { tickerCalendars } from "./extras2.js";
@@ -62,7 +63,7 @@ export function mergeConfig(...layers) {
 /** settings that only this fork has (not in the original HaCasa): their label gets a small "Fork" tag (in settings and
     setting forms only, never on the cards themselves), so it is clear what
     differs from Damian's version. Dutch keys, compared after translation; keep in step when a setting is added or upstreamed */
-const FORK_ONLY = ["Agenda in de meldingen", "Bij muziek: MilkDrop", "Kamericoon", "Kamerknoppen", "Knopgrootte", "Muziek visualiseren", "Nachts dimmen", "Persoonlijkheid", "Persoonlijkheid: taal", "Prestatiemodus", "Randen van de kaartenrij", "Situatie uit helper", "Startfoto volgt weer en tijd", "Startpagina volgt de situatie", "Voordeur", "Voorstellen uit gewoonten", "Weer op de startpagina", "Weer over de foto", "Kleur van het dagdeel", "Weerinfo: UV-index", "Weerinfo: luchtkwaliteit", "Weerinfo: waarschuwingen", "Weerkaart", "Weerkaart: taal", "Weerkaart: tekst", "‘Ik ga weg’ zet het alarm aan", "Bediening", "Tegelgrootte", "’s Nachts", "Foto met licht aan", "Effecten", "Extra kopwaarden", "Weerinfo: pollen", "Nieuw in de mediatheek", "In de kamerbalk", "Mediatheek"];
+const FORK_ONLY = ["Agenda in de meldingen", "Bij muziek: MilkDrop", "Kamericoon", "Kamerknoppen", "Knopgrootte", "Muziek visualiseren", "Nachts dimmen", "Persoonlijkheid", "Persoonlijkheid: taal", "Prestatiemodus", "Randen van de kaartenrij", "Situatie uit helper", "Startfoto volgt weer en tijd", "Startpagina volgt de situatie", "Voordeur", "Voorstellen uit gewoonten", "Weer op de startpagina", "Weer over de foto", "Kleur van het dagdeel", "Weerinfo: UV-index", "Weerinfo: luchtkwaliteit", "Weerinfo: waarschuwingen", "Weerkaart", "Weerkaart: taal", "Weerkaart: tekst", "‘Ik ga weg’ zet het alarm aan", "Bediening", "Tegelgrootte", "’s Nachts", "Foto met licht aan", "Effecten", "Extra kopwaarden", "Weerinfo: pollen", "Nieuw in de mediatheek", "In de kamerbalk", "Mediatheek", "Muziek", "Music Assistant-ID"];
 /** fork settings already offered to the original as a pull request (still open): the label also gets a "PR #n" tag that
     links to it; drop an entry once the PR is merged or closed */
 const UPSTREAM_PR = { "Foto met licht aan": 257, "Effecten": 257, "Prestatiemodus": 275 };
@@ -208,7 +209,7 @@ export function renderSettings(p) {
         ${d.situations ? field(t("Situatie uit helper"), select(p.hass, "input_select", d.situationEntity, v => set("situationEntity", v || undefined), { empty: t("automatisch (klok en aanwezigheid)") }), t("een input_select met de opties morning, day, evening, night, away; leeg = automatisch")) : nothing}
         ${field(t("Weerkaart"), pills([{ v: "", l: "HaCasa" }, { v: "outside", l: t("Weerinfo") }], d.wxAnim === "outside" ? "outside" : "", "", v => set("wxAnim", v || undefined)), t("HaCasa: de bewegende lucht met de temperatuur; weerinfo: waarschuwingen, pollen, uv, luchtkwaliteit en de dag, voor als de achtergrondfoto het weer al toont"))}
         ${d.wxAnim === "outside" ? html`
-          ${field(t("Weerinfo: waarschuwingen"), select(p.hass, "sensor", d.outWarn, v => set("outWarn", v || undefined), { filter: s => Array.isArray(s.attributes.alerts) || s.attributes.warning_count != null || (p.hass.entities?.[s.entity_id]?.platform === "nl_weather" && p.hass.entities[s.entity_id].translation_key === "weather_alert") }), t("automatisch = KNMI via NL Weather, anders DWD; kies bij meerdere locaties de gewenste bron"))}
+          ${field(t("Weerinfo: waarschuwingen"), select(p.hass, "sensor", d.outWarn, v => set("outWarn", v || undefined), { filter: s => Array.isArray(s.attributes.alerts) || s.attributes.warning_count != null || p.hass.entities?.[s.entity_id]?.platform === "dwd_weather_warnings" || (p.hass.entities?.[s.entity_id]?.platform === "nl_weather" && p.hass.entities[s.entity_id].translation_key === "weather_alert") }), t("automatisch = KNMI via NL Weather, anders DWD; kies bij meerdere locaties de gewenste bron"))}
           ${field(t("Weerinfo: UV-index"), select(p.hass, "sensor", d.outUv, v => set("outUv", v || undefined), { filter: s => /uv/i.test(s.entity_id + " " + (s.attributes.unit_of_measurement || "")) }), t("automatisch = OpenUV, anders de uv-index van het weer"))}
           ${field(t("Weerinfo: luchtkwaliteit"), select(p.hass, "sensor", d.outAqi, v => set("outAqi", v || undefined), { filter: s => s.attributes.device_class === "aqi" }), t("een AQI-sensor; pollen komen automatisch van DWD-Pollenflug en Kleenex Pollenradar"))}
           ${Object.values(p.hass.entities || {}).some(e => e.platform === "kleenex_pollenradar") ? field(t("Weerinfo: pollen"), select(p.hass, "sensor", d.outPollenNative, v => set("outPollenNative", v || undefined), { filter: s => p.hass.entities?.[s.entity_id]?.platform === "kleenex_pollenradar" && p.hass.entities[s.entity_id].translation_key === "trees" }), t("automatisch = rechtstreeks uit Kleenex; kies bij meerdere locaties de gewenste bron")) : nothing}` : nothing}
@@ -258,6 +259,12 @@ export function renderSettings(p) {
           : field(t("Bronnen"), html`<span class="mlnone">${t("geen gevonden")}</span>`, t("welke integraties je nodig hebt: zie Uitleg hieronder"))}
         <div class="f"><span>${t("Welke bronnen?")}<small>${t("wat herkend wordt en welke integraties je nodig hebt")}</small></span><button @click=${() => p.openPopup({ type: "mlhelp" })}>${t("Uitleg")}</button></div>
         ${field(t("Titels per bron"), html`<input type="number" min="1" max="30" .value=${String(md.max || 12)} @change=${e => setMd("max", +e.target.value && +e.target.value !== 12 ? +e.target.value : undefined)}>`)}`); })()}
+      ${muPlayers(p).length ? (() => { const mu = d.music || {}, setMu = (k, v) => set("music", { ...mu, [k]: v });
+        return sec(t("Muziek"), t("je muziekbibliotheek uit Music Assistant: kaart op de startpagina, eigen pagina met zoeken en filters, afspelen en koppelen op je speakers"), html`
+        ${field(t("Tonen"), check(mu.off !== true, v => setMu("off", v ? undefined : true)))}
+        ${field(t("In de kamerbalk"), check(mu.room !== false, v => setMu("room", v ? undefined : false)), t("Muziek als laatste kamer in de balk met de kamers; anders via Meer"))}
+        ${field(t("Hoezen"), html`<span class="mlnone">${t("rechtstreeks van Music Assistant en de diensten")}</span>`, t("hoezen die Music Assistant zelf levert, komen via de Music Assistant-app in Home Assistant, zoals in het Music Assistant-paneel (alleen voor beheerders); voor anderen alleen als Music Assistant een https-adres heeft (Webserver → Basis-URL)"))}
+        ${field(t("Music Assistant-ID"), html`<input type="text" placeholder=${t("automatisch")} .value=${mu.entry || ""} @change=${e => setMu("entry", e.target.value.trim() || undefined)}>`, t("alleen nodig als de bibliotheek leeg blijft: de ID uit het adres van de integratie in Home Assistant"))}`); })() : nothing}
       ${sec(t("Zwevende mediaspeler"), t("op telefoons een nu-speelt-balk boven de navigatie; tik erop voor de bediening"), html`
         ${field(t("Tonen"), check(!!d.home?.nowPlaying?.on, v => setNp("on", v || undefined)))}
         ${field(t("Speler"), select(hass, "media_player", d.home?.nowPlaying?.player, v => setNp("player", v || undefined), { empty: t("de speler die nu speelt") }))}

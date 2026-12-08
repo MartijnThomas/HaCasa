@@ -87,7 +87,8 @@ const FOCUS = { pollen: "pollen", uv: "kpi-uv", aqi: "kpi-aqi", today: "week", w
 /** the active warnings as a line under the greeting: names and until when; a tap opens them in the weather popup */
 export function warningItem(p) {
   const src = outsideSources(p), warn = warnings(st(p, src.warn));
-  if (!warn.length) return warningFailed(p, src) ? { k: "warnings", icon: "mdi:information-outline", title: t("Waarschuwingen niet beschikbaar"), text: t("Controleer de waarschuwingsbron"), tap: () => p.openPopup({ type: "weather", focus: "warn" }) } : null;
+  // a warning source that is down (DWD drops out for hours now and then) is only reported in the weather popup
+  if (!warn.length) return null;
   const until = warn.map(x => x.end).filter(Boolean).sort((x, y) => y - x)[0];
   return { k: "warnings", icon: "mdi:alert-outline", title: warn.map(x => x.name).join(` ${t("en")} `), text: until ? t("tot {t}", { t: untilText(until) }) : t("waarschuwing"), tap: () => p.openPopup({ type: "weather", focus: "warn" }) };
 }
@@ -99,7 +100,6 @@ export function outsideCard(p, w) {
     <div class="i">${wxIcon(nightCond(w?.state || "", nightAt(p.hass)), 36)}</div>
     <div class="c">${t("Weerinfo")}</div>
     ${top ? html`<button class="owarn" style=${`--wc:${top.color}`} @click=${() => p.openPopup({ type: "weather", focus: "warn" })}><ha-icon icon="mdi:alert-outline"></ha-icon><span>${warn.map(x => x.name).join(` ${t("en")} `)}${until ? html`<em> · ${t("tot {t}", { t: untilText(until) })}</em>` : nothing}</span></button>` : nothing}
-    ${warningFailed(p, src) ? html`<button class="owarn" style="--wc:#9e9e9e" @click=${() => p.openPopup({ type: "weather", focus: "warn" })}>${t("Waarschuwingen niet beschikbaar")}</button>` : nothing}
     <div class="ofacts">${list.map(f => html`<button class=${f.hot ? "hot" : ""} @click=${() => p.openPopup({ type: "weather", focus: FOCUS[f.k] })}><small>${f.label}</small><b>${f.value}</b></button>`)}</div>
   </div>`;
 }

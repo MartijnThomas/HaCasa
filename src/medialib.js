@@ -165,7 +165,7 @@ export function mlibCard(p) {
   const src = mediaSources(p), all = src.flatMap((g, gi) => g.items.slice(0, 5).map((x, i) => ({ x, gi, i })));
   const k = Math.floor(Date.now() / 10000) % all.length, cur = all[k], x = cur.x, total = src.reduce((n, g) => n + g.items.length, 0);
   const img = x.fanart || x.poster, genre = String(x.genres || "").split(/\s*[,/|]\s*/)[0];
-  return html`<div class="card mlib" ${pressDir(p, { tap: () => { p._mlSel = { k: keyOf(x) }; p._mlMore = false; p._mlFilt = null; p.goPath("__mediatheek__"); } })}>
+  return html`<div class=${classMap({ card: true, mlib: true, solid: !!img })} ${pressDir(p, { tap: () => { p._mlSel = { k: keyOf(x) }; p._mlMore = false; p._mlFilt = null; p.goPath("__mediatheek__"); } })}>
     ${keyed(img || "none", img ? html`<div class=${classMap({ mlbg: true, post: !x.fanart })} style=${`background-image:url("${img}")`}></div>` : nothing)}
     <div class="i">${ico("mdi:movie-open-outline", "movie")}</div>
     <div class="c">${t("{n} nieuw", { n: total })}</div>
@@ -286,7 +286,7 @@ export function mlibRoom(p) {
   // at most 80 cards (a library has hundreds; each card loads its picture): the rest is one card that says to filter
   const CAP = 80, shown = list.slice(0, CAP);
   const cards = shown.map((e, k) => { const y = e.x, img = y.fanart || y.poster, first = k === 0 || shown[k - 1].gi !== e.gi;
-    return html`<div class=${classMap({ card: true, mlib: true, mlsel: e.gi === gi && e.ii === ii })} ${pressDir(p, { tap: () => pick(y) })}>
+    return html`<div class=${classMap({ card: true, mlib: true, solid: !!img, mlsel: e.gi === gi && e.ii === ii })} ${pressDir(p, { tap: () => pick(y) })}>
       ${img ? html`<div class=${classMap({ mlbg: true, post: !y.fanart })} style=${`background-image:url("${img}")`}></div>` : nothing}
       ${first && f.src == null ? html`<div class="c">${src[e.gi].name}</div>` : nothing}
       <div class="n">${y.title}</div>
@@ -327,6 +327,7 @@ export const mlibStyles = `
   .card.mlib{grid-template-areas:"i c" ". ." "n n" "s s";grid-template-rows:max-content 1fr max-content max-content;isolation:isolate;overflow:hidden}
   .card.mlib .mlbg{position:absolute;inset:0;z-index:-2;background:center/cover no-repeat;animation:mlin .9s ease both}
   .card.mlib .mlbg.post{background-position:center 20%}
+  .card.mlib.solid{backdrop-filter:none;-webkit-backdrop-filter:none}   /* the poster or fanart fills the card: a glass blur under it is never seen */
   .card.mlib::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(to top,rgba(12,12,12,.82),rgba(12,12,12,.15) 55%,rgba(12,12,12,.35));pointer-events:none}
   .card.mlib .n,.card.mlib .s,.card.mlib .c{text-shadow:0 1px 8px rgba(0,0,0,.5)}
   .card.mlib .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

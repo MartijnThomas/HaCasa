@@ -1,6 +1,7 @@
 import { outsideStyles } from "./outside.js";
 import { situationStyles } from "./situation.js";
 import { mlibStyles } from "./medialib.js";
+import { muStyles } from "./musiclib.js";
 import { eqStyles } from "./visualizer.js";
 import { css, unsafeCSS } from "lit";
 import { settingsStyles } from "./settings.js";
@@ -1114,6 +1115,7 @@ export const styles = css`
   ${unsafeCSS(outsideStyles)}
   ${unsafeCSS(situationStyles)}
   ${unsafeCSS(mlibStyles)}
+  ${unsafeCSS(muStyles)}
   ${unsafeCSS(eqStyles)}
   ${unsafeCSS(extraStyles)}
   ${unsafeCSS(extra2Styles)}
@@ -1132,6 +1134,20 @@ export const styles = css`
   .card.unavailable .i,.card.unavailable .c,.card.unavailable .lbl,.card.unavailable .prog,.card.unavailable hcn-cam-snap{display:none}
   .card.unavailable .n{margin-bottom:6px}
   @media (max-width:900px){ .card.unavailable{padding:0 16px} }
+  /* fork: a phone on its side has the notch (and the rounded corners) left or right. Every page margin comes from --pad, so
+     it grows to the safe area there: title, cards, top bar and bottom bar all keep clear of it. Not in a dashboard card
+     (Home Assistant's own layout keeps that clear) */
+  @media (max-width:900px) and (orientation:landscape){ :host(:not(.in-card)){--pad:max(20px, var(--safe-area-inset-left, env(safe-area-inset-left, 0px)), var(--safe-area-inset-right, env(safe-area-inset-right, 0px)))} }
+  @media (max-width:900px) and (orientation:landscape) and (max-height:560px){   /* phone on its side: little height, so a slim header and more, smaller cards per row */
+    :host(:not(.in-card)) .title{padding:calc(72px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) var(--pad) 8px}
+    :host(:not(.in-card)) .title .temp{font-size:10px}
+    :host(:not(.in-card)) .title h1{font-size:28px;letter-spacing:-.8px;margin:4px 0 2px}
+    :host(:not(.in-card)) .title .sub{font-size:13px}
+    :host(:not(.in-card)) .pills{margin-top:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+    :host(:not(.in-card)) .pills::-webkit-scrollbar{display:none}
+    :host(:not(.in-card)) .pills button{height:28px;flex:none}
+    :host(:not(.in-card)) .strip{grid-template-columns:repeat(4,1fr)}
+  }
   ${unsafeCSS(skyStyles)}
   ${unsafeCSS(diaryStyles)}
   ${unsafeCSS(travelStyles)}
