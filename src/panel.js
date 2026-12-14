@@ -1265,7 +1265,7 @@ class HacasaNova extends LitElement {
    *  (#198, P2). tick is a plain field: the next render picks the same line, so Lit leaves the classes as they are */
   nextTickerLine() {
     this.tick++;
-    for (const tk of this.renderRoot?.querySelectorAll(".ticker") || []) {
+    for (const tk of this.renderRoot?.querySelectorAll(".ticker,.plturn") || []) {
       const rows = [...tk.children]; if (rows.length < 2) continue;
       const i = this.tick % rows.length; rows.forEach((d, k) => d.classList.toggle("show", k === i));
     }

@@ -1,9 +1,10 @@
 // fork: plants. One card for every plant.* of the HACS "Plant" integration, the thirstiest first: its soil moisture as a dot
 // on a scale with the ideal range. A tap on a plant opens its moisture, nutrients, light and temperature. The card
-// warns about the soil, and shows a small icon for nutrients or temperature outside the ideal range. Light only when asked for:
+// warns about the soil, and takes turns in its corner with nutrients or temperature outside the ideal range. Light only when asked for:
 // indoors it is below the ideal for most of the year, a warning that is always on says nothing.
 import { html, nothing, svg } from "lit";
 import { classMap } from "lit/directives/class-map.js";
+import { live } from "lit/directives/live.js";
 import { t, locale, timeOpts } from "./i18n.js";
 import { domain, num, unavailable } from "./util.js";
 import { pressDir, uico, anyIco, cardCfg, infoCls, ovr } from "./cards.js";
@@ -68,33 +69,34 @@ const bar = (r, at) => { const from = r.min != null ? at(r.min) : 0, to = r.max 
   return html`<span class="plbar">${r.min != null || r.max != null ? html`<i class="ideal" style=${`left:${pct(from)};right:${pct(1 - to)}`}></i>` : nothing}${r.v != null ? html`<i class=${"now" + good(r)} style=${`left:${pct(at(r.v))}`}></i>` : nothing}</span>`; };
 const percent = v => v / 100;
 
-/* what a row can point out besides its moisture: the symbol of the reading with an arrow, down for too little and up for too much; cards[key].hints is the choice, nutrients and temperature without one */
-const SUN = "mdi:white-balance-sunny";   // literal: the name of an icon, the filled sun that stays readable this small
+const SUN = "mdi:white-balance-sunny";   // literal: the name of an icon
+
+/* what the corner of the card can say. Moisture always; cards[key].hints chooses the others, nutrients and temperature without a choice */
 const HINTS = () => [
-  { k: "conductivity", label: t("Voedingsstoffen"), low: ["mdi:sprout-outline", t("Te weinig voedingsstoffen")], high: ["mdi:sprout-outline", t("Te veel voedingsstoffen")] },
-  { k: "temperature", label: t("Temperatuur"), low: ["mdi:thermometer", t("Te koud"), n => t("{n} te koud", { n })], high: ["mdi:thermometer", t("Te warm"), n => t("{n} te warm", { n })] },
-  { k: "light", label: t("Licht"), low: [SUN, t("Te donker"), n => t("{n} te donker", { n })], high: [SUN, t("Te veel licht"), n => t("{n} te licht", { n })] }
+  { k: "conductivity", label: t("Voedingsstoffen"), low: [n => t("{n} bemesten", { n }), t("bemesten")], high: [n => t("{n} overbemest", { n }), t("overbemest")] },
+  { k: "temperature", label: t("Temperatuur"), low: [n => t("{n} te koud", { n }), t("Te koud")], high: [n => t("{n} te warm", { n }), t("Te warm")] },
+  { k: "light", label: t("Licht"), low: [n => t("{n} te donker", { n }), t("Te donker")], high: [n => t("{n} te licht", { n }), t("Te veel licht")] }
 ];
 const HINTS_DEF = ["conductivity", "temperature"];
-const hintsOf = (x, on) => HINTS().filter(h => on.includes(h.k)).map(h => { const side = x[h.k === "light" ? "dli" : h.k].side; return side ? Object.assign([...(side < 0 ? h.low : h.high)], { side }) : null; }).filter(Boolean);
-/** the corner of the card: dry soil first, then wet soil, then the hints (named when they all say the same) */
-function headline(list, hints) {
-  const n = side => list.filter(x => x.moisture.side === side).length, kinds = new Set(hints.flat().map(h => h[1])), many = hints.filter(h => h.length).length;
-  if (n(-1)) return t("{n} te droog", { n: n(-1) });
-  if (n(1)) return t("{n} te nat", { n: n(1) });
-  if (!many) return t("Alles goed");
-  const one = kinds.size === 1 && hints.flat()[0][2];
-  return one ? one(many) : many === 1 ? t("1 aandachtspunt") : t("{n} aandachtspunten", { n: many });
+/** the messages of the corner, the soil first: [{ text, ids: the plants it is about, who: the name when it is one plant, what: the words behind that name }] */
+function messages(list, on) {
+  const soil = { k: "moisture", low: [n => t("{n} te droog", { n }), t("Te droog")], high: [n => t("{n} te nat", { n }), t("Te nat")] };
+  return [soil, ...HINTS().filter(h => on.includes(h.k))].flatMap(h => [[-1, h.low], [1, h.high]].map(([side, [say, what]]) => {
+    const hit = list.filter(x => x[h.k === "light" ? "dli" : h.k].side === side);
+    return hit.length ? { text: say(hit.length), ids: hit.map(x => x.id), who: hit.length === 1 && hit[0].name, what } : null; })).filter(Boolean);
 }
 
+/* Several messages take turns, on the beat of the title ticker (panel.js nextTickerLine moves "show", so live() compares with the page: a message that comes or goes between two beats leaves one line). A row carries the numbers
+   of the messages it belongs to (m1, m2 …): the names the corner is talking about stand out. The icon says what the card is, so the corner has the whole line: one plant is called
+   by its name there (by its number where the card is narrow), and a title shows only when someone gave the card one. */
 export function plantsCard(p, key = "plants") {
-  const list = plantList(p, key), cfg = cardCfg(p, key), hints = list.map(x => hintsOf(x, cfg.hints || HINTS_DEF)), dry = list.some((x, i) => x.moisture.side || hints[i].length);
+  const list = plantList(p, key), cfg = cardCfg(p, key), msgs = messages(list, cfg.hints || HINTS_DEF), now = msgs.length ? p.tick % msgs.length : 0;
   const open = id => p.openPopup({ type: "plants", key, id });
-  return html`<div class=${classMap({ card: true, plants: true, dry, ...infoCls(cfg) })} ${pressDir(p, { tap: () => open(list[0]?.id) })}>
+  return html`<div class=${classMap({ card: true, plants: true, titled: !!cfg.name, ...infoCls(cfg) })} ${pressDir(p, { tap: () => open(list[0]?.id) })}>
     <div class="i">${uico(cfg.icon, "mdi:flower-outline", "plant")}</div>
-    <div class="c">${ovr(p, key, "state") ?? (list.length ? headline(list, hints) : "")}</div>
+    <div class="c">${ovr(p, key, "state") ?? (msgs.length ? html`<div class="plturn">${msgs.map((m, k) => html`<span class=${live(k === now ? "show" : "")}>${m.who ? html`<i class="plwho">${m.who}</i><i class="plwhat">${m.what}</i><i class="plnr">${m.text}</i>` : m.text}</span>`)}</div>` : list.length ? t("Alles goed") : "")}</div>
     <div class="n">${cfg.name || t("Planten")}</div>
-    <div class="plrows">${list.length ? nothing : html`<span class="plnone">${t("Nog geen planten gekozen")}</span>`}${list.slice(0, 4).map((x, i) => html`<button class=${classMap({ dry: x.moisture.side !== 0, off: x.moisture.v == null })} title=${[x.name, ...hints[i].map(h => h[1])].join(" · ")} @click=${() => open(x.id)}><span class="plw"><span class="pln">${x.name}</span>${hints[i].map(h => html`<span class="plhint" role="img" aria-label=${h[1]}><ha-icon icon=${h[0]}></ha-icon><svg viewBox="0 0 6 10"><path d=${h.side < 0 ? "M3 1v8M.8 6.6 3 9l2.2-2.4" : "M3 9V1M.8 3.4 3 1l2.2 2.4"}/></svg></span>`)}</span>${bar(x.moisture, percent)}<b>${fmt(x.moisture)}</b></button>`)}</div>
+    <div class="plrows">${list.length ? nothing : html`<span class="plnone">${t("Nog geen planten gekozen")}</span>`}${list.slice(0, 4).map(x => html`<button class=${[x.moisture.side ? "dry" : "", x.moisture.v == null ? "off" : "", ...msgs.map((m, k) => m.ids.includes(x.id) ? `m${k + 1}` : "")].filter(Boolean).join(" ")} title=${x.name} @click=${() => open(x.id)}><span class="pln">${x.name}</span>${bar(x.moisture, percent)}<b>${fmt(x.moisture)}</b></button>`)}</div>
   </div>`;
 }
 
@@ -164,30 +166,36 @@ export function plantsFields(p, key, draft, upd, row) {
   const on = draft.hints || HINTS_DEF, tip = k => { const next = HINTS().map(h => h.k).filter(x => (x === k) !== on.includes(x)); upd({ hints: next.join() === HINTS_DEF.join() ? undefined : next }); };
   return html`${row(t("Planten"), html`<div class="chips">${all.map(s => html`<button class=${cur.includes(s.entity_id) ? "on" : ""} title=${s.entity_id} @click=${() => flip(s.entity_id)}>${s.attributes.friendly_name || s.entity_id}</button>`)}</div>`,
     key === "plants" ? t("standaard alle planten; minstens één") : t("standaard de planten in deze ruimte; je kunt er ook andere kiezen"))}
-    ${row(t("Ook melden"), html`<div class="chips">${HINTS().map(h => html`<button class=${on.includes(h.k) ? "on" : ""} @click=${() => tip(h.k)}>${h.label}</button>`)}</div>`, t("een icoon achter de naam als dit buiten het ideale bereik ligt; het bodemvocht telt altijd mee"))}`;
+    ${row(t("Ook melden"), html`<div class="chips">${HINTS().map(h => html`<button class=${on.includes(h.k) ? "on" : ""} @click=${() => tip(h.k)}>${h.label}</button>`)}</div>`, t("wisselt rechtsboven af met het bodemvocht als dit buiten het ideale bereik ligt"))}`;
 }
 
 export const plantsStyles = `
-  /* the dot carries the only colour: soft green in the ideal range, soft orange outside it, white when there is nothing to judge.
-     Names, values, icons and the range itself stay ink. Fixed colours, because a theme may darken --hc-warn and --hc-ok so they
+  /* the dot carries the colour: soft green in the ideal range, soft orange outside it, white when there is nothing to judge;
+     the range is a hint of the same green. Names, values and icons stay ink. Fixed colours, because a theme may darken --hc-warn and --hc-ok so they
      read as text on a light card, and a dot turns brown */
-  .card.plants,.popup{--pl-good:#a5d196;--pl-dot:#f5b96b;--pl-ideal:color-mix(in srgb,var(--hc-ink) 26%,transparent)}   /* literal: see above */
+  .card.plants,.popup{--pl-good:#a5d196;--pl-dot:#f5b96b;--pl-ideal:color-mix(in srgb,var(--pl-good) 30%,transparent)}   /* literal: see above */
   /* ===== plants: name, moisture bar and value per row; the title sits next to the icon to leave the rows the height ===== */
   .card.plants{grid-template-columns:max-content minmax(0,1fr);grid-template-areas:"i n" "r r";grid-template-rows:max-content minmax(0,1fr);column-gap:10px}
   .card.plants .n{align-self:center;margin-right:118px;white-space:nowrap;display:block;text-overflow:ellipsis}
   .card.plants.nostate .n{margin-right:0}
+  .card.plants:not(.titled,.nostate) .n{display:none}
+  .card.plants:not(.titled) .c{left:calc(var(--cp) + 46px);max-width:none;justify-content:flex-end}
   .card.plants .plrows{grid-area:r;display:flex;flex-direction:column;justify-content:space-evenly;min-width:0;min-height:0;margin:6px -8px -8px}
   .card.plants .plrows button{flex:0 1 30px;display:grid;grid-template-columns:minmax(0,1fr) 28% 42px;align-items:center;gap:10px;min-width:0;min-height:0;padding:0 8px;border:0;border-radius:var(--r-sm);background:none;font:inherit;font-size:13px;font-weight:600;color:var(--fg-2);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .card.plants .plrows button:active{background:var(--hc-fill-3)}
   @media (hover:hover){ .card.plants .plrows button:hover{background:var(--hc-fill-2)} }
   .card.plants .plnone{font-size:13px;font-weight:500;color:var(--fg-3);padding:0 8px}
-  .card.plants .plw{display:flex;align-items:center;gap:5px;min-width:0}
-  .card.plants .plhint{flex:none;display:flex;align-items:center;gap:1px;color:var(--fg-2)}
-  .card.plants .plhint ha-icon{display:flex;--mdc-icon-size:15px}
-  .card.plants .plhint svg{width:6px;height:10px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+  .card.plants .plturn{display:grid;grid-template-columns:minmax(0,max-content);justify-content:end;justify-items:end;min-width:0;overflow:hidden}
+  .card.plants .plturn span{grid-area:1/1;display:flex;gap:.6em;max-width:100%;opacity:0;transform:translateY(100%);transition:opacity .45s var(--ease),transform .45s var(--ease)}
+  .card.plants .plturn :is(.show,:only-child){opacity:1;transform:none}
+  .card.plants .plturn i{font-style:normal}
+  .card.plants .plwho{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--hc-ink)}
+  .card.plants .plwhat{flex:none}
+  .card.plants .plnr,.card.plants.titled :is(.plwho,.plwhat){display:none}
+  .card.plants.titled .plnr{display:block}
   .card.plants .pln{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .card.plants .plrows b{text-align:right;font-weight:700;color:var(--hc-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
-  .card.plants .plrows .dry .pln{color:var(--hc-ink);font-weight:700}
+  ${[1, 2, 3, 4, 5, 6, 7, 8].map(k => `.card.plants:has(.plturn span:nth-child(${k}):is(.show,:only-child)) .m${k} .pln`).join(",")}{color:var(--hc-ink);font-weight:700}
   .card.plants .plrows .off :is(.pln,b){color:var(--fg-3);font-weight:500}
   .plbar{position:relative;display:block;height:8px;border-radius:4px;background:var(--hc-fill-4)}
   .plbar .ideal{position:absolute;top:0;bottom:0;background:var(--pl-ideal)}
@@ -226,14 +234,14 @@ export const plantsStyles = `
   .popup .plm .plbar{grid-column:1/-1;margin-top:6px}
   .popup .plm.off b{color:var(--fg-3);font-size:14px}
   @media (max-width:900px){   /* the small phone card: the rows say what it is, so the title makes room for the state */
+    .card.plants :is(.plwho,.plwhat){display:none}
+    .card.plants .plnr{display:block}
     .card.plants .n{display:none}
     .card.plants .plrows{margin:0 -6px -4px}
     .popup .plpic{width:62px;height:62px;margin:-68px 0 6px}
     .popup:has(.plpic:not([hidden]))>:is(.big,.sub){margin-right:76px}
     .card.plants .plrows button{flex-basis:20px;grid-template-columns:minmax(0,1fr) max-content;align-content:center;gap:2px 8px;padding:0 6px;font-size:11px;line-height:12px}
     .card.plants .plrows .plbar{grid-area:2/1/3/-1}   /* no room next to the name: the bar goes under it */
-    .card.plants .plhint ha-icon{--mdc-icon-size:12px}
-    .card.plants .plhint svg{width:5px;height:8px}
     .card.plants .plbar{height:5px}
     .card.plants .plbar .now{--d:8px}
   }
