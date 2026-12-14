@@ -63,18 +63,20 @@ export function plantList(p, key = "plants") {
 const fmt = (r, d = 0) => r.v == null ? t("Offline") : `${r.v.toLocaleString(locale(), { maximumFractionDigits: d })}${r.unit ? `\u00a0${r.unit}` : ""}`;
 const pct = x => `${Math.max(0, Math.min(100, x * 100)).toFixed(1)}%`;
 /** the bar: the scale with the ideal range as a band, the reading as a dot on it; `at` puts a value on 0–1 */
+const good = r => r.side === 0 && (r.min != null || r.max != null) ? " good" : "";
 const bar = (r, at) => { const from = r.min != null ? at(r.min) : 0, to = r.max != null ? at(r.max) : 1;
-  return html`<span class="plbar">${r.min != null || r.max != null ? html`<i class="ideal" style=${`left:${pct(from)};right:${pct(1 - to)}`}></i>` : nothing}${r.v != null ? html`<i class="now" style=${`left:${pct(at(r.v))}`}></i>` : nothing}</span>`; };
+  return html`<span class="plbar">${r.min != null || r.max != null ? html`<i class="ideal" style=${`left:${pct(from)};right:${pct(1 - to)}`}></i>` : nothing}${r.v != null ? html`<i class=${"now" + good(r)} style=${`left:${pct(at(r.v))}`}></i>` : nothing}</span>`; };
 const percent = v => v / 100;
 
-/* what a row can point out besides its moisture; cards[key].hints is the choice, nutrients and temperature without one */
+/* what a row can point out besides its moisture: the symbol of the reading with an arrow, down for too little and up for too much; cards[key].hints is the choice, nutrients and temperature without one */
+const SUN = "mdi:white-balance-sunny";   // literal: the name of an icon, the filled sun that stays readable this small
 const HINTS = () => [
   { k: "conductivity", label: t("Voedingsstoffen"), low: ["mdi:sprout-outline", t("Te weinig voedingsstoffen")], high: ["mdi:sprout-outline", t("Te veel voedingsstoffen")] },
-  { k: "temperature", label: t("Temperatuur"), low: ["mdi:snowflake", t("Te koud"), n => t("{n} te koud", { n })], high: ["mdi:thermometer-high", t("Te warm"), n => t("{n} te warm", { n })] },
-  { k: "light", label: t("Licht"), low: ["mdi:weather-night", t("Te donker"), n => t("{n} te donker", { n })], high: ["mdi:weather-sunny", t("Te veel licht"), n => t("{n} te licht", { n })] }
+  { k: "temperature", label: t("Temperatuur"), low: ["mdi:thermometer", t("Te koud"), n => t("{n} te koud", { n })], high: ["mdi:thermometer", t("Te warm"), n => t("{n} te warm", { n })] },
+  { k: "light", label: t("Licht"), low: [SUN, t("Te donker"), n => t("{n} te donker", { n })], high: [SUN, t("Te veel licht"), n => t("{n} te licht", { n })] }
 ];
 const HINTS_DEF = ["conductivity", "temperature"];
-const hintsOf = (x, on) => HINTS().filter(h => on.includes(h.k)).map(h => { const side = x[h.k === "light" ? "dli" : h.k].side; return side ? (side < 0 ? h.low : h.high) : null; }).filter(Boolean);
+const hintsOf = (x, on) => HINTS().filter(h => on.includes(h.k)).map(h => { const side = x[h.k === "light" ? "dli" : h.k].side; return side ? Object.assign([...(side < 0 ? h.low : h.high)], { side }) : null; }).filter(Boolean);
 /** the corner of the card: dry soil first, then wet soil, then the hints (named when they all say the same) */
 function headline(list, hints) {
   const n = side => list.filter(x => x.moisture.side === side).length, kinds = new Set(hints.flat().map(h => h[1])), many = hints.filter(h => h.length).length;
@@ -92,7 +94,7 @@ export function plantsCard(p, key = "plants") {
     <div class="i">${uico(cfg.icon, "mdi:flower-outline", "plant")}</div>
     <div class="c">${ovr(p, key, "state") ?? (list.length ? headline(list, hints) : "")}</div>
     <div class="n">${cfg.name || t("Planten")}</div>
-    <div class="plrows">${list.length ? nothing : html`<span class="plnone">${t("Nog geen planten gekozen")}</span>`}${list.slice(0, 4).map((x, i) => html`<button class=${classMap({ dry: x.moisture.side !== 0, off: x.moisture.v == null })} title=${[x.name, ...hints[i].map(h => h[1])].join(" · ")} @click=${() => open(x.id)}><span class="plw"><span class="pln">${x.name}</span>${hints[i].map(h => html`<ha-icon icon=${h[0]} role="img" aria-label=${h[1]}></ha-icon>`)}</span>${bar(x.moisture, percent)}<b>${fmt(x.moisture)}</b></button>`)}</div>
+    <div class="plrows">${list.length ? nothing : html`<span class="plnone">${t("Nog geen planten gekozen")}</span>`}${list.slice(0, 4).map((x, i) => html`<button class=${classMap({ dry: x.moisture.side !== 0, off: x.moisture.v == null })} title=${[x.name, ...hints[i].map(h => h[1])].join(" · ")} @click=${() => open(x.id)}><span class="plw"><span class="pln">${x.name}</span>${hints[i].map(h => html`<span class="plhint" role="img" aria-label=${h[1]}><ha-icon icon=${h[0]}></ha-icon><svg viewBox="0 0 6 10"><path d=${h.side < 0 ? "M3 1v8M.8 6.6 3 9l2.2-2.4" : "M3 9V1M.8 3.4 3 1l2.2 2.4"}/></svg></span>`)}</span>${bar(x.moisture, percent)}<b>${fmt(x.moisture)}</b></button>`)}</div>
   </div>`;
 }
 
@@ -101,9 +103,9 @@ const ROWS = () => [
   { k: "moisture", icon: "mdi:water-percent", label: t("Bodemvocht"), low: t("Te droog"), high: t("Te nat"), at: () => percent },
   { k: "conductivity", icon: "mdi:sprout-outline", label: t("Voedingsstoffen"), low: t("Te weinig"), high: t("Te veel"), at: r => v => v / ((r.max ?? Math.max(r.v || 0, 1)) * 1.25) },
   // light runs from a hundred lux in a living room to tens of thousands in the sun: a logarithmic scale, as the eye sees it
-  { k: "illuminance", icon: "mdi:weather-sunny", label: t("Licht"), low: t("Weinig licht"), high: t("Te veel licht"), calm: true, at: r => v => Math.log10(v + 1) / Math.log10((r.max ?? Math.max(r.v || 0, 10000)) * 2 + 1) },
+  { k: "illuminance", icon: SUN, label: t("Licht"), low: t("Weinig licht"), high: t("Te veel licht"), calm: true, at: r => v => Math.log10(v + 1) / Math.log10((r.max ?? Math.max(r.v || 0, 10000)) * 2 + 1) },
   // what a plant lives on is the light of a whole day; with it the passing lux value steps back (ROWS are filtered in the popup)
-  { k: "dli", icon: "mdi:weather-sunny", label: t("Daglicht"), low: t("Te donker"), high: t("Te veel licht"), calm: true, d: 1, at: r => v => v / ((r.max ?? Math.max(r.v || 0, 1)) * 1.25) },
+  { k: "dli", icon: SUN, label: t("Daglicht"), low: t("Te donker"), high: t("Te veel licht"), calm: true, d: 1, at: r => v => v / ((r.max ?? Math.max(r.v || 0, 1)) * 1.25) },
   { k: "temperature", icon: "mdi:thermometer", label: t("Temperatuur"), low: t("Te koud"), high: t("Te warm"), d: 1, at: r => { const lo = (r.min ?? 10) - 10, hi = (r.max ?? 30) + 10; return v => (v - lo) / (hi - lo); } }
 ];
 const ideal = r => { const n = v => v.toLocaleString(locale(), { maximumFractionDigits: 1 }), u = r.unit ? `\u00a0${r.unit}` : "";
@@ -146,7 +148,7 @@ function history(p, pop, w, r, lux) {
   return html`<div class="plhist">
     ${h && pts.length < 2 ? html`<p>${t("Geen geschiedenis beschikbaar")}</p>` : html`
       <div class="plg">${r.min != null || r.max != null ? html`<i class="ideal" style=${`top:${top}%;bottom:${100 - end}%`}></i>` : nothing}
-        ${pts.length > 1 ? html`${svg`<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d=${d} fill="none" style="stroke:var(--hc-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`}<i class="end" style=${`top:${y(pts[pts.length - 1])}%`}></i>` : nothing}
+        ${pts.length > 1 ? html`${svg`<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d=${d} fill="none" style="stroke:var(--hc-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`}<i class=${"end" + good(r)} style=${`top:${y(pts[pts.length - 1])}%`}></i>` : nothing}
         ${r.max != null ? limit(r.max) : nothing}${r.min != null ? limit(r.min) : nothing}</div>
       <div class="plx">${at.map(a => html`<span>${a}</span>`)}</div>
       <div class="plst">${[["min", t("Minimum")], ["avg", t("Gemiddeld")], ["max", t("Maximum")]].map(([k, l]) => html`<span><b>${h ? v(h[k]) : "…"}</b>${l}</span>`)}</div>`}
@@ -166,28 +168,31 @@ export function plantsFields(p, key, draft, upd, row) {
 }
 
 export const plantsStyles = `
-  /* one orange in every theme: a theme may darken --hc-warn so it reads as text on a light card, and then the dot turns brown */
-  .card.plants,.popup{--pl-dot:#f5a524;--pl-sign:#f7c264;--pl-text:#f9d596}   /* literal: see above */
-  :host(.classic:not(.cdark)) :is(.card.plants,.popup),:host(.nlight) :is(.card.plants,.popup){--pl-sign:#c96a00;--pl-text:#8a4b00}   /* literal: see above */
+  /* the dot carries the only colour: soft green in the ideal range, soft orange outside it, white when there is nothing to judge.
+     Names, values, icons and the range itself stay ink. Fixed colours, because a theme may darken --hc-warn and --hc-ok so they
+     read as text on a light card, and a dot turns brown */
+  .card.plants,.popup{--pl-good:#a5d196;--pl-dot:#f5b96b;--pl-ideal:color-mix(in srgb,var(--hc-ink) 26%,transparent)}   /* literal: see above */
   /* ===== plants: name, moisture bar and value per row; the title sits next to the icon to leave the rows the height ===== */
   .card.plants{grid-template-columns:max-content minmax(0,1fr);grid-template-areas:"i n" "r r";grid-template-rows:max-content minmax(0,1fr);column-gap:10px}
   .card.plants .n{align-self:center;margin-right:118px;white-space:nowrap;display:block;text-overflow:ellipsis}
   .card.plants.nostate .n{margin-right:0}
-  .card.plants.dry .c{color:var(--pl-text)}
   .card.plants .plrows{grid-area:r;display:flex;flex-direction:column;justify-content:space-evenly;min-width:0;min-height:0;margin:6px -8px -8px}
   .card.plants .plrows button{flex:0 1 30px;display:grid;grid-template-columns:minmax(0,1fr) 28% 42px;align-items:center;gap:10px;min-width:0;min-height:0;padding:0 8px;border:0;border-radius:var(--r-sm);background:none;font:inherit;font-size:13px;font-weight:600;color:var(--fg-2);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .card.plants .plrows button:active{background:var(--hc-fill-3)}
   @media (hover:hover){ .card.plants .plrows button:hover{background:var(--hc-fill-2)} }
   .card.plants .plnone{font-size:13px;font-weight:500;color:var(--fg-3);padding:0 8px}
   .card.plants .plw{display:flex;align-items:center;gap:5px;min-width:0}
-  .card.plants .plw ha-icon{flex:none;display:flex;--mdc-icon-size:15px;color:var(--pl-sign)}
+  .card.plants .plhint{flex:none;display:flex;align-items:center;gap:1px;color:var(--fg-2)}
+  .card.plants .plhint ha-icon{display:flex;--mdc-icon-size:15px}
+  .card.plants .plhint svg{width:6px;height:10px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
   .card.plants .pln{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .card.plants .plrows b{text-align:right;font-weight:700;color:var(--hc-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
-  .card.plants .plrows .dry :is(.pln,b){color:var(--pl-text)}
+  .card.plants .plrows .dry .pln{color:var(--hc-ink);font-weight:700}
   .card.plants .plrows .off :is(.pln,b){color:var(--fg-3);font-weight:500}
   .plbar{position:relative;display:block;height:8px;border-radius:4px;background:var(--hc-fill-4)}
-  .plbar .ideal{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--hc-ok) 45%,transparent)}
+  .plbar .ideal{position:absolute;top:0;bottom:0;background:var(--pl-ideal)}
   .plbar .now{--d:12px;position:absolute;top:50%;width:var(--d);height:var(--d);margin:calc(var(--d) / -2) 0 0 calc(var(--d) / -2);border-radius:50%;background:white;box-shadow:0 0 0 1px rgba(var(--hc-shadow-rgb),.22),0 1px 4px rgba(var(--hc-shadow-rgb),.4);transition:left .4s var(--ease)}   /* literal: a white knob in light and dark, like a slider */
+  .plbar .now.good,.popup .plg .end.good{background:var(--pl-good)}
   :is(.card.plants .dry,.popup .plm.warn) .plbar .now{background:var(--pl-dot)}
   .popup .plpic{float:right;width:80px;height:80px;margin:-88px 0 8px;object-fit:cover;border-radius:var(--r-sm);border:1px solid var(--line)}   /* the plant's own picture, next to its name */
   .popup .plpic.cut{object-fit:contain;border-color:transparent;border-radius:0}
@@ -203,7 +208,7 @@ export const plantsStyles = `
   .popup .plhist{padding:0 14px 14px}
   .popup .plhist p{font-size:13px;color:var(--fg-2)}
   .popup .plg{position:relative;height:110px;border-radius:var(--r-sm);background:var(--hc-fill-2);overflow:hidden}
-  .popup .plg .ideal{position:absolute;left:0;right:0;background:color-mix(in srgb,var(--hc-ok) 22%,transparent)}
+  .popup .plg .ideal{position:absolute;left:0;right:0;background:var(--pl-ideal);opacity:.6}
   .popup .plg svg{position:absolute;inset:0 8px 0 0;width:calc(100% - 8px);height:100%;filter:none}
   .popup .plg .end{--d:10px;position:absolute;right:8px;width:var(--d);height:var(--d);margin:calc(var(--d) / -2) calc(var(--d) / -2) 0 0;border-radius:50%;background:white;box-shadow:0 0 0 1px rgba(var(--hc-shadow-rgb),.22),0 1px 4px rgba(var(--hc-shadow-rgb),.4)}   /* literal: the same knob as on the bar */
   .popup .plm.warn .plg .end{background:var(--pl-dot)}
@@ -219,8 +224,6 @@ export const plantsStyles = `
   .popup .plm small{display:block;font-size:12px;font-weight:500;color:var(--fg-2);margin-top:2px}
   .popup .plm b{font-size:18px;font-weight:700;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
   .popup .plm .plbar{grid-column:1/-1;margin-top:6px}
-  .popup .plm.warn{border-color:color-mix(in srgb,var(--pl-dot) 55%,transparent)}
-  .popup .plm.warn b{color:var(--pl-text)}
   .popup .plm.off b{color:var(--fg-3);font-size:14px}
   @media (max-width:900px){   /* the small phone card: the rows say what it is, so the title makes room for the state */
     .card.plants .n{display:none}
@@ -229,7 +232,8 @@ export const plantsStyles = `
     .popup:has(.plpic:not([hidden]))>:is(.big,.sub){margin-right:76px}
     .card.plants .plrows button{flex-basis:20px;grid-template-columns:minmax(0,1fr) max-content;align-content:center;gap:2px 8px;padding:0 6px;font-size:11px;line-height:12px}
     .card.plants .plrows .plbar{grid-area:2/1/3/-1}   /* no room next to the name: the bar goes under it */
-    .card.plants .plw ha-icon{--mdc-icon-size:11px}
+    .card.plants .plhint ha-icon{--mdc-icon-size:12px}
+    .card.plants .plhint svg{width:5px;height:8px}
     .card.plants .plbar{height:5px}
     .card.plants .plbar .now{--d:8px}
   }
