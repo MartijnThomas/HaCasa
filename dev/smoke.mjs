@@ -40,7 +40,7 @@ ws.addEventListener("message", ev => {
   if (m.id && waiting.has(m.id)) { const { ok, no } = waiting.get(m.id); waiting.delete(m.id); m.error ? no(new Error(m.error.message)) : ok(m.result); return; }
   if (m.method === "Runtime.exceptionThrown") problems.push("exception: " + (m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text).split("\n").slice(0, 3).join(" | "));
   if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") problems.push("console.error: " + m.params.args.map(a => a.value ?? a.description ?? "").join(" ").slice(0, 300));
-  if (m.method === "Log.entryAdded" && m.params.entry.level === "error" && m.params.entry.source !== "network") problems.push("log: " + m.params.entry.text.slice(0, 300));
+  if (m.method === "Log.entryAdded" && m.params.entry.level === "error" && m.params.entry.source !== "network" && !m.params.entry.text.includes("imageproxy/mock")) problems.push("log: " + m.params.entry.text.slice(0, 300));   // the mock cover has no server behind it
 });
 const send = (method, params = {}) => new Promise((ok, no) => { const id = ++seq; waiting.set(id, { ok, no }); ws.send(JSON.stringify({ id, method, params })); });
 const evaluate = async (expr) => { const r = await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
@@ -72,7 +72,7 @@ async function open(hash, sel) {
   return evaluate(CHECK(sel));
 }
 
-const ROUTES = [["/", ".strip"], ["/living_room", ".strip"], ["/-/media", ".mltitle, section.title"], ["/-/music", ".mltitle"], ["/-/photos", ".mltitle, section.title"],
+const ROUTES = [["/", ".strip"], ["/living_room", ".strip"], ["/-/media", ".lv, section.title"], ["/-/music", ".lv, section.title"], ["/-/photos", ".lv, section.title"],
   ["/-/sensors", "section"], ["/-/energy", "section"], ["/-/security", "section"], ["/-/system", "section"], ["/-/automations", "section"], ["/-/settings", "nav.tabs"]];
 for (const [label, w, h, mobile] of [["desktop", 1280, 860, false], ["phone", 390, 844, true]]) {
   await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: mobile ? 3 : 1, mobile });
@@ -88,9 +88,9 @@ for (const [label, w, h, mobile] of [["desktop", 1280, 860, false], ["phone", 39
   });
   // a few popups, opened the way the panel does (from the start page: next to the settings they open inside the preview)
   await open("/", ".strip");
-  for (const pop of [{ type: "diag" }, { type: "mlhelp" }, { type: "people" }, { type: "weather" }, { type: "plants" }]) await step(`${label} popup ${pop.type}`, async () => {
+  for (const pop of [{ type: "mlhelp" }, { type: "people" }, { type: "weather" }, { type: "plants" }]) await step(`${label} popup ${pop.type}`, async () => {
     await evaluate(`(() => { const el = document.querySelector("hacasa-nova"); el.openPopup(${JSON.stringify(pop)}); })()`);
-    await sleep(pop.type === "diag" ? 1500 : 500);
+    await sleep(500);
     const ok = await evaluate(`!!document.querySelector("hacasa-nova").renderRoot.querySelector(".popup")`);
     await evaluate(`document.querySelector("hacasa-nova").popup = null`);
     return ok ? "" : "no popup drawn";

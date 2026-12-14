@@ -14,12 +14,12 @@ export const LOOK_INPUTS = ["--hc-card-radius", "--hc-pill-radius", "--hc-popup-
   "--hc-popup-surface", "--hc-popup-ink-rgb", "--hc-popup-blur", "--hc-icon-k", "--hc-icon-bg"];
 
 /* the parts. A card whose "on" only means "something to see" (people home, a list) counts as off in Classic, as it does there */
-const BLOCKS = ".sblk,.kpi,.chart,.sechero,.ipbox,.ecard .hban,.lvside,.pvidle,.pvnote,.mvspk,.mvwho";   // the big blocks of the More and media pages
+const BLOCKS = ".sblk,.kpi,.chart,.sechero,.ipbox,.ecard .hban,.lvside,.pvnote,.mvspk,.mvwho";   // the big blocks of the More and media pages
 const PLAIN = ":not(.art,.appart,.cam,.wxsky)";   // not a card that shows a picture of its own
 const OFF = `.card${PLAIN}:not(.on,.unavailable,.add,.heating,.cooling,.climate-detail)`;
 const OFF_CLASSIC = `.card.on${PLAIN}:is(.people,.security,.air,.todo,.timers,.list,.graph,.value,.net,.garden,.leaving,.climate):not(.heating,.cooling,.climate-detail)`;
 const PILL = ".pills button:not(.mlplay,.mvplay,.phplay,.padd),.quick button,.ppills button";
-const BAR = ".nav .pill:not(.armed,.triggered,.floors),.nav .links:not(.floors),.logo .mark,.nav .menu,.nav .sbtn,.btabs,.bnav .sbtn";
+const BAR = ".nav .pill:not(.armed,.triggered,.floors),.nav .links:not(.floors,.roomgrid),.logo .mark,.nav .menu,.nav .sbtn,.btabs,.bnav .sbtn";
 const FLOORS = ".links.floors";   // its glass sits on ::before, so the dropdown can blur by itself
 const POP = ".popup,.pmenu,.tdrop,.toast,.links .dd,.menu .dd";
 const PANES = ".settings .tabs,.settings .scontent";

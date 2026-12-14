@@ -100,7 +100,7 @@ export const featureStyles = `
     .title:has(.quick){transform:translateY(-56%)}
     @media (max-height:620px){ .title:has(.quick){transform:translateY(-64%)} .quick{margin-top:10px} }
   }
-  .quick{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0 5px;max-width:640px}
+  .quick{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0;max-width:640px}
   .quick button{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 12px;border:0;border-radius:999px;background:var(--hc-fill-5);backdrop-filter:blur(var(--hc-blur));-webkit-backdrop-filter:blur(var(--hc-blur));color:var(--hc-ink);font:inherit;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .quick button:active{background:var(--hc-fill-7)}
   .quick button.on{background:var(--hc-fill-8)}
@@ -111,12 +111,6 @@ export const featureStyles = `
   .popup .fc div img.ico{width:24px;height:24px;margin:6px auto;display:block}
   .popup .fc div.today{background:var(--hc-fill-6)}
   .popup .confirm-text{white-space:pre-line}
-  .popup.wiz .wfoot{margin-top:22px}
-  .popup.wiz .dots{display:flex;gap:6px;justify-content:center;margin-bottom:14px}
-  .popup.wiz .dots i{width:8px;height:8px;border-radius:50%;background:var(--hc-ink);opacity:.3}
-  .popup.wiz .dots i.on{opacity:1}
-  .popup.wiz .modes.n3{grid-template-columns:1fr 1fr 1fr}
-  .popup.wiz .chips{margin-top:14px}
   .popup li img.avatar{width:34px;height:34px;border-radius:50%;object-fit:cover;margin-left:-2px}
   .popup .form.lines .lrow{display:grid;grid-template-columns:150px 1fr max-content;gap:6px;margin-top:4px}
   .popup .form.lines .lrow button,.popup .form.lines .addline{border:0;border-radius:var(--r-sm);background:var(--hc-fill-5);color:var(--hc-ink);font:inherit;font-size:12px;font-weight:700;padding:9px 12px;cursor:pointer}
@@ -157,7 +151,7 @@ export const featureStyles = `
   .settings .row.quick{grid-template-columns:1.2fr 1fr 1fr 1.4fr max-content max-content;align-items:center}
   .settings .row.quick label{display:flex;align-items:center;gap:4px;font-size:11px;opacity:.8;white-space:nowrap}
   @media (max-width:900px){
-    .quick{margin:12px 0 0 2px}
+    .quick{margin:12px 0 0}
     .quick button{height:34px;font-size:11px;padding:0 12px 0 10px}
     .settings .row.quick{grid-template-columns:1fr 1fr}
   }

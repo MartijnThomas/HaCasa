@@ -64,7 +64,7 @@ export function warningItem(p) {
   // a warning source that is down (DWD drops out for hours now and then) is only reported in the weather popup
   if (!warn.length) return null;
   const until = warn.map(x => x.end).filter(Boolean).sort((x, y) => y - x)[0];
-  return { k: "warnings", icon: "mdi:alert-outline", title: warn.map(x => x.name).join(` ${t("en")} `), text: until ? t("tot {t}", { t: untilText(until) }) : t("waarschuwing"), tap: () => p.openPopup({ type: "weather", focus: "warn" }) };
+  return { k: "weather", icon: "mdi:alert-outline", title: warn.map(x => x.name).join(` ${t("en")} `), text: until ? t("tot {t}", { t: untilText(until) }) : t("waarschuwing"), tap: () => p.openPopup({ type: "weather", focus: "warn" }) };
 }
 
 /** the warnings at the top of the weather popup: one strip each, with its time and the DWD text; a tap opens the sensor */
@@ -76,15 +76,15 @@ export function warnBlock(p, src) {
 }
 
 export const weatherInfoStyles = `
-  .popup .wkpi.kc{grid-auto-rows:96px}   /* with Kleenex pollen cards: every tile one height, the species scroll inside */
-  .popup .wkpi>div{box-sizing:border-box;padding:10px 12px;border-radius:var(--r-sm);background:var(--hc-fill-2);border:1px solid var(--line);min-width:0;min-height:0}
+  .popup .wkpi.kc{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:20px;grid-auto-rows:96px}   /* with Kleenex pollen cards: every tile one height, the species scroll inside */
+  .popup .wkpi.kc>div{box-sizing:border-box;padding:10px 12px;border-radius:var(--r-sm);background:var(--hc-fill-1);min-width:0;min-height:0}
   .popup .pollen-card{display:flex;gap:8px;overflow:hidden}
   .popup .pollen-summary{flex:1;min-width:0;overflow:hidden}
   .popup .wkpi .pollen-title{display:block;font-size:9px;letter-spacing:.4px;line-height:1.4;overflow-wrap:anywhere}
   .popup .pollen-details{flex:1;min-width:0;min-height:0;border-left:1px solid var(--line);padding-left:8px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
   .popup .pollen-details:focus-visible{outline:1px solid var(--fg-2);outline-offset:-1px}
   .popup .pollen-days{display:block;font-size:9px;line-height:1.3;color:var(--fg-3)}
-  .popup .pollen-card .hot{color:color-mix(in srgb, var(--hc-warn) 64%, white)}
+  .popup .pollen-card .hot{color:color-mix(in srgb, var(--hc-warn) 64%, var(--hc-ink))}
   .popup .pollen-card p{margin:6px 0 0;font-size:11px;color:var(--fg-3)}
   .popup .pollen-card .pollen-forecast{margin-top:4px;font-size:9px;line-height:1.25}
   .popup .pollen-card em{font-style:normal}
@@ -101,7 +101,8 @@ export const weatherInfoStyles = `
   .popup .pollen span{color:var(--fg-2)}
   .popup .pollen b,.popup .pollen em{font-weight:600;font-style:normal;text-align:right}
   .popup .pollen em{color:var(--fg-3)}
-  .popup .pollen .hot{color:color-mix(in srgb, var(--hc-warn) 64%, white)}
+  .popup .pollen .hot{color:color-mix(in srgb, var(--hc-warn) 64%, var(--hc-ink))}
   .popup [data-sec].secflash{animation:secFlash 1.6s ease}
+  @media (max-width:900px){ .popup .wkpi.kc{grid-template-columns:1fr 1fr} }
   @keyframes secFlash{0%,100%{box-shadow:none}20%,60%{box-shadow:0 0 0 2px color-mix(in srgb, color-mix(in srgb, var(--hc-warn) 64%, white) 70%, transparent)}}
 `;

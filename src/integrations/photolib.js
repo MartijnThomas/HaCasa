@@ -314,13 +314,5 @@ ${phpStyles}
  *  photo as the page's photo */
 export const PHOTO_PAGE = {
   key: "fotos", icon: "mdi:image-multiple-outline", name: () => t("Foto's"),
-  ready: phoReady, inBar: p => p.config.photos?.room !== false, bg: p => phoBg(p), room: p => phoRoom(p),   // the page itself: phpage.js
+  ready: phoReady, inBar: p => p.config.photos?.room !== false, bg: p => phoBg(p), bgClass: "mublur", room: p => phoRoom(p),   // the page itself: phpage.js
 };
-
-/** fork: for the diagnostics report (diag.js): what the photo part sees, with no folder names, keywords or ids */
-export function phoDiag(p) {
-  const ph = p.config.photos || {}, r = roots(p);
-  const kinds = (r || []).map(x => String(x.id).replace(/^media-source:\/\//, "").split("/")[0]);
-  return { off: ph.off === true, sources: r == null ? "loading" : kinds.join(", ") || "none", folders: ph.folders?.length || (ph.folder ? 1 : 0),
-    stars: +ph.stars || 0, keyword: !!String(ph.keyword || "").trim(), meta: metaOn(p), metaCached: META.size, shown: chosen(p, 400).length, idle: !!ph.idle };
-}

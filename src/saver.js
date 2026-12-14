@@ -3,7 +3,7 @@
 //   after (minutes without touch; was idleMinutes), where [kinds | device ids] (empty = everywhere), busy (not over a camera or slideshow),
 //   modes [summary | clock | weather | landscape | photos | agenda | music | library], how one | rotate | time, mode (for one),
 //   every (minutes, rotate), shuffle, schedule [{ from: "07:00", mode }] (time: the latest start before now wins),
-//   summary { blocks, important, bg }, clock { style, info, drift, alarm }, weather { show, anim }, landscape { scene, look ("real"; otherwise drawn), weather, life ("off", "often") },
+//   summary { blocks, important, bg }, clock { style, info, drift, alarm }, weather { show, anim }, landscape { scene, weather, life ("off", "often") },
 //   photos { order, caption, zoom } (folders, interval, stars and keyword stay in config.photos, shared with the photo card),
 //   agenda { calendars, days, waste }, music { player, next }, overlay { clock, badge },
 //   wake { motion, sensors, arrive, notif, after: where | home | room, sleep }, night { on, from, to, look: dim | clock | blank | off, dim, screen } }
@@ -13,13 +13,16 @@ import { classMap } from "lit/directives/class-map.js";
 import { t, tn, locale, timeOpts, getLang, hourLabel } from "./i18n.js";
 import { num, isOn, atHome, domain } from "./util.js";
 import { condText, condIcon, wxDays } from "./cards.js";
-import { sky, wxIcon, feelsLike } from "./sky.js";
+import { sky, wxIcon, feelsLike, nightAt, nightCond, condNow } from "./sky.js";
 import { thisDevice, deviceKind } from "./dynamic.js";
 import { motionOn } from "./motion.js";
 import { chosen, photoMeta, dateOf, metaLine } from "./integrations/photolib.js";
 import { eventDay, eventTime } from "./extras2.js";
 import { plexContinue, mediaSources } from "./integrations/medialib.js";
 import { landScene, SCENES } from "./saver-land.js";
+import { planesIn } from "./planes.js";
+import { planesLayer } from "./planes-draw.js";
+import { landTry } from "./land-settings.js";
 
 export const SAVER_MODES = ["summary", "clock", "weather", "landscape", "photos", "agenda", "music", "library"];
 export const MODE_INFO = () => ({
@@ -196,7 +199,7 @@ function summary(p, c) {
   const items = (h.attention || []).filter(x => !c.summary.important || x.kind !== "update").slice(0, 3);
   const chips = [h.temp != null && [h.temp.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "° " + t("binnen"), "mdi:home-thermometer-outline"],
     [h.lightsOn?.length ? tn(h.lightsOn.length, "{n} lamp aan", "{n} lampen aan") : t("Alle lampen uit"), "mdi:lightbulb-outline"],
-    [(h.doorsOpen?.length || 0) + (h.windowsOpen?.length || 0) ? tn(h.doorsOpen.length + h.windowsOpen.length, "{n} deur of raam open", "{n} deuren en ramen open") : t("Alles dicht"), "mdi:door"],
+    [(h.doorsOpen?.length || 0) + (h.windowsOpen?.length || 0) ? tn(h.doorsOpen.length + h.windowsOpen.length, "{n} deur of raam open", "{n} deuren of ramen open") : t("Alles dicht"), "mdi:door"],
     h.alarm && [{ disarmed: t("Alarm uit"), armed_home: t("Alarm thuis"), armed_away: t("Alarm afwezig"), armed_night: t("Alarm nacht"), triggered: t("Alarm gaat af") }[h.alarm.state] || h.alarm.state, "mdi:shield-home-outline"],
     h.energy?.power && num(h.energy.power.state) != null && [Math.round(num(h.energy.power.state)) + " W", "mdi:flash-outline"]].filter(Boolean);
   const evs = upcoming(p, c, 3), waste = c.agenda.waste !== false ? (h.waste || []).find(x => x.days != null && x.days <= 1) : null;
@@ -212,8 +215,8 @@ function summary(p, c) {
         ${waste ? html`<div class="svev"><b>${waste.days === 0 ? t("vandaag") : t("morgen")}</b><span>${waste.label}</span></div>` : nothing}</div>` : nothing}
     </div>
     <div class="svr">
-      ${b.has("weather") && w ? html`<div class="svtile svwx">${wxIcon(w.state, 64)}<div><b>${temp(num(a.temperature))}</b><span>${condText(w.state)}${today ? html` · ${temp(num(today.temperature))} / ${temp(num(today.templow))}` : nothing}</span></div>
-        ${(p.wx?.hourly || []).length ? html`<div class="svhrs">${p.wx.hourly.slice(1, 6).map(f => { const d = new Date(f.datetime); return html`<div><small>${hourLabel(d, d.getHours() + ":00")}</small>${wxIcon(f.condition, 26)}<b>${temp(num(f.temperature))}</b></div>`; })}</div>` : nothing}</div>` : nothing}
+      ${b.has("weather") && w ? html`<div class="svtile svwx">${wxIcon(condNow(p, w), 64)}<div><b>${temp(num(a.temperature))}</b><span>${condText(condNow(p, w))}${today ? html` · ${temp(num(today.temperature))} / ${temp(num(today.templow))}` : nothing}</span></div>
+        ${(p.wx?.hourly || []).length ? html`<div class="svhrs">${p.wx.hourly.slice(1, 6).map(f => { const d = new Date(f.datetime); return html`<div><small>${hourLabel(d, d.getHours() + ":00")}</small>${wxIcon(nightCond(f.condition, nightAt(p.hass, f.datetime, f.is_daytime)), 26)}<b>${temp(num(f.temperature))}</b></div>`; })}</div>` : nothing}</div>` : nothing}
       ${b.has("people") && ppl.length ? html`<div class="svtile"><div class="svcap">${t("Wie er thuis is")}</div><div class="svppl">${ppl.slice(0, 6).map(s => { const at = atHome(s), pic = s.attributes.entity_picture;
         return html`<div class=${at ? "on" : ""}>${pic ? html`<img src=${pic} alt="">` : html`<i>${initials(s.attributes.friendly_name)}</i>`}<span>${s.attributes.friendly_name?.split(" ")[0] || s.entity_id}</span><small>${at ? t("thuis") : s.state === "not_home" ? t("weg") : s.state}</small></div>`; })}</div></div>` : nothing}
       ${b.has("notifications") && items.length ? html`<div class="svtile"><div class="svcap">${tn(items.length, "{n} melding", "{n} meldingen")}</div>${items.map(x => html`<div class="svnote"><ha-icon icon=${x.icon || "mdi:bell-outline"}></ha-icon><span>${x.name}<small>${x.text}</small></span></div>`)}</div>` : nothing}
@@ -231,7 +234,7 @@ function clockMode(p, c) {
     : html`<div class=${st === "thin" ? "svtime thin" : "svtime"}>${bigTime(d)}</div>`}
     <div class="svdate">${dateLine(d)}</div>
     ${c.clock.info !== false ? html`<div class="svfacts">
-      ${w ? fact(condIcon(w.state), `${temp(num(a.temperature))} ${condText(w.state).toLowerCase()}`, today ? t("{hi} / {lo} vandaag", { hi: temp(num(today.temperature)), lo: temp(num(today.templow)) }) : "") : nothing}
+      ${w ? fact(condIcon(condNow(p, w)), `${temp(num(a.temperature))} ${condText(condNow(p, w)).toLowerCase()}`, today ? t("{hi} / {lo} vandaag", { hi: temp(num(today.temperature)), lo: temp(num(today.templow)) }) : "") : nothing}
       ${ev ? fact("mdi:calendar-clock", ev.summary, (eventDay(ev) === 1 ? t("morgen") + " " : "") + eventTime(ev)) : nothing}
       ${al ? fact("mdi:alarm", hm(al), t("wekker")) : nothing}
       ${h.temp != null ? fact("mdi:home-thermometer-outline", temp(h.temp), t("binnen")) : nothing}
@@ -245,20 +248,20 @@ function weatherMode(p, c) {
     <div class="svsky">${sky(p, w.state, "saver", c.weather.anim === false || !!p.config.perfMode)}</div>
     <div class="svwxt"><div class="sveb">${t("Nu")} · ${hm(new Date())}</div>
       <div class="svwxn"><b>${temp(num(a.temperature))}</b>${feels != null ? html`<span>${t("Voelt als {v}", { v: temp(feels) })}</span>` : nothing}</div>
-      <div class="svwxc">${condText(w.state)}</div>
+      <div class="svwxc">${condText(condNow(p, w))}</div>
       ${today ? html`<div class="svwxs">${t("{hi} / {lo} vandaag", { hi: temp(num(today.temperature)), lo: temp(num(today.templow)) })}${num(today.precipitation_probability) >= 20 ? html` · <em>${t("{n}% kans op regen", { n: Math.round(num(today.precipitation_probability)) })}</em>` : nothing}</div>` : nothing}</div>
     ${c.weather.show === "now" ? nothing : c.weather.show === "week" && days.length ? html`<div class="svrow">${days.map(f => { const d = new Date(f.datetime);
         return html`<div><span>${d.toLocaleDateString(locale(), { weekday: "short" })}</span>${wxIcon(f.condition, 40)}<b>${temp(num(f.temperature))}</b><small>${temp(num(f.templow))}</small></div>`; })}</div>`
       : hrs.length ? html`<div class="svrow">${hrs.map(f => { const d = new Date(f.datetime), pc = num(f.precipitation_probability);
-        return html`<div><span>${hourLabel(d, String(d.getHours()).padStart(2, "0") + ":00")}</span>${wxIcon(f.condition, 40)}<b>${temp(num(f.temperature))}</b><small>${pc != null ? pc + "%" : ""}</small></div>`; })}</div>` : nothing}
+        return html`<div><span>${hourLabel(d, String(d.getHours()).padStart(2, "0") + ":00")}</span>${wxIcon(nightCond(f.condition, nightAt(p.hass, f.datetime, f.is_daytime)), 40)}<b>${temp(num(f.temperature))}</b><small>${pc != null ? pc + "%" : ""}</small></div>`; })}</div>` : nothing}
   </div>`;
 }
 
 /* landscape: the drawn scene under the real sky (saver-land.js); in the settings preview at the time and weather being tried */
 function landscape(p, c) {
-  const pv = p.preview, at = pv?._svTime != null ? (() => { const d = new Date(); d.setHours(0, pv._svTime, 0, 0); return d; })() : undefined, cond = pv?._svWx || undefined, l = c.landscape;
-  const w = p.home?.weather, shown = cond || w?.state;
-  return html`<div class="svlandw">${landScene(p, l.scene, { at, cond, weather: l.weather !== false, look: l.look, life: l.life, show: pv?._svShow })}
+  const { at, cond, show } = landTry(p, "saver"), l = c.landscape;
+  const w = p.home?.weather, shown = cond || (w && condNow(p, w));
+  return html`<div class="svlandw">${landScene(p, l.scene, { at, cond, weather: l.weather !== false, life: l.life, show, planes: planesIn(p, "saver") })}${planesLayer(p, "saver")}
     <div class="svlt"><b>${bigTime(at || new Date())}</b><span>${[dateLine(at || new Date()), shown ? (cond ? '' : temp(num(w.attributes.temperature)) + ' ') + condText(shown).toLowerCase() : ''].filter(Boolean).join(' · ')}</span></div></div>`;
 }
 function photosMode(p, c) {
