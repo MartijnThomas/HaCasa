@@ -2338,4 +2338,7 @@ export default {
   "wisselt rechtsboven af met het bodemvocht als dit buiten het ideale bereik ligt": "wechselt sich oben rechts mit der Bodenfeuchte ab, wenn der Wert außerhalb des Idealbereichs liegt",
   "bemesten": "düngen",
   "overbemest": "überdüngt",
+  "De eigen achtergrond van 1 pagina is bewaard.": "Der eigene Hintergrund von 1 Seite ist noch gespeichert.",
+  "De eigen achtergronden van {n} pagina's zijn bewaard.": "Die eigenen Hintergründe von {n} Seiten sind noch gespeichert.",
+  "Ook de foto's met het licht uit.": "Auch die Fotos ohne Licht.",
 };

@@ -18,12 +18,12 @@ import { topbarFields } from "./topbar.js";
 import { pagePanel } from "./popups.js";
 import { photoField } from "./photopick.js";
 import { addOpen, addSide, addButton } from "./addpanel.js";
-import { bgEditor, bgLookFields, bgMoveField, washFields } from "./livephoto.js";
+import { bgMode, bgEditor, bgLookFields, bgMoveField, washFields } from "./livephoto.js";
 import { isAbstract } from "./abstract.js";
 import { wxStyleOf } from "./sky.js";
 import { isLand } from "./saver-land.js";
 import { planesReady, planesCfg, distText } from "./planes.js";
-import { ROOM_PHOTO, HOME_PHOTO, homeOwn, pageBg, pageMode, toKind, landPages, ownBg, freeBg, allDefault, newDefault, sharedBg } from "./pagebg.js";
+import { ROOM_PHOTO, HOME_PHOTO, homeOwn, pageBg, pageMode, toKind, landPages, ownBg, freeBg, allDefault, newDefault, sharedBg, keepOwn, ownBack, keptPages } from "./pagebg.js";
 import { QUICK_TYPES, QUICK_DOMAINS, triggerCandidates, selfUpdate } from "./features.js";
 import { headerSensorFields } from "./header-settings.js";
 import { PAGES, OVERVIEW_PAGES } from "./pages.js";
@@ -379,11 +379,13 @@ export function renderSettings(p) {
     bg: () => {
       const keys = ["home", ...p.rooms.map(r => r.id)], rm = k => p.rooms.find(r => r.id === k);
       const own = keys.filter(k => ownBg(d, k, rm(k))), KIND = { daynight: t("Dag en nacht"), time: t("Per tijdstip"), live: t("Licht en effecten") };
-      const put = (k, image) => { const pages = { ...(d.pages || {}) }; pages[k] = image ? { ...pages[k], image, bgMode: "one" } : freeBg(pages[k]);
+      const put = (k, image) => { const pages = { ...(d.pages || {}) }; const was = bgMode(pages[k]) === "live" ? keepOwn(pages[k]) : pages[k];   // the photo without the lights would be lost
+        pages[k] = image ? { ...was, image, bgMode: "one" } : freeBg(was);
         setAll({ pages, ...(k === "home" ? { homeMood: image ? undefined : d.homeMood, ...(homeOwn(d) ? { homeImage: HOME_PHOTO } : {}) } : {}) }); };   // the series that follows weather and time would cover the pick
       const pick = k => { p.pvPage = k; p.openPopup({ type: "photopick", cur: pageBg(d, k).image, pick: id => { put(k, id); p.popup = null; } }); };
       return html`
       ${own.length && !sharedBg(d, p.rooms) ? html`<div class="sbanner"><ha-icon icon="mdi:image-multiple-outline"></ha-icon><div><b>${own.length === keys.length ? t("Geen pagina volgt de standaardachtergrond.") : own.length === 1 ? t("1 pagina heeft een eigen achtergrond.") : t("{n} pagina's hebben een eigen achtergrond.", { n: own.length })}</b> ${t("Wat je hieronder kiest, zie je daar niet.")}</div><button @click=${() => setAll(allDefault(d, p.rooms))}>${t("Overal gebruiken")}</button></div>` : nothing}
+      ${(kept => kept.length ? html`<div class="sbanner kept"><ha-icon icon="mdi:image-refresh-outline"></ha-icon><div><b>${kept.length === 1 ? t("De eigen achtergrond van 1 pagina is bewaard.") : t("De eigen achtergronden van {n} pagina's zijn bewaard.", { n: kept.length })}</b> ${t("Ook de foto's met het licht uit.")}</div><button @click=${() => setAll({ pages: { ...d.pages, ...Object.fromEntries(kept.map(k => [k, ownBack(d.pages[k])])) } })}>${t("Terugzetten")}</button></div>` : nothing)(keptPages(d, p.rooms))}
       ${grp(t("Standaardachtergrond"), () => defBg(), { bare: true, flat: true, foot: t("voor de startpagina en elke kamer zonder eigen achtergrond. In een pad wordt {slug} de naam van de kamer.", { slug: "{slug}" }) })}
       ${grp(t("Per pagina"), () => keys.map(k => { const pc = pageBg(d, k), mode = pageMode(pc);
         return fdiv(pageName(k), html`<div class="bgrow">${photoField(p, pc.image, () => put(k), rm(k)?.pic ? t("de foto van deze ruimte in Home Assistant") : t("volgt de standaardachtergrond"), () => pick(k))}<button class="ib" title=${t("Meer opties")} aria-label=${t("Meer opties")} @click=${() => { p.sgrpOpen = "page|bg"; p.openPopup({ type: "page", key: k, tab: "bg" }); }}><ha-icon icon="mdi:tune-variant"></ha-icon></button></div>`, k === "home" && d.homeMood ? t("Startfoto volgt weer en tijd") : KIND[mode] || ""); }),
@@ -669,6 +671,8 @@ export const settingsStyles = `
   .settings .sbanner>ha-icon{--mdc-icon-size:24px;color:var(--hc-ui-accent-ink);flex:none}
   .settings .sbanner>div{flex:1 1 260px}
   .settings .sbanner>button{background:var(--acc);border-radius:999px}
+  .settings .sbanner.kept{background:var(--hc-fill-2);border-color:var(--hc-line)}   /* an offer, not a warning */
+  .settings .sbanner.kept>ha-icon{color:var(--hc-ink-2)}
   .settings .sgrp{margin-bottom:22px;scroll-margin-top:12px}
   .settings .sgrp h3{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13.5px;font-weight:600;color:var(--fg-2);margin:0 0 8px 4px}
   .settings .sgrp :is(h3,.f) .shouse{display:inline-flex;align-items:center;gap:4px;padding:2px 8px 2px 6px;border-radius:999px;background:var(--hc-fill-2);color:var(--hc-ink-2);font-style:normal;font-size:11px;font-weight:600;white-space:nowrap}

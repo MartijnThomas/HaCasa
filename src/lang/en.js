@@ -2376,4 +2376,7 @@ export default {
   "wisselt rechtsboven af met het bodemvocht als dit buiten het ideale bereik ligt": "takes turns with the soil moisture in the top right corner when it is outside the ideal range",
   "bemesten": "feed",
   "overbemest": "overfed",
+  "De eigen achtergrond van 1 pagina is bewaard.": "The background 1 page had of its own is still stored.",
+  "De eigen achtergronden van {n} pagina's zijn bewaard.": "The backgrounds {n} pages had of their own are still stored.",
+  "Ook de foto's met het licht uit.": "The photos without the lights too.",
 };
