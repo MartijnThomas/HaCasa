@@ -18,6 +18,7 @@ import { ua, napLine } from "./naps.js";
 import { sky, wxIcon, feelsLike, precipUnit, precipText, nightAt, nightCond } from "./sky.js";
 import { authenticText } from "./authentic/index.js";
 import { outsideCard } from "./outside.js";
+import { plantsCard, plantsReady } from "./plants.js";
 import "./visualizer.js";
 import { diaryCard } from "./diary.js";
 import { graphCard, stepGraph } from "./graph.js";
@@ -811,6 +812,7 @@ function homeAllCards(p, h) {
     <div class="n">${t("Energie")}</div><div class="s">${tw(`${Math.round(num(h.energy.power.state) ?? 0)} W`)}</div>
     <div class="lbl">${h.energy.today ? t("Vandaag {n} kWh", { n: num(h.energy.today.state)?.toFixed(1) }) : ""}</div><div class="i">${ico("mdi:flash-outline", "electric")}</div></div>`);
   if (gardenReady(p)) add("garden", t("Tuin"), gardenCard(p));
+  if (plantsReady(p)) add("plants", t("Planten"), plantsCard(p));
   add("diary", t("Dagboek"), diaryCard(p));   // only shown once added (Add card → Diary): it loads the day's history
   return cards;
 }

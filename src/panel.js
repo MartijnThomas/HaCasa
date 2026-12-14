@@ -50,6 +50,7 @@ import { searchBar, openFor } from "./search.js";
 import { graphCard } from "./graph.js";
 import { fetchNumeric, thin, batteryEta, modeList, toggleMode } from "./extras3.js";
 import { airCard } from "./cards2.js";
+import { plantsCard, plantsKey, plantsReady } from "./plants.js";
 import { deviceName } from "./model.js";
 import { setViewport, vpW, vpH, vpPhone } from "./util.js";
 import { VERSION, BASE, TAG, icon, slug, isOn, unavailable, isDown, comfort, humidityText, greeting, clock, relTime, navigate, num, sinceText } from "./util.js";
@@ -1390,6 +1391,7 @@ class HacasaNova extends LitElement {
     add(v(e.motion), nm, x => sensorCard(this, x, "motion"));
     add(v(e.other), nm, x => sensorCard(this, x, "binary"));
     add(v(e.values), nm, x => valueCard(this, x));
+    if (plantsReady(this)) list.push({ key: plantsKey(r.id), label: t("Planten"), tpl: plantsCard(this, plantsKey(r.id)) });   // fork: this room's plants (plants.js)
     if (e.air.length) list.push({ key: "air", label: t("Luchtkwaliteit"), tpl: airCard(this, r) });
     // hand-added template instances and panel cards (entities added by hand are already in r.ents through the model)
     if (!this._noAdded) for (const key of (this.pageCfg(r.id).add || [])) if (!key.includes(".") && !list.some(c => c.key === key)) { const c = addedCard(this, key, r.id); if (c) list.push({ key, label: c.label, tpl: c.tpl }); }

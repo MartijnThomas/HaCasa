@@ -18,7 +18,7 @@ import { bgTile, photoPicker } from "./photopick.js";
 import { updatePopup } from "./updatepop.js";
 import { keypad, bars } from "./extras.js";
 import { eventDate, eventWhen, timeline, applianceState } from "./extras2.js";
-import { wasteColor, wasteWhen, condText, condIcon, condSvg, label, camStream, attFilter, ATT_FILTERS, mediaView , lightCaps, batteryOf, groupMembers, groupKind, groupCaps, cardType, anyIco, cardCfg, guardSwitch, groupCard } from "./cards.js";
+import { wasteColor, wasteWhen, condText, condIcon, condSvg, label, camStream, attFilter, ATT_FILTERS, mediaView , lightCaps, batteryOf, groupMembers, groupKind, groupCaps, cardType, anyIco, cardCfg, guardSwitch, groupCard, homeCards } from "./cards.js";
 import { roomPresets, snapshot, applyPreset, presetMatches, installUpdate, pendingUpdates } from "./features.js";
 import { modeList, toggleMode } from "./extras3.js";
 import { field, text, select, check, condFields, forkTag } from "./settings.js";
@@ -26,6 +26,7 @@ import { dynPageTab } from "./dyn-settings.js";
 import { pillEditor, pillList, pillMatches } from "./pills.js";
 import { headerSensorFields } from "./header-settings.js";
 import { diaryPopup } from "./diary.js";
+import { plantsPopup, plantsFields, isPlantsKey } from "./plants.js";
 import { timelinePopup } from "./timetravel.js";
 import { globalKeyOf, globalCardFields } from "./card-globals.js";
 import { dragRows } from "./drag.js";
@@ -54,6 +55,7 @@ const cardKeyOf = (p, pop) => {
   if (pop.type === "group" && pop.g) return "group:" + pop.g.id;
   if (pop.type === "presets") return "presets";
   const keys = p.pageCards(p.room?.id || "home").map(c => c.key), id = entityOf(pop);
+  if (pop.type === "plants") return keys.includes(pop.key) ? pop.key : null;
   return id && keys.includes(id) ? id : PANEL_POPUPS.includes(pop.type) && keys.includes(pop.type) ? pop.type : null;
 };
 /** popups that get the ⋯ menu: an entity, or a card on the page */
@@ -147,7 +149,7 @@ function cardForm(p, pop) {
   let preview = null;
   p._preview = { id, draft, gd, tpl: previewTemplates(p, id, draft) };
   // the card on this page, else in any room, else wherever it lives (the home page, or an entity card built on the spot)
-  try { preview = (p.pageCards(pageKey).find(c => c.key === id) || p.rooms.flatMap(r => p.roomCards(r, true)).find(c => c.key === id) || addedCard(p, id, pageKey))?.tpl || null; } catch (e) { preview = null; } finally { p._preview = null; }
+  try { preview = (p.pageCards(pageKey).find(c => c.key === id) || p.rooms.flatMap(r => p.roomCards(r, true)).find(c => c.key === id) || addedCard(p, id, pageKey) || homeCards(p, p.home, true).find(c => c.key === id))?.tpl || null; } catch (e) { preview = null; } finally { p._preview = null; }
   if (adding && gd) { p._preview = { id, draft, gd, tpl: {} }; try { preview = (grp ? groupCard(p, gd) : graphCard(p, gd)) || null; } catch (e) { preview = null; } finally { p._preview = null; } }   // not stored yet, so not on any page
   const changed = Object.keys(draft).filter(k => draft[k] !== undefined && k !== "noAppliance" && k !== "_g").length;
   const gkey = globalKeyOf(p, id, pop);   // the panel-wide settings only this card uses (weather sources, scenes …)
@@ -209,8 +211,8 @@ function cardForm(p, pop) {
     <div class="form">
       ${adding && !gd && !inst ? placeGrp() : nothing}
       <div class="grp">${sh(t("Weergave"))}
-        ${builtin && !gd && !gkey && !["ev", "garden", "todo", "people"].includes(id) ? row(t("Kaart van het paneel"), html`<span class="note">${t("Naam en inhoud volgen de instellingen van het paneel; hieronder kun je de kaart op voorwaarde verbergen.")}</span>`) : nothing}
-        ${builtin ? panelCardFields(p, id, draft, upd, row) : nothing}
+        ${builtin && !gd && !gkey && !["ev", "garden", "todo", "people"].includes(id) && !isPlantsKey(id) ? row(t("Kaart van het paneel"), html`<span class="note">${t("Naam en inhoud volgen de instellingen van het paneel; hieronder kun je de kaart op voorwaarde verbergen.")}</span>`) : nothing}
+        ${isPlantsKey(id) ? plantsFields(p, id, draft, upd, row) : builtin ? panelCardFields(p, id, draft, upd, row) : nothing}
         ${gkey ? globalCardFields(p, gkey, draft, upd, row) : nothing}
         ${grp ? html`${row(t("Naam"), html`<div class="two"><input type="text" .value=${gd.name || ""} @change=${e => gupd({ name: e.target.value || undefined })}>${iconInput(p, gd.icon, v => gupd({ icon: v }), "mdi:shape-outline")}</div>`)}
           ${row(t("Soort"), html`<div class="seg">${[["light", t("Lampen")], ["plug", t("Stekkers & schakelaars")]].map(([v, l]) => html`<button class=${gkind === v ? "on" : ""} @click=${() => gupd({ kind: v, members: (gd.members || []).filter(x => x.startsWith("light.") === (v === "light")) })}>${l}</button>`)}</div>`, gkind === "light" ? t("helderheid-stappen of kleuren onderaan, zoals op een lampkaart") : t("schakelaars, stekkers en ventilatoren"))}
@@ -220,7 +222,7 @@ function cardForm(p, pop) {
         ${grf ? html`${row(t("Sensor"), html`<input type="text" list="hcn-numeric" .value=${gd.entity || ""} placeholder="sensor.x" @change=${e => gupd({ entity: e.target.value || undefined })}><datalist id="hcn-numeric">${options(numericIds(p.hass))}</datalist>`)}
           ${row(t("Naam"), html`<input type="text" .value=${gd.name || ""} placeholder=${p.hass.states[gd.entity]?.attributes.friendly_name || ""} @change=${e => gupd({ name: e.target.value || undefined })}>`, t("leeg = naam van de sensor"))}
           ${row(t("Periode"), html`<div class="seg">${GRAPH_HOURS.map(n => html`<button class=${(+gd.hours || 24) === n ? "on" : ""} @click=${() => gupd({ hours: n })}>${hoursLabel(n)}</button>`)}</div>`)}` : nothing}
-        ${!builtin || ["ev", "garden", "todo"].includes(id) ? row(t("Naam"), html`<div class="two">${inp("name", inst ? (tc?.name || "") : st?.attributes.friendly_name || (id.startsWith("device:") ? deviceName(p.hass, id.slice(7)) : ""))}${iconInput(p, draft.icon, v => upd({ icon: v }), inst ? (tc?.icon || "mdi:code-braces") : (st?.attributes.icon || "mdi:lightbulb-outline"))}</div>`, inst ? t("leeg = zoals in de template") : t("leeg = naam en icoon uit Home Assistant")) : nothing}
+        ${!builtin || ["ev", "garden", "todo"].includes(id) || isPlantsKey(id) ? row(t("Naam"), html`<div class="two">${inp("name", inst ? (tc?.name || "") : st?.attributes.friendly_name || (id.startsWith("device:") ? deviceName(p.hass, id.slice(7)) : ""))}${iconInput(p, draft.icon, v => upd({ icon: v }), inst ? (tc?.icon || "mdi:code-braces") : (st?.attributes.icon || "mdi:lightbulb-outline"))}</div>`, inst ? t("leeg = zoals in de template") : t("leeg = naam en icoon uit Home Assistant")) : nothing}
         ${inst ? html`${row(t("Entiteit"), html`<input type="text" list="hcn-entities" .value=${draft.fields?.entity || ""} placeholder="sensor.x" @change=${e => upd({ fields: { ...(draft.fields || {}), entity: e.target.value || undefined } })}>`, t("voor $entity in de templates, details (vasthouden) en schakelen"))}
           ${TPL_ASK.filter(([k]) => askList.includes(k)).map(([k, l]) => row(t(l), html`<input type="text" .value=${draft.fields?.[k] || ""} placeholder=${tc?.[k] || ""} @change=${e => upd({ fields: { ...(draft.fields || {}), [k]: e.target.value || undefined } })}>`, once ? t("Jinja, live gerenderd") : t("door de template gevraagd")))}` : nothing}
         ${dom === "binary_sensor" ? row(t("Soort"), seg("kind", [{ v: "door", l: t("Deur"), icon: "mdi:door" }, { v: "window", l: t("Raam"), icon: "mdi:window-closed-variant" }, { v: "motion", l: t("Beweging"), icon: "mdi:motion-sensor" }, { v: "binary", l: t("Algemeen"), icon: "mdi:checkbox-blank-circle-outline" }], pop.kind || "binary"), t("bepaalt icoon en teksten; zichtbaar na opslaan")) : nothing}
@@ -709,7 +711,7 @@ export function renderPopup(p, pop) {
     case "topbar": return topbarPopup(p, pop);
     case "photopick": return photoPicker(p, pop);
     case "update": return updatePopup(p, pop);
-    case "cardcfg": return wrap(roomName, p.pageCards(p.room?.id || "home").find(c => c.key === pop.key)?.label || ({ ev: t("Auto"), garden: t("Tuin"), todo: t("Lijst") })[pop.key] || pop.key, "", nothing);
+    case "cardcfg": return wrap(roomName, p.pageCards(p.room?.id || "home").find(c => c.key === pop.key)?.label || ({ ev: t("Auto"), garden: t("Tuin"), todo: t("Lijst") })[pop.key] || (isPlantsKey(pop.key) ? t("Planten") : "") || pop.key, "", nothing);
     case "value": {
       const s = hass.states[pop.e.id] || pop.e.state, v = num(s?.state), unit = s?.attributes?.unit_of_measurement || "";
       return wrap(roomName, label(p, pop.e), unavailable(s) ? t("Onbereikbaar") : v != null ? `${s.state} ${unit}`.trim() : (s?.state || ""), html`
@@ -725,6 +727,7 @@ export function renderPopup(p, pop) {
     case "ev": return evPopup(p, wrap, li, modes);
     case "timers": return timersPopup(p, wrap, li, modes);
     case "garden": return gardenPopup(p, wrap, li, modes);
+    case "plants": return plantsPopup(p, pop, wrap, modes);
     default: return nothing;
   }
 }

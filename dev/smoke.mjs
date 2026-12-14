@@ -88,7 +88,7 @@ for (const [label, w, h, mobile] of [["desktop", 1280, 860, false], ["phone", 39
   });
   // a few popups, opened the way the panel does (from the start page: next to the settings they open inside the preview)
   await open("/", ".strip");
-  for (const pop of [{ type: "diag" }, { type: "mlhelp" }, { type: "people" }, { type: "weather" }]) await step(`${label} popup ${pop.type}`, async () => {
+  for (const pop of [{ type: "diag" }, { type: "mlhelp" }, { type: "people" }, { type: "weather" }, { type: "plants" }]) await step(`${label} popup ${pop.type}`, async () => {
     await evaluate(`(() => { const el = document.querySelector("hacasa-nova"); el.openPopup(${JSON.stringify(pop)}); })()`);
     await sleep(pop.type === "diag" ? 1500 : 500);
     const ok = await evaluate(`!!document.querySelector("hacasa-nova").renderRoot.querySelector(".popup")`);

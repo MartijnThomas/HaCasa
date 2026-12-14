@@ -17,6 +17,7 @@ import { motionStyles } from "./motion.js";
 import { nowPlayingStyles } from "./nowplaying.js";
 import { calendarStyles } from "./calendar.js";
 import { cards2Styles } from "./cards2.js";
+import { plantsStyles } from "./plants.js";
 import { popup2Styles } from "./popups2.js";
 import { skyStyles } from "./sky.js";
 import { diaryStyles } from "./diary.js";
@@ -1230,6 +1231,7 @@ const nova = css`
   ${unsafeCSS(graphStyles)}
   ${unsafeCSS(calendarStyles)}
   ${unsafeCSS(cards2Styles)}
+  ${unsafeCSS(plantsStyles)}
   ${unsafeCSS(popup2Styles)}
   ${unsafeCSS(napStyles)}
   /* fork: a phone on its side has the notch (and the rounded corners) left or right. Every page margin comes from --pad, so
