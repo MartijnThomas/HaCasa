@@ -62,6 +62,8 @@ export function plantList(p, key = "plants") {
 }
 
 const fmt = (r, d = 0) => r.v == null ? t("Offline") : `${r.v.toLocaleString(locale(), { maximumFractionDigits: d })}${r.unit ? `\u00a0${r.unit}` : ""}`;
+/** a reading on the card: the unit small, so the numbers line up and a long unit fits */
+const amount = (r, d) => { const [v, ...u] = fmt(r, d).split("\u00a0"); return html`${v}${u.length ? html`<small>\u00a0${u.join(" ")}</small>` : nothing}`; };
 const pct = x => `${Math.max(0, Math.min(100, x * 100)).toFixed(1)}%`;
 /** the bar: the scale with the ideal range as a band, the reading as a dot on it; `at` puts a value on 0–1 */
 const good = r => r.side === 0 && (r.min != null || r.max != null) ? " good" : "";
@@ -78,38 +80,53 @@ const HINTS = () => [
   { k: "light", label: t("Licht"), low: [n => t("{n} te donker", { n }), t("Te donker")], high: [n => t("{n} te licht", { n }), t("Te veel licht")] }
 ];
 const HINTS_DEF = ["conductivity", "temperature"];
-/** the messages of the corner, the soil first: [{ text, ids: the plants it is about, who: the name when it is one plant, what: the words behind that name }] */
+/** the messages of the corner, the soil first: [{ text, k: the reading, ids: the plants it is about, who: the name when it is one plant, what: the words behind that name }] */
 function messages(list, on) {
   const soil = { k: "moisture", low: [n => t("{n} te droog", { n }), t("Te droog")], high: [n => t("{n} te nat", { n }), t("Te nat")] };
   return [soil, ...HINTS().filter(h => on.includes(h.k))].flatMap(h => [[-1, h.low], [1, h.high]].map(([side, [say, what]]) => {
     const hit = list.filter(x => x[h.k === "light" ? "dli" : h.k].side === side);
-    return hit.length ? { text: say(hit.length), ids: hit.map(x => x.id), who: hit.length === 1 && hit[0].name, what } : null; })).filter(Boolean);
+    return hit.length ? { text: say(hit.length), k: h.k === "light" ? "dli" : h.k, ids: hit.map(x => x.id), who: hit.length === 1 && hit[0].name, what } : null; })).filter(Boolean);
 }
 
 /* Several messages take turns, on the beat of the title ticker (panel.js nextTickerLine moves "show", so live() compares with the page: a message that comes or goes between two beats leaves one line). A row carries the numbers
    of the messages it belongs to (m1, m2 …): the names the corner is talking about stand out. The icon says what the card is, so the corner has the whole line: one plant is called
-   by its name there (by its number where the card is narrow), and a title shows only when someone gave the card one. */
+   by its name there (by its number where the card is narrow), and a title shows only when someone gave the card one.
+   A card with a single plant has room for all its readings: its name is the title and every row is a reading. With two, each
+   shows its soil and the reading that needs attention most. From three on a bar is the soil moisture, marked with a drop; three have room to say
+   under the name what is wrong; more than four stand in two columns, eight at most, with the
+   too wet ones right after the too dry. */
 export function plantsCard(p, key = "plants") {
-  const list = plantList(p, key), cfg = cardCfg(p, key), msgs = messages(list, cfg.hints || HINTS_DEF), now = msgs.length ? p.tick % msgs.length : 0;
-  const open = id => p.openPopup({ type: "plants", key, id });
-  return html`<div class=${classMap({ card: true, plants: true, titled: !!cfg.name, ...infoCls(cfg) })} ${pressDir(p, { tap: () => open(list[0]?.id) })}>
+  const list = plantList(p, key), cfg = cardCfg(p, key), hints = cfg.hints || HINTS_DEF, msgs = messages(list, hints), now = msgs.length ? p.tick % msgs.length : 0;
+  const one = list.length === 1 ? list[0] : null, title = cfg.name || one?.name, open = (id, k) => p.openPopup({ type: "plants", key, id, ...(k ? { open: k } : {}) });
+  const say = m => one ? m.what : m.who ? html`<i class="plwho">${m.who}</i><i class="plwhat">${m.what}</i><i class="plnr">${m.text}</i>` : m.text;
+  const n = list.length, rows = n > 4 ? [...list].sort((a, b) => !a.moisture.side - !b.moisture.side) : list, shown = n > 8 ? 7 : 8, few = n === 3, more = (k, cls) => html`<button class="plmore ${cls}" @click=${() => open(rows[k].id)}>${t("en {n} meer", { n: n - k })}</button>`;
+  const wrong = x => html`<small class="plsub">${msgs.filter(m => m.ids.includes(x.id)).map(m => m.what).join(" · ") || t("Alles goed")}</small>`;
+  const line = (name, v, b, warn, hit, go) => html`<button class=${[warn ? "dry" : "", v.v == null ? "off" : "", ...msgs.map((m, k) => hit(m) ? `m${k + 1}` : "")].filter(Boolean).join(" ")} title=${name} @click=${go}><span class="pln">${name}</span>${b}</button>`;
+  return html`<div class=${classMap({ card: true, plants: true, titled: !!title, one: !!one, two: n === 2, few, four: n === 4, many: n > 4, ...infoCls(cfg) })} ${pressDir(p, { tap: () => open(list[0]?.id) })}>
     <div class="i">${uico(cfg.icon, "mdi:flower-outline", "plant")}</div>
-    <div class="c">${ovr(p, key, "state") ?? (msgs.length ? html`<div class="plturn">${msgs.map((m, k) => html`<span class=${live(k === now ? "show" : "")}>${m.who ? html`<i class="plwho">${m.who}</i><i class="plwhat">${m.what}</i><i class="plnr">${m.text}</i>` : m.text}</span>`)}</div>` : list.length ? t("Alles goed") : "")}</div>
-    <div class="n">${cfg.name || t("Planten")}</div>
-    <div class="plrows">${list.length ? nothing : html`<span class="plnone">${t("Nog geen planten gekozen")}</span>`}${list.slice(0, 4).map(x => html`<button class=${[x.moisture.side ? "dry" : "", x.moisture.v == null ? "off" : "", ...msgs.map((m, k) => m.ids.includes(x.id) ? `m${k + 1}` : "")].filter(Boolean).join(" ")} title=${x.name} @click=${() => open(x.id)}><span class="pln">${x.name}</span>${bar(x.moisture, percent)}<b>${fmt(x.moisture)}</b></button>`)}</div>
+    <div class="c">${ovr(p, key, "state") ?? (msgs.length ? html`<div class="plturn">${msgs.map((m, k) => html`<span class=${live(k === now ? "show" : "")}>${say(m)}</span>`)}</div>` : list.length ? t("Alles goed") : "")}</div>
+    <div class="n">${title || t("Planten")}</div>
+    <div class="plrows" style=${n > 4 ? `--pl-rows:${Math.ceil(Math.min(n, 8) / 2)}` : nothing}>${!list.length ? html`<span class="plnone">${t("Nog geen planten gekozen")}</span>`
+      : one ? readings(one, hints).map(w => line(w.label, w.r, html`${bar(w.r, w.at(w.r))}<b>${amount(w.r, w.d)}</b>`, w.warn, m => m.k === w.k, () => open(one.id, w.k)))
+      : n === 2 ? list.map(x => { const [soil, ...rest] = readings(x, hints);
+        return line(x.name, x.moisture, [soil, rest.find(w => w.warn) || rest[0]].filter(Boolean).map(w => html`<span class=${w.warn ? "pll dry" : "pll"}>${w.label}${bar(w.r, w.at(w.r))}<b>${amount(w.r, w.d)}</b></span>`), false, m => m.ids.includes(x.id), () => open(x.id)); })
+      : rows.slice(0, shown).map(x => line(x.name, x.moisture, html`${few ? wrong(x) : nothing}${bar(x.moisture, percent)}<b>${fmt(x.moisture)}</b>`, x.moisture.side, m => m.ids.includes(x.id), () => open(x.id)))}${n > 8 ? more(7, "wide") : nothing}${n > 4 ? more(3, "slim") : nothing}</div>
   </div>`;
 }
 
-/** the four readings of the popup. `at` is the scale of the bar; `calm`: outside the range is said, not coloured as a warning */
+/** the four readings of a plant. `at` is the scale of the bar; `calm`: outside the range is said, not coloured as a warning */
 const ROWS = () => [
   { k: "moisture", icon: "mdi:water-percent", label: t("Bodemvocht"), low: t("Te droog"), high: t("Te nat"), at: () => percent },
   { k: "conductivity", icon: "mdi:sprout-outline", label: t("Voedingsstoffen"), low: t("Te weinig"), high: t("Te veel"), at: r => v => v / ((r.max ?? Math.max(r.v || 0, 1)) * 1.25) },
   // light runs from a hundred lux in a living room to tens of thousands in the sun: a logarithmic scale, as the eye sees it
   { k: "illuminance", icon: SUN, label: t("Licht"), low: t("Weinig licht"), high: t("Te veel licht"), calm: true, at: r => v => Math.log10(v + 1) / Math.log10((r.max ?? Math.max(r.v || 0, 10000)) * 2 + 1) },
-  // what a plant lives on is the light of a whole day; with it the passing lux value steps back (ROWS are filtered in the popup)
+  // what a plant lives on is the light of a whole day; with it the passing lux value steps back (readings below)
   { k: "dli", icon: SUN, label: t("Daglicht"), low: t("Te donker"), high: t("Te veel licht"), calm: true, d: 1, at: r => v => v / ((r.max ?? Math.max(r.v || 0, 1)) * 1.25) },
   { k: "temperature", icon: "mdi:thermometer", label: t("Temperatuur"), low: t("Te koud"), high: t("Te warm"), d: 1, at: r => { const lo = (r.min ?? 10) - 10, hi = (r.max ?? 30) + 10; return v => (v - lo) / (hi - lo); } }
 ];
+/** the readings a plant has, each with r: its value, and warn: whether it is one to worry about (light only when the card points it out) */
+const readings = (x, hints) => ROWS().filter(w => x[w.k].id && !(w.k === "illuminance" && x.dli.v != null) && !(w.k === "dli" && x.dli.v == null))
+  .map(w => ({ ...w, r: x[w.k], warn: x[w.k].side !== 0 && (!w.calm || (w.k === "dli" && hints.includes("light"))) }));
 const ideal = r => { const n = v => v.toLocaleString(locale(), { maximumFractionDigits: 1 }), u = r.unit ? `\u00a0${r.unit}` : "";
   return r.min != null && r.max != null ? t("ideaal {range}", { range: `${n(r.min)}–${n(r.max)}${u}` }) : r.min != null ? t("ideaal {range}", { range: `≥ ${n(r.min)}${u}` }) : r.max != null ? t("ideaal {range}", { range: `≤ ${n(r.max)}${u}` }) : ""; };
 
@@ -127,12 +144,11 @@ export function plantsPopup(p, pop, wrap, modes) {
   const list = plantList(p, pop.key), x = list.find(y => y.id === pop.id) || list[0];
   if (!x) return wrap(t("Planten"), t("Geen planten gevonden"), "", nothing);
   const m = x.moisture, state = m.v == null ? t("Geen meting van de bodem") : m.side < 0 ? t("Heeft water nodig") : m.side > 0 ? t("De grond is te nat") : t("Heeft genoeg water");
-  const rows = ROWS().filter(w => x[w.k].id && !(w.k === "illuminance" && x.dli.v != null) && !(w.k === "dli" && x.dli.v == null));
-  const light = (cardCfg(p, pop.key || "plants").hints || HINTS_DEF).includes("light"), open = pop.open ?? rows[0]?.k;   // the soil is open to begin with
+  const rows = readings(x, cardCfg(p, pop.key || "plants").hints || HINTS_DEF), open = pop.open ?? rows[0]?.k;   // the soil is open to begin with
   return wrap(t("Planten"), x.name, x.species ? html`${state}<em class="plsp">${x.species}</em>` : state, html`
     ${x.pic ? html`<img class="plpic" src=${x.pic} alt="" @error=${ev => { ev.target.hidden = true; }} @load=${ev => { ev.target.hidden = false; ev.target.classList.toggle("cut", isCutout(ev.target)); }}>` : nothing}
     ${list.length > 1 ? html`<div class="plpick">${modes(list.map(y => ({ label: y.name, on: y.id === x.id, go: () => p.openPopup({ ...pop, id: y.id }) })), "n2")}</div>` : nothing}
-    <div class="plmeters">${rows.map(w => { const r = x[w.k], warn = r.side !== 0 && (!w.calm || (w.k === "dli" && light)), on = open === w.k;
+    <div class="plmeters">${rows.map(w => { const { r, warn } = w, on = open === w.k;
       return html`<div class=${classMap({ plm: true, warn, off: r.v == null })}>
         <button class="plh" aria-expanded=${on ? "true" : "false"} @click=${() => { p.popup = { ...p.popup, open: on ? "" : w.k }; }}>${anyIco(w.icon)}<span class="pll">${w.label}<small>${[r.v == null ? "" : r.side < 0 ? w.low : r.side > 0 ? w.high : t("Goed"), ideal(r)].filter(Boolean).join(" · ")}</small></span><b>${fmt(r, w.d)}</b>${on ? nothing : bar(r, w.at(r))}</button>
         ${on ? history(p, pop, w, r, w.k === "dli" ? x.illuminance : null) : nothing}</div>`; })}</div>`);
@@ -184,6 +200,25 @@ export const plantsStyles = `
   .card.plants .plrows button{flex:0 1 30px;display:grid;grid-template-columns:minmax(0,1fr) 28% 42px;align-items:center;gap:10px;min-width:0;min-height:0;padding:0 8px;border:0;border-radius:var(--r-sm);background:none;font:inherit;font-size:13px;font-weight:600;color:var(--fg-2);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .card.plants .plrows button:active{background:var(--hc-fill-3)}
   @media (hover:hover){ .card.plants .plrows button:hover{background:var(--hc-fill-2)} }
+  .card.plants{--pl-drop:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 11'%3E%3Cpath d='M4 0C5.4 2.4 8 4.6 8 7a4 4 0 0 1-8 0C0 4.6 2.6 2.4 4 0z'/%3E%3C/svg%3E")}
+  .card.plants.one .n{margin-right:88px}
+  .card.plants.one .plrows button{grid-template-columns:minmax(0,1fr) 28% 74px}
+  .card.plants.two .plrows{justify-content:space-between}
+  .card.plants.two .plrows button{flex-basis:49px;grid-template-columns:minmax(0,1fr);align-content:start;gap:2px;line-height:17px}
+  .card.plants .plrows .pll{display:grid;grid-template-columns:minmax(0,1fr) 28% 74px;align-items:center;gap:10px;font-size:11.5px;line-height:13px;color:var(--fg-2)}
+  .card.plants:is(.few,.many,.four) .plbar{margin-left:18px}
+  .card.plants:is(.few,.many,.four) .plbar::before{content:"";position:absolute;right:calc(100% + 8px);top:50%;width:8px;height:11px;margin-top:-6px;background:var(--fg-2);mask:var(--pl-drop) center/contain no-repeat;-webkit-mask:var(--pl-drop) center/contain no-repeat}
+  .card.plants.few .plrows button{flex-basis:44px;row-gap:1px;align-content:center}
+  .card.plants.few .plrows .plbar{grid-area:1/2/3}
+  .card.plants.few .plrows b{grid-area:1/3/3}
+  .card.plants .plrows .plsub{grid-area:2/1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:500}
+  .card.plants.many .plrows{display:grid;grid-template:repeat(var(--pl-rows),minmax(0,1fr))/repeat(2,minmax(0,1fr));grid-auto-flow:column;column-gap:10px}
+  .card.plants.many .plrows button{grid-template-columns:minmax(0,1fr) max-content;align-content:center;gap:3px 8px;font-size:12px;line-height:13px}
+  .card.plants.many .plbar{grid-area:2/1/3/-1;height:5px}
+  .card.plants.many .plbar .now{--d:9px}
+  .card.plants .plrows .plmore{font-weight:600;color:var(--fg-2)}
+  .card.plants .plmore.slim{display:none}
+  .card.plants .plrows small{font-size:10px;font-weight:600;color:var(--fg-2)}
   .card.plants .plnone{font-size:13px;font-weight:500;color:var(--fg-3);padding:0 8px}
   .card.plants .plturn{display:grid;grid-template-columns:minmax(0,max-content);justify-content:end;justify-items:end;min-width:0;overflow:hidden}
   .card.plants .plturn span{grid-area:1/1;display:flex;gap:.6em;max-width:100%;opacity:0;transform:translateY(100%);transition:opacity .45s var(--ease),transform .45s var(--ease)}
@@ -237,6 +272,26 @@ export const plantsStyles = `
     .card.plants :is(.plwho,.plwhat){display:none}
     .card.plants .plnr{display:block}
     .card.plants .n{display:none}
+    .card.plants.one:not(.noname) .n{display:block;margin:0;font-size:13px}   /* one plant: the rows are readings, so its name stays and the coloured dots say what is wrong */
+    .card.plants.one:not(.noname) .c{display:none}
+    .card.plants:is(.one,.few) .plrows button{grid-template-columns:minmax(0,1fr) max-content}
+    .card.plants.few .plrows .plbar{grid-area:2/1/3/-1}
+    .card.plants.few .plrows b{grid-area:1/2/2}
+    .card.plants.few .plsub{display:none}
+    .card.plants.few .plrows button{flex-basis:24px;row-gap:3px}
+    .card.plants.two .plrows button{flex-basis:37px;grid-template-columns:minmax(0,1fr);gap:1px;line-height:13px}
+    .card.plants.two .plrows .plbar{grid-area:auto;background:none}   /* no room for a scale: its dot says enough */
+    .card.plants.two .plbar .ideal{display:none}
+    .card.plants.two .plbar .now{left:50%!important}
+    .card.plants .plrows .pll{grid-template-columns:minmax(0,1fr) 8px 54px;gap:5px;font-size:9px;line-height:11px}
+    .card.plants:is(.few,.many,.four) .plbar{margin-left:14px}
+    .card.plants:is(.few,.many,.four) .plbar::before{right:calc(100% + 6px);width:6px;height:8px;margin-top:-4px}
+    .card.plants.many .plrows{display:flex}   /* too narrow for two columns: the three thirstiest, the others behind the last row */
+    .card.plants.many .plrows button{gap:2px 8px;font-size:11px;line-height:12px}
+    .card.plants.many .plbar .now{--d:8px}
+    .card.plants.many .plrows button:not(.plmore):nth-child(n+4),.card.plants .plmore.wide{display:none}
+    .card.plants .plmore.slim{display:grid}
+    .card.plants .plrows small{font-size:8px}
     .card.plants .plrows{margin:0 -6px -4px}
     .popup .plpic{width:62px;height:62px;margin:-68px 0 6px}
     .popup:has(.plpic:not([hidden]))>:is(.big,.sub){margin-right:76px}
