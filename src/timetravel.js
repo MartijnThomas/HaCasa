@@ -6,6 +6,7 @@
 import { html, nothing } from "lit";
 import { t, locale, timeOpts } from "./i18n.js";
 import { name } from "./model.js";
+import { forkTag } from "./settings.js";
 
 const SPAN = 24 * 3600000;
 const hm = ms => new Date(ms).toLocaleTimeString(locale(), timeOpts());
@@ -71,7 +72,7 @@ async function load(p) {
 export function timelinePopup(p, pop, ui) {
   const tl = p._tl;
   if (!tl?.loaded || Date.now() - tl.loaded > 120000) { if (!p._tlLoading) { p._tlLoading = true; load(p).finally(() => { p._tlLoading = false; }); } }
-  if (!tl?.lanes) return ui.wrap(t("Tijdreis"), t("Laatste 24 uur"), t("Laden…"), nothing, "wide");
+  if (!tl?.lanes) return ui.wrap(html`<span>${t("Tijdreis")}${forkTag(t("Tijdreis"))}</span>`, t("Laatste 24 uur"), t("Laden…"), nothing, "wide");
   const { from, to, lanes, events, at, missing = {} } = tl, pc = v => `${((v - from) / (to - from)) * 100}%`, w = q => `${((q.b - q.a) / (to - from)) * 100}%`;
   // drag or tap anywhere on the lanes to move the cursor
   const move = ev => { const tr = ev.currentTarget.querySelector(".tlt"); if (!tr) return; const b = tr.getBoundingClientRect();
@@ -89,7 +90,7 @@ export function timelinePopup(p, pop, ui) {
   const when = new Date(at).toDateString() === new Date().toDateString() ? t("Om {t}", { t: hm(at) }) : `${t("Gisteren")}, ${hm(at)}`;
   const gone = [missing.light && t("Lampen"), missing.person && t("Personen"), missing.media && t("Media")].filter(Boolean);
   const chip = (icon, text, on) => html`<span class=${on ? "tlc on" : "tlc"}><ha-icon icon=${icon}></ha-icon>${text}</span>`;
-  return ui.wrap(t("Tijdreis"), t("Laatste 24 uur"), t("tik of sleep in de tijdlijn"), html`
+  return ui.wrap(html`<span>${t("Tijdreis")}${forkTag(t("Tijdreis"))}</span>`, t("Laatste 24 uur"), t("tik of sleep in de tijdlijn"), html`
     <div class="tlg" @pointerdown=${down} @pointermove=${drag}>
       <div class="tla"><span></span><div class="tlt">${marks.map(m => html`<i style="left:${pc(m)}">${hm(m)}</i>`)}${isNow ? nothing : html`<i class="now">${t("Nu")}</i>`}<b class="tlk" style="left:min(${pc(at)}, calc(100% - 22px))">${isNow ? t("Nu") : hm(at)}</b></div></div>
       ${lanes.map(l => html`<div class=${l.person ? "tll person" : "tll"}><span class="tln">${l.label}</span><div class="tlt">

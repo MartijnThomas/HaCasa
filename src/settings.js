@@ -155,7 +155,7 @@ let INDEX = null, CUR_CAT = null, CUR_GRP = null;
 /** settings that only this fork has (not in the original HaCasa): their label gets a small "Fork" tag (in settings and
     setting forms only, never on the cards themselves), so it is clear what
     differs from Damian's version. Dutch keys, compared after translation; keep in step when a setting is added or upstreamed */
-const FORK_ONLY = ["Bij muziek: MilkDrop", "Weerpictogrammen", "Kamericoon", "Kamerknoppen", "Knopgrootte", "Muziek visualiseren", "Persoonlijkheid", "Persoonlijkheid: taal", "Randen van de kaartenrij", "Startfoto volgt weer en tijd", "Voorstellen uit gewoonten", "Weer op de startpagina", "Weer over de foto", "Kleur van het dagdeel", "Weerkaart", "Weerkaart: taal", "Weerkaart: tekst", "Kamerbalk", "Foto en weer", "Gewoonten", "Achtergrond van mediatheek, muziek en foto's"];
+const FORK_ONLY = ["Tijdreis", "Bij muziek: MilkDrop", "Weerpictogrammen", "Kamericoon", "Kamerknoppen", "Knopgrootte", "Muziek visualiseren", "Persoonlijkheid", "Persoonlijkheid: taal", "Randen van de kaartenrij", "Startfoto volgt weer en tijd", "Voorstellen uit gewoonten", "Weer op de startpagina", "Weer over de foto", "Kleur van het dagdeel", "Weerkaart", "Weerkaart: taal", "Weerkaart: tekst", "Kamerbalk", "Foto en weer", "Gewoonten", "Achtergrond van mediatheek, muziek en foto's"];
 /** fork settings already offered to the original as a pull request (still open): the label also gets a "PR #n" tag that
     links to it; drop an entry once the PR is merged or closed */
 const UPSTREAM_PR = {};

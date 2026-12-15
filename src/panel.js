@@ -29,7 +29,7 @@ import { editStrip, editBar, editTools, canEdit, movedOrder } from "./edit.js";
 import { renderPopup, moreItems, commitPage } from "./popups.js";
 import { inSide, isAdd, openAdd, addOpen, addTrial, fullPop, toSide, fitEdit } from "./addpanel.js";
 import { noteError } from "./errlog.js";
-import { renderSettings, loadUserConfig, saveUserConfig, watchUserConfig, mergeConfig, diffConfig, USER_DATA_KEY } from "./settings.js";
+import { forkTag, renderSettings, loadUserConfig, saveUserConfig, watchUserConfig, mergeConfig, diffConfig, USER_DATA_KEY } from "./settings.js";
 import { viewing, setView, isAdmin, copyMineTo, profilesOn, personalChanges, sharedChanges, applyToAll, storing } from "./profiles.js";
 import { applyGlobal } from "./card-globals.js";
 import { setupPatch } from "./setup.js";
@@ -1301,7 +1301,7 @@ class HacasaNova extends LitElement {
       more = html`<span class="sep"></span>
         ${modes.map(m => html`<a class=${classMap({ mi: true, mode: true, on: m.on })} @click=${() => toggleMode(this, m)}>${anyIco(m.icon || "mdi:account-switch-outline")}<span>${m.label}</span><i></i></a>`)}
         ${modes.length ? html`<span class="sep"></span>` : nothing}
-        ${moreItems(this).map(m => html`<a class=${classMap({ mi: true, active: m.key === "settings" ? !!this.settings : !!m.key && this.page === m.key })} @click=${() => { this.drawer = false; m.action ? m.action() : this.goPath(m.path); }}>${anyIco(m.icon)}<span>${m.label}</span></a>`)}
+        ${moreItems(this).map(m => html`<a class=${classMap({ mi: true, active: m.key === "settings" ? !!this.settings : !!m.key && this.page === m.key })} @click=${() => { this.drawer = false; m.action ? m.action() : this.goPath(m.path); }}>${anyIco(m.icon)}<span>${m.label}${m.fork ? forkTag(m.label) : nothing}</span></a>`)}
         <div class="dver">HaCasa Nova ${VERSION}</div>`;
     }
     const gar = this.drawer || vpPhone() ? nothing : festGarland(this);
