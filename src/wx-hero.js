@@ -30,7 +30,7 @@ const ART = {
 const grad = (id, y1, y2, a, b) => `<linearGradient id="${id}" x1="0" y1="${y1}" x2="0" y2="${y2}" gradientUnits="userSpaceOnUse"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
 const box = (id, a, b) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
 // cloud, sun and bolt, moon, wind
-const DEFS = { c: grad("c", 12, 36, "#f4f7fc", "#cfd9ec"), s: box("s", "#ffd957", "#ffb02e"), m: box("m", "#ffefb5", "#f7cd68"), w: grad("w", 8, 44, "#a9c3ec", "#7f9fd6") };
+const DEFS = { c: grad("c", 12, 36, "#f4f7fc", "#cfd9ec"), s: box("s", "#ffd957", "#ffb02e"), m: box("m", "#dbe7ff", "#9db8f0"), w: grad("w", 8, 44, "#a9c3ec", "#7f9fd6") };
 const URL_ = new Map();
 /** the icon for a condition (as nightCond gives it) as an image address */
 export function heroIcon(c) {
