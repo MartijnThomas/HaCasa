@@ -210,26 +210,15 @@
   "js rgba(255,255,255,${a})": 1
  },
  "src/wx-hero.js": {
-  "js #3b9df5": 1,
-  "js #5aaef2": 1,
-  "js #6ab5f4": 3,
-  "js #7594c9": 1,
-  "js #7f93b5": 1,
-  "js #8fa4c6": 1,
-  "js #a3b4d0": 1,
-  "js #a9bfe3": 1,
-  "js #c3cfe2": 1,
-  "js #c9d5ea": 1,
-  "js #e3eaf5": 1,
-  "js #f4c45c": 1,
-  "js #ff9d2a": 1,
-  "js #ffab1f": 1,
-  "js #ffb52e": 1,
-  "js #ffc02e": 2,
-  "js #ffdc5e": 1,
-  "js #ffdf57": 1,
-  "js #ffe9ad": 2,
-  "js #fff0bd": 1,
-  "js #ffffff": 2
+  "js #4aa8fa": 3,
+  "js #7f9fd6": 1,
+  "js #a9b9d6": 1,
+  "js #a9c3ec": 1,
+  "js #cfd9ec": 1,
+  "js #f4f7fc": 1,
+  "js #f7cd68": 1,
+  "js #ffb02e": 1,
+  "js #ffd957": 1,
+  "js #ffefb5": 1
  }
 }
