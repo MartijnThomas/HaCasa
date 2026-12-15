@@ -1321,6 +1321,8 @@ export default {
   "De eigen achtergrond van 1 pagina is bewaard.": "The background 1 page had of its own is still stored.",
   "De eigen achtergronden van {n} pagina's zijn bewaard.": "The backgrounds {n} pages had of their own are still stored.",
   "Ook de foto's met het licht uit.": "The photos without the lights too.",
+  "Weerpictogrammen": "Weather icons",
+  "HaCasa: in de weerstijl van de weerkaart; GlassHome: zachte gekleurde pictogrammen, overal waar het weer staat": "HaCasa: in the weather style of the weather card; GlassHome: soft coloured icons, everywhere the weather shows",
   // end of fork
   "De instellingen terugzetten naar {when}? Wat er nu staat, blijft in deze lijst bewaard.": "Restore the settings to {when}? What's there now stays in this list.",
   "Eerdere instellingen teruggezet": "Earlier settings restored",

@@ -208,5 +208,28 @@
   "js rgb(this.kickv>0.5?c2:c1,.5+this.kickv*0.3)": 1,
   "js rgba(${c[0]},${c[1]},${c[2]},${a})": 1,
   "js rgba(255,255,255,${a})": 1
+ },
+ "src/wx-hero.js": {
+  "js #3b9df5": 1,
+  "js #5aaef2": 1,
+  "js #6ab5f4": 3,
+  "js #7594c9": 1,
+  "js #7f93b5": 1,
+  "js #8fa4c6": 1,
+  "js #a3b4d0": 1,
+  "js #a9bfe3": 1,
+  "js #c3cfe2": 1,
+  "js #c9d5ea": 1,
+  "js #e3eaf5": 1,
+  "js #f4c45c": 1,
+  "js #ff9d2a": 1,
+  "js #ffab1f": 1,
+  "js #ffb52e": 1,
+  "js #ffc02e": 2,
+  "js #ffdc5e": 1,
+  "js #ffdf57": 1,
+  "js #ffe9ad": 2,
+  "js #fff0bd": 1,
+  "js #ffffff": 2
  }
 }

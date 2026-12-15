@@ -26,7 +26,7 @@ export function diffList(a, b, path = [], out = []) {
 /* ---------- labels: the settings' own words where there is one, else the key in words ("lowBattery" → "low battery") ---------- */
 const LABELS = () => ({
   theme: t("Thema"), themeCss: t("Eigen thema"), themeKeep: t("Bewaard thema"), themeMode: t("Kleurmodus"), language: t("Taal"), font: t("Lettertype"), title: t("Titel"), rooms: t("Kamers"),
-  pages: t("Pagina's"), cards: t("Kaarten"), home: t("Startpagina"), topbar: t("Bovenbalk"), wxStyle: t("Weerstijl"), wxSky: t("Weerlucht"), timeFormat: t("Tijdnotatie"),
+  pages: t("Pagina's"), cards: t("Kaarten"), home: t("Startpagina"), topbar: t("Bovenbalk"), wxStyle: t("Weerstijl"), wxSky: t("Weerlucht"), wxSet: t("Weerpictogrammen"), timeFormat: t("Tijdnotatie"),
   modes: t("Modi"), photos: t("Foto's"), music: t("Muziek"), media: t("Media"), jellyfin: t("Jellyfin-account"), planes: t("Vliegtuigen"), perfMode: t("Prestatiemodus"), dyn: t("Dynamisch"),
   fest: t("Feestdagen en seizoenen"), groups: t("Groepen"), graphs: t("Grafieken"), attention: t("Aandacht"), roomImage: t("Standaardachtergrond"), pageBg: t("Standaardachtergrond"), homeImage: t("Foto startpagina"), imageNight: t("Nachtfoto"), nightBy: t("Wisselen bij"), times: t("Per tijdstip"), bgMode: t("Soort achtergrond"), bgBlur: t("Foto vervagen"), noMotion: t("Beweging"),
   devices: t("Apparaten"), pills: t("Statuspillen"), more: t("Meer-menu"), pageModes: t("Extra pagina's"), libBg: t("Achtergrond van mediatheek, muziek en foto's"), navMode: t("Navigatie"), phoneNav: t("Telefoon"),
@@ -43,7 +43,7 @@ const pageLabel = (p, k) => k === "home" ? t("Startpagina") : (PAGES[k] && t(PAG
 const entName = (p, id) => p.hass?.states?.[id]?.attributes?.friendly_name || id;
 
 /** where a setting lives in Settings: its section (tab), the group in it (to open and flash) and, for a page, the page */
-const LOOK = { theme: "Uiterlijk", themeCss: "Uiterlijk", themeKeep: "Uiterlijk", themeMode: "Uiterlijk", font: "Uiterlijk", reflect: "Uiterlijk", perfMode: "Uiterlijk", noMotion: "Uiterlijk", pageWeather: "Uiterlijk", cardRows: "Uiterlijk", sideMargin: "Uiterlijk", title: "Uiterlijk",
+const LOOK = { wxSet: "Weerkaart", theme: "Uiterlijk", themeCss: "Uiterlijk", themeKeep: "Uiterlijk", themeMode: "Uiterlijk", font: "Uiterlijk", reflect: "Uiterlijk", perfMode: "Uiterlijk", noMotion: "Uiterlijk", pageWeather: "Uiterlijk", cardRows: "Uiterlijk", sideMargin: "Uiterlijk", title: "Uiterlijk",
   language: "Taal en tijd", timeFormat: "Taal en tijd", topbar: "Bovenbalk", navMode: "Bovenbalk", navExpand: "Bovenbalk", maxRooms: "Bovenbalk", rooms: "Bovenbalk",
   phoneNav: "Op telefoon", bottomTabs: "Op telefoon" };
 const SAVER = { after: "Wanneer", where: "Wanneer", busy: "Wanneer", modes: "Wat er te zien is", how: "Wat er te zien is", mode: "Wat er te zien is", every: "Wat er te zien is", shuffle: "Wat er te zien is", schedule: "Wat er te zien is", overlay: "Over elke modus", wake: "Wakker worden", night: "Nacht" };

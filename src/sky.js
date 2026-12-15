@@ -3,6 +3,7 @@
 // The scene is plain HTML built once per condition and cached, so Lit re-renders never restart the animations.
 // Cloud textures are value-noise drawn on a canvas once, in small idle steps, and handed to the shadow tree as
 // custom properties on the panel host (--sk-<name>); until they are ready the sky simply has no clouds.
+import { heroIcon } from "./wx-hero.js";
 import { html, nothing } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { num } from "./util.js";
@@ -252,20 +253,24 @@ function drawnScene(cond, k, night, still, slot, soft, light) {
     for (let i = 0; i < 3; i++) g += `<g transform="translate(0 ${f1(H * rnd(.3, .8))})"><g class="xs-leaf" style="--W:${W}px;${an(rnd(7, 10), rnd(0, 10))}"><path d="M-6 0C-3 -4.5 4 -4.5 6 0C4 4.5 -3 4.5 -6 0Z" fill="${["#a9c95f", "#e3a548", "#8cc04f"][i]}"/><path d="M-6 0H5" stroke="rgba(0,0,0,.25)" stroke-width=".8"/></g></g>`; }
   if (!soft && night && !moon) g += `<rect width="${W}" height="${H}" fill="#0b0f2c" opacity=".42"/>`;
   // the weather itself, in the middle of the sunburst
-  g += drawnGlyph(cond, night).replace("<svg ", `<svg class="xs-ico" x="${sx - size / 2}" y="${sy - size / 2}" width="${size}" height="${size}" `);
+  const box = `class="xs-ico" x="${sx - size / 2}" y="${sy - size / 2}" width="${size}" height="${size}"`;
+  g += WXSET ? `<image ${box} href="${heroIcon(nightCond(cond, night))}"/>` : drawnGlyph(cond, night).replace("<svg ", `<svg ${box} `);
   return `<div class="sky drawn${soft ? ` simple k-${k}${night ? " nt" : ""}` : " col"}${still ? " still" : ""}" aria-hidden="true"><svg class="xs" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMaxYMid slice">${g}</svg><i class="xs-grain"></i></div>`;
 }
 const ICONS = new Map();
-let wxTile = "";
+let wxTile = "", WXSET = "";
+/** fork: the drawn icons of wx-hero.js (config.wxSet "glasshome", "Alternative" in the settings) in every place that shows a condition, whatever the weather style */
+export const setWxSet = v => { WXSET = v === "glasshome" ? v : ""; };
 /** the current weather as a "sky tile" (config.wxIcons "scene", sceneGlyph), for the hero icon only */
 export const setWxTile = v => { wxTile = v === "scene" ? "scene" : ""; };
 /** animated icon for a weather condition, `size` in px. `hero`: the current weather next to the temperature, the one place
  *  big enough for the sky tile (in the small forecast slots it shrinks to a coloured dot, so those keep the normal icons).
  *  "partlycloudy-night" (nightCond) is our own: the drawn style has a moon for it, the line icons do not */
 export function wxIcon(c, size = 24, hero = false, moonPhase = "") {
-  const scene = hero && wxTile === "scene", k = `${scene ? "scene|" + moonPhase : ""}|${c}|${size}|${WXS}`, pn = c === "partlycloudy-night", cc = pn ? "partlycloudy" : c;
+  const scene = hero && wxTile === "scene", k = `${scene ? "scene|" + moonPhase : ""}|${c}|${size}|${WXS}|${WXSET}`, pn = c === "partlycloudy-night", cc = pn ? "partlycloudy" : c;
   if (!ICONS.has(k)) ICONS.set(k, unsafeHTML(scene
     ? `<span class="wxs">${sceneGlyph(c, moonPhase)}</span>`
+    : WXSET ? `<span class="wxi gh" style="--s:${size}px"><img src="${heroIcon(c)}" alt=""></span>`
     : `<span class="wxi${WXS === "real" ? "" : " " + WXS}" style="--s:${size}px">${WXS === "simple" ? lineGlyph(c) : WXS === "drawn" ? drawnGlyph(cc, pn) : glyph(c)}</span>`));
   return ICONS.get(k);
 }
@@ -519,7 +524,7 @@ export function sky(p, cond, slot = "card", calm = false) {
   if (cond === "sunny" && p.home?.sun?.state === "below_horizon") cond = "clear-night";   // no sun in a night sky
   const k = skyKind(cond), night = p.home?.sun?.state === "below_horizon" || cond === "clear-night", still = calm || !motionOn();
   const drawn = WXS === "drawn" && slot !== "page", light = (p.classList.contains("classic") && !p.classList.contains("cdark")) || p.classList.contains("nlight");   // the page keeps the calm simple sky over its photo
-  const key = drawn ? `${slot}|${cond}|${night}|${still}|drawn|${WXSKY}|${light}` : `${slot}|${k}|${night}|${still}|${WXS}`;
+  const key = drawn ? `${slot}|${cond}|${night}|${still}|drawn|${WXSKY}|${light}|${WXSET}` : `${slot}|${k}|${night}|${still}|${WXS}`;
   if (!SCENES.has(key)) SCENES.set(key, unsafeHTML(drawn ? drawnScene(cond, k, night, still, slot, WXSKY === "soft", light) : buildScene(k, night, still, slot === "page", WXS !== "real")));
   return SCENES.get(key);
 }
@@ -574,6 +579,8 @@ export const skyStyles = `
   @keyframes s-flash{0%,92%,100%{opacity:.25}94%,98%{opacity:1}}
   @keyframes s-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
   :host(.still) .wxi *{animation:none!important}
+  .wxi.gh img{width:100%;height:100%;display:block;filter:none!important}   /* not the icon filter of the light themes, that is for line drawings */
+  :host(:is(.nlight,.classic:not(.cdark))) .wxi.gh img{filter:drop-shadow(0 1px 2px rgb(40 60 100 / .38))!important}   /* literal: the pale clouds stand out on a light page */
   .wxi.simple{color:inherit}
   .wxi.simple .w-drop,.wxi.simple .w-flk,.wxi.simple .w-hail{animation-duration:1.6s}
   .sky.simple{filter:none}

@@ -68,7 +68,7 @@ import { abstractTone, abstractLayer } from "./abstract.js";
 import { isLand } from "./saver-land.js";
 import { planesLayer } from "./planes-draw.js";
 import { festLayer, festRow, festTop, festGarland, festHat, festDate, festWish } from "./fest.js";
-import { setWxStyle, wxStyleOf } from "./sky.js";
+import { setWxStyle, setWxSet, wxStyleOf } from "./sky.js";
 import { offerUpdate } from "./updatepop.js";
 import { renderStudio, syncPreview, dropPreview, studioOn, studioKey } from "./studio.js";
 
@@ -1066,7 +1066,7 @@ class HacasaNova extends LitElement {
 
   /* ---------- render ---------- */
   render() {
-    { const wx = wxStyleOf(this.wxLook((this.settings && this.draft) || this.config)); setWxStyle(wx.style, wx.sky); }
+    { const c = (this.settings && this.draft) || this.config, wx = wxStyleOf(this.wxLook(c)); setWxStyle(wx.style, wx.sky); setWxSet(c.wxSet); }
     if (!this.hass) return nothing;
     if (this.settings && studioOn(this)) return html`${wxDefs}${renderStudio(this)}
       ${draftOffer(this)}
