@@ -1333,6 +1333,8 @@ class HacasaNova extends LitElement {
       const rows = [...tk.children]; if (rows.length < 2) continue;
       const i = this.tick % rows.length; rows.forEach((d, k) => d.classList.toggle("show", k === i));
     }
+    // the corner of the Outside card: every other beat, a chart takes longer to read than a line
+    for (const tk of this.renderRoot?.querySelectorAll(".oturn") || []) { const n = tk.children.length; if (n > 1) [...tk.children].forEach((d, k) => d.classList.toggle("show", k === (this.tick >> 1) % n)); }
   }
   renderTitle(temp, title, sub, items, extra = nothing, pageKey = "home", aside = nothing, hum = null, sensors = []) {
     const i = items.length ? this.tick % items.length : 0;

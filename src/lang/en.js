@@ -1326,10 +1326,10 @@ export default {
   "HaCasa: in de weerstijl van de weerkaart; alternatief: zachte gekleurde pictogrammen, overal waar het weer staat": "HaCasa: in the weather style of the weather card; alternative: soft coloured icons, everywhere the weather shows",
   "tot ongeveer {t}": "until about {t}",
   "houdt nog aan": "for a while yet",
-  "nog {t}": "{t} left",
-  "Zon ↓ {t}": "Sun ↓ {t}",
-  "Zon ↑ {t}": "Sun ↑ {t}",
   "{h} uur": "{h} h",
+  "nu {v}": "now {v}",
+  "Wind uit {d}": "Wind from {d}",
+  "Sneeuw vandaag": "Snow today",
   // end of fork
   "De instellingen terugzetten naar {when}? Wat er nu staat, blijft in deze lijst bewaard.": "Restore the settings to {when}? What's there now stays in this list.",
   "Eerdere instellingen teruggezet": "Earlier settings restored",
