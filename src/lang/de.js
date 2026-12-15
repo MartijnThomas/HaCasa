@@ -1286,6 +1286,12 @@ export default {
   "Alternatief": "Alternativ",
   "Weerpictogrammen": "Wettersymbole",
   "HaCasa: in de weerstijl van de weerkaart; alternatief: zachte gekleurde pictogrammen, overal waar het weer staat": "HaCasa: im Wetterstil der Wetterkarte; alternativ: weiche farbige Symbole, überall wo das Wetter steht",
+  "tot ongeveer {t}": "bis etwa {t}",
+  "houdt nog aan": "hält noch an",
+  "nog {t}": "noch {t}",
+  "Zon ↓ {t}": "Sonne ↓ {t}",
+  "Zon ↑ {t}": "Sonne ↑ {t}",
+  "{h} uur": "{h} Std.",
   // end of fork
   "De instellingen terugzetten naar {when}? Wat er nu staat, blijft in deze lijst bewaard.": "Einstellungen auf {when} zurücksetzen? Der jetzige Stand bleibt in dieser Liste erhalten.",
   "Eerdere instellingen teruggezet": "Frühere Einstellungen wiederhergestellt",

@@ -819,7 +819,7 @@ function homeAllCards(p, h) {
 }
 
 /** hourly conditions worth a heads-up on the weather card */
-const PRECIP = { rainy: "Regen", pouring: "Stortregen", lightning: "Onweer", "lightning-rainy": "Onweer", snowy: "Sneeuw", "snowy-rainy": "Natte sneeuw", hail: "Hagel", fog: "Mist" };
+export const PRECIP = { rainy: "Regen", pouring: "Stortregen", lightning: "Onweer", "lightning-rainy": "Onweer", snowy: "Sneeuw", "snowy-rainy": "Natte sneeuw", hail: "Hagel", fog: "Mist" };
 /** "Regen verwacht rond 16:00" from the next twelve hours, "Droog de komende uren" when nothing is coming, "" without a forecast */
 export function wxExpect(p, short = false) {
   const soon = (p.wx?.hourly || []).filter(f => new Date(f.datetime) > new Date() && new Date(f.datetime) - Date.now() < 12 * 3600000).find(f => PRECIP[f.condition]);
