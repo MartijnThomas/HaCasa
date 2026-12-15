@@ -41,8 +41,9 @@ export function relTime(iso) {
   if (diff < 60000) return t("nu");
   if (diff < 3600000) return t("{n} min geleden", { n: Math.round(diff / 60000) });
   if (d.toDateString() === now.toDateString()) return hm;
-  if (diff < 2 * DAY) return t("gisteren {t}", { t: hm });
-  if (diff < 7 * DAY) return t("{n} dagen geleden", { n: Math.round(diff / DAY) });
+  const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / DAY);   // calendar days: 40 hours ago can be the day before yesterday
+  if (days === 1) return t("gisteren {t}", { t: hm });
+  if (days < 7) return t("{n} dagen geleden", { n: days });
   return d.toLocaleDateString(locale(), { day: "numeric", month: "short" });
 }
 /** a time in the future: "now" / "in 12 min" / "14:30" (later today) / "tomorrow 06:00" / "Sat 06:00". relTime() is for the past */
@@ -86,6 +87,11 @@ export function navigate(path) {
   history.pushState(null, "", path);
   window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
 }
+/** does this entity support a feature (a bit of supported_features)? */
+export const can = (s, bit) => !!((s?.attributes?.supported_features || 0) & bit);
+export const MEDIA = { pause: 1, off: 256, stop: 4096 }, COVER = { open: 1, close: 2, stop: 8 };
+/** silence a player with what it can do: pause, else stop, else off */
+export const quiet = (p, s) => p.call("media_player", can(s, MEDIA.pause) ? "media_pause" : can(s, MEDIA.stop) ? "media_stop" : can(s, MEDIA.off) ? "turn_off" : "media_pause", { entity_id: s.entity_id });
 // buttons, scenes and events are "unknown" until first used: only a real "unavailable" counts as offline for them
 const STATELESS = ["button", "input_button", "scene", "event", "notify"];
 export const isDown = e => STATELESS.includes(domain(e.id)) ? e.state?.state === "unavailable" : unavailable(e.state);
