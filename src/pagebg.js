@@ -65,15 +65,19 @@ export function keepOwn(pc) {
 }
 /** a page's settings with what was put aside in place again */
 export const ownBack = pc => { if (!pc?.bgOwn) return pc; const { bgOwn, ...rest } = pc; for (const k of BG_KEYS) delete rest[k]; return { ...rest, ...bgOwn }; };
+/** fork: the start page's photo series (homeMood) off because another background takes its place, its folder put aside in moodKept */
+export const moodOff = c => c.homeMood ? { homeMood: undefined, moodKept: c.homeMood } : {};
 /** the pages that have something put aside */
-export const keptPages = (c, rooms) => ["home", ...rooms.map(r => r.id)].filter(k => c.pages?.[k]?.bgOwn);
+export const keptPages = (c, rooms) => ["home", ...rooms.map(r => r.id)].filter(k => c.pages?.[k]?.bgOwn || k === "home" && c.moodKept && !c.homeMood);
+/** what brings everything that was put aside back */
+export const allBack = (c, rooms) => ({ pages: { ...c.pages, ...Object.fromEntries(keptPages(c, rooms).filter(k => c.pages?.[k]).map(k => [k, ownBack(c.pages[k])])) }, ...(c.moodKept ? { homeMood: c.homeMood || c.moodKept, moodKept: undefined } : {}) });
 /** a page's settings back on the default. The lights-on photo and effects stay stored: they belong to the room's own photo */
 export function freeBg(pc) { const { image, bgMode: _, imageNight, nightBy, times, dim, bgBlur, bgPos, bgMove, ...rest } = pc || {}; return rest.imageLit || rest.fx?.length ? { ...rest, bgMode: "one" } : rest; }
 /** the settings with the default (of c) on these pages. A default with a photo per room leaves a room's picture from Home Assistant alone */
 export function allDefault(c, rooms, keys = ["home", ...rooms.map(r => r.id)], keep = !sharedBg(c, rooms)) {   // keep: put the pages' own ones aside; one photo shared by all pages is not a page's own
   const pages = { ...(c.pages || {}) };
   for (const k of keys) { const room = rooms.find(r => r.id === k), was = keep && ownBg(c, k, room) ? keepOwn(k === "home" ? pageBg(c, k) : pages[k]) : pages[k], now = freeBg(was); if (single(c) && room?.pic) pages[k] = { ...now, bgMode: "one", ...(c.pageBg || {}), image: single(c) }; else if (was) pages[k] = now; }
-  return { ...c, pages, ...(keys.includes("home") ? { homeMood: undefined, ...(homeOwn(c) ? { homeImage: HOME_PHOTO } : {}) } : {}) };
+  return { ...c, pages, ...(keys.includes("home") ? { ...moodOff(c), ...(homeOwn(c) ? { homeImage: HOME_PHOTO } : {}) } : {}) };
 }
 /** the single photo that every page has as its own, or "": that is one background too, shown and changed as the default */
 export function sharedBg(c, rooms) { const l = ["home", ...rooms.map(r => r.id)].map(k => pageBg(c, k)); return !c.homeMood && l.every(x => x.image === l[0].image && ["one", "live"].includes(bgMode(x))) && l[0].image || ""; }

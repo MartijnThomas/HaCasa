@@ -23,7 +23,7 @@ import { isAbstract } from "./abstract.js";
 import { wxStyleOf } from "./sky.js";
 import { isLand } from "./saver-land.js";
 import { planesReady, planesCfg, distText } from "./planes.js";
-import { ROOM_PHOTO, HOME_PHOTO, homeOwn, pageBg, pageMode, toKind, landPages, ownBg, freeBg, allDefault, newDefault, sharedBg, keepOwn, ownBack, keptPages } from "./pagebg.js";
+import { ROOM_PHOTO, HOME_PHOTO, homeOwn, pageBg, pageMode, toKind, landPages, ownBg, freeBg, allDefault, newDefault, sharedBg, keepOwn, moodOff, allBack, keptPages } from "./pagebg.js";
 import { QUICK_TYPES, QUICK_DOMAINS, triggerCandidates, selfUpdate } from "./features.js";
 import { headerSensorFields } from "./header-settings.js";
 import { PAGES, OVERVIEW_PAGES } from "./pages.js";
@@ -107,7 +107,7 @@ export function settingsHistory(p) {
 const AREAS = [
   [["theme", "themeMode", "themeCss", "themeKeep", "font", "reflect", "noReflect", "pageWeather", "cardRows", "sideMargin", "noMotion", "perfMode"], "Uiterlijk"],
   [["language", "timeFormat"], "Taal en tijd"],
-  [["pages", "roomImage", "homeImage", "pageBg", "more", "libBg"], "Pagina's"],
+  [["pages", "roomImage", "homeImage", "pageBg", "more", "libBg", "homeMood", "moodKept"], "Pagina's"],
   [["rooms", "maxRooms", "title", "nav", "topbar"], "Bovenbalk"],
   [["fest"], "Feestdagen en seizoenen"],
   [["dyn", "devices"], "Dynamisch"],
@@ -358,7 +358,7 @@ export function renderSettings(p) {
       ${grp(t("Foto en weer"), () => html`
         ${field(t("Weer over de foto"), html`<div class="row">${check(!!d.bgWeather, v => set("bgWeather", v ? "home" : undefined))}${p.config.bgWeather && !d.homeMood ? html`<button class="add" @click=${() => { p.moodPreview = { dir: "", ...p.moodNow() }; p.nav(p.basePath()); }}>${t("Voorbeeld")}</button>` : nothing}</div>`, t("op de startpagina: regen, sneeuw, mist en bewolking bewegen live over de achtergrond, de foto kleurt mee met de tijd van de dag; in de prestatiemodus alleen de kleur"))}
         ${d.bgWeather ? field(t("Kleur van het dagdeel"), check(d.bgTint !== false, v => set("bgTint", v ? undefined : false)), t("'s ochtends rozig, 's avonds blauw-oranje, 's nachts donkerblauw over de foto; bij een fotoserie met eigen ochtend-, avond- en nachtfoto's vanzelf uit, die tonen dat licht al")) : nothing}
-        ${field(t("Startfoto volgt weer en tijd"), html`<div class="row">${text(d.homeMood, v => set("homeMood", v), "/local/images/home/")}${d.homeMood ? html`<button class="add" @click=${() => { p.moodPreview = { dir: d.homeMood, ...p.moodNow() }; p.nav(p.basePath()); }}>${t("Voorbeeld")}</button>` : nothing}</div>`, t("map met foto's zoals day-clear.jpg, day-rain.jpg, dawn.jpg, dusk.jpg, night-clear.jpg; leeg = uit · ontbreekt een foto, dan de dichtstbijzijnde, anders de foto hierboven"))}`, { foot: t("de foto en het weer op de startpagina") })}
+        ${field(t("Startfoto volgt weer en tijd"), html`<div class="row">${text(d.homeMood, v => setAll({ homeMood: v, moodKept: undefined }), "/local/images/home/")}${d.homeMood ? html`<button class="add" @click=${() => { p.moodPreview = { dir: d.homeMood, ...p.moodNow() }; p.nav(p.basePath()); }}>${t("Voorbeeld")}</button>` : nothing}</div>`, t("map met foto's zoals day-clear.jpg, day-rain.jpg, dawn.jpg, dusk.jpg, night-clear.jpg; leeg = uit · ontbreekt een foto, dan de dichtstbijzijnde, anders de foto hierboven"))}`, { foot: t("de foto en het weer op de startpagina") })}
       ${grp(t("Weerkaart"), () => html`
         ${field(t("Weer op de startpagina"), pills([{ v: "", l: t("Getekend") }, { v: "scene", l: t("Luchttegel") }], d.wxIcons, "", v => set("wxIcons", v)), t("luchttegel: het huidige weer als glazen tegel met een stukje lucht, de temperatuur, de tekst en de verwachting per uur; de verwachting houdt de getekende pictogrammen"))}
         ${field(t("Weerpictogrammen"), pills([{ v: "", l: "HaCasa" }, { v: "glasshome", l: t("Alternatief") }], d.wxSet, "", v => set("wxSet", v || undefined)), t("HaCasa: in de weerstijl van de weerkaart; alternatief: zachte gekleurde pictogrammen, overal waar het weer staat"))}
@@ -382,11 +382,11 @@ export function renderSettings(p) {
       const own = keys.filter(k => ownBg(d, k, rm(k))), KIND = { daynight: t("Dag en nacht"), time: t("Per tijdstip"), live: t("Licht en effecten") };
       const put = (k, image) => { const pages = { ...(d.pages || {}) }; const was = bgMode(pages[k]) === "live" ? keepOwn(pages[k]) : pages[k];   // the photo without the lights would be lost
         pages[k] = image ? { ...was, image, bgMode: "one" } : freeBg(was);
-        setAll({ pages, ...(k === "home" ? { homeMood: image ? undefined : d.homeMood, ...(homeOwn(d) ? { homeImage: HOME_PHOTO } : {}) } : {}) }); };   // the series that follows weather and time would cover the pick
+        setAll({ pages, ...(k === "home" ? { ...(image ? moodOff(d) : {}), ...(homeOwn(d) ? { homeImage: HOME_PHOTO } : {}) } : {}) }); };   // the series that follows weather and time would cover the pick
       const pick = k => { p.pvPage = k; p.openPopup({ type: "photopick", cur: pageBg(d, k).image, pick: id => { put(k, id); p.popup = null; } }); };
       return html`
       ${own.length && !sharedBg(d, p.rooms) ? html`<div class="sbanner"><ha-icon icon="mdi:image-multiple-outline"></ha-icon><div><b>${own.length === keys.length ? t("Geen pagina volgt de standaardachtergrond.") : own.length === 1 ? t("1 pagina heeft een eigen achtergrond.") : t("{n} pagina's hebben een eigen achtergrond.", { n: own.length })}</b> ${t("Wat je hieronder kiest, zie je daar niet.")}</div><button @click=${() => setAll(allDefault(d, p.rooms))}>${t("Overal gebruiken")}</button></div>` : nothing}
-      ${(kept => kept.length ? html`<div class="sbanner kept"><ha-icon icon="mdi:image-refresh-outline"></ha-icon><div><b>${kept.length === 1 ? t("De eigen achtergrond van 1 pagina is bewaard.") : t("De eigen achtergronden van {n} pagina's zijn bewaard.", { n: kept.length })}</b> ${t("Ook de foto's met het licht uit.")}</div><button @click=${() => setAll({ pages: { ...d.pages, ...Object.fromEntries(kept.map(k => [k, ownBack(d.pages[k])])) } })}>${t("Terugzetten")}</button></div>` : nothing)(keptPages(d, p.rooms))}
+      ${(kept => kept.length ? html`<div class="sbanner kept"><ha-icon icon="mdi:image-refresh-outline"></ha-icon><div><b>${kept.length === 1 && d.moodKept ? t("De startfoto's die weer en tijd volgen zijn bewaard.") : kept.length === 1 ? t("De eigen achtergrond van 1 pagina is bewaard.") : t("De eigen achtergronden van {n} pagina's zijn bewaard.", { n: kept.length })}</b> ${kept.some(k => d.pages?.[k]?.bgOwn) ? t("Ook de foto's met het licht uit.") : t("De map hoef je niet opnieuw in te vullen.")}${kept.length > 1 && d.moodKept ? ` ${t("En de startfoto's die weer en tijd volgen.")}` : nothing}</div><button @click=${() => setAll(allBack(d, p.rooms))}>${t("Terugzetten")}</button></div>` : nothing)(keptPages(d, p.rooms))}
       ${grp(t("Standaardachtergrond"), () => defBg(), { bare: true, flat: true, foot: t("voor de startpagina en elke kamer zonder eigen achtergrond. In een pad wordt {slug} de naam van de kamer.", { slug: "{slug}" }) })}
       ${grp(t("Per pagina"), () => keys.map(k => { const pc = pageBg(d, k), mode = pageMode(pc);
         return fdiv(pageName(k), html`<div class="bgrow">${photoField(p, pc.image, () => put(k), rm(k)?.pic ? t("de foto van deze ruimte in Home Assistant") : t("volgt de standaardachtergrond"), () => pick(k))}<button class="ib" title=${t("Meer opties")} aria-label=${t("Meer opties")} @click=${() => { p.sgrpOpen = "page|bg"; p.openPopup({ type: "page", key: k, tab: "bg" }); }}><ha-icon icon="mdi:tune-variant"></ha-icon></button></div>`, k === "home" && d.homeMood ? t("Startfoto volgt weer en tijd") : KIND[mode] || ""); }),

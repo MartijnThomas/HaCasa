@@ -1330,6 +1330,10 @@ export default {
   "nu {v}": "now {v}",
   "Wind uit {d}": "Wind from {d}",
   "Sneeuw vandaag": "Snow today",
+  "De startfoto's die weer en tijd volgen zijn bewaard.": "The start photos that follow weather and time are still stored.",
+  "De map hoef je niet opnieuw in te vullen.": "No need to enter the folder again.",
+  "En de startfoto's die weer en tijd volgen.": "And the start photos that follow weather and time.",
+  "Bewaarde startfoto's": "Stored start photos",
   // end of fork
   "De instellingen terugzetten naar {when}? Wat er nu staat, blijft in deze lijst bewaard.": "Restore the settings to {when}? What's there now stays in this list.",
   "Eerdere instellingen teruggezet": "Earlier settings restored",

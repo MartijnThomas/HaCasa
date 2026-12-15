@@ -1292,6 +1292,10 @@ export default {
   "nu {v}": "jetzt {v}",
   "Wind uit {d}": "Wind aus {d}",
   "Sneeuw vandaag": "Schnee heute",
+  "De startfoto's die weer en tijd volgen zijn bewaard.": "Die Startfotos nach Wetter und Tageszeit sind noch gespeichert.",
+  "De map hoef je niet opnieuw in te vullen.": "Den Ordner musst du nicht neu eintragen.",
+  "En de startfoto's die weer en tijd volgen.": "Und die Startfotos nach Wetter und Tageszeit.",
+  "Bewaarde startfoto's": "Gespeicherte Startfotos",
   // end of fork
   "De instellingen terugzetten naar {when}? Wat er nu staat, blijft in deze lijst bewaard.": "Einstellungen auf {when} zurücksetzen? Der jetzige Stand bleibt in dieser Liste erhalten.",
   "Eerdere instellingen teruggezet": "Frühere Einstellungen wiederhergestellt",
