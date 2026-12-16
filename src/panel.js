@@ -1,7 +1,7 @@
 // HaCasa Nova: a Home Assistant custom panel (panel_custom) that builds a home view and one
 // page per area, straight from the area/device/entity registries.
 import { habitItems } from "./habits.js";
-import { weatherLayer } from "./bgweather.js";
+import { sceneOn, weatherLayer } from "./bgweather.js";
 import { homeQuips, roomQuips } from "./quips.js";
 import { ACTION_CARD_PREFIX } from "./action-card.js";
 import { loadCalendarColors } from "./calendar.js";
@@ -1111,11 +1111,12 @@ class HacasaNova extends LitElement {
       if (!this._bootAt) { this._bootAt = Date.now(); setTimeout(() => this.requestUpdate(), 1550); }
       if (ready || this.preview || Date.now() - this._bootAt > 1500) this._booted = true; else return html`${wxDefs}`;
     }
+    this.classList.toggle("scene", !isPage && !!sceneOn(this, room));
     const phone = vpPhone(), pk = room ? room.id : "home", look = this.bgOk(bg) && !libOwn ? this.bgLook(pk) : "", wash = isPage && (!asHome || libOwn) ? "" : this.bgWash(pk);
     return html`${wxDefs}
       ${this._bgOuts || nothing}
       ${!ready ? nothing : keyed(bgKey, isPage && !bg ? html`<div class=${PAGE_BG.includes(this.page) ? `bg plain pk pk-${this.page}` : "bg plain"}></div>` : html`<div class=${classMap({ bg: true, abs: !!this._bgTone, land: isLand(raw), grad: !this.bgOk(bg), ow: !!wash, [lib?.bgClass || "x"]: !!lib?.bgClass && !asHome })} style=${this.bgStyle(bg, room?.slug) + look + wash}>${(!isPage || asHome) && this.bgOk(bg) ? html`${abstractLayer(this, raw, libOwn ? {} : lookOf(this, room ? room.id : "home"))}${isPage ? nothing : liveLayer(this, room, bg, { noLit: !room && this.moodImages().some(u => bg.startsWith(u.replace(/\.jpg$/, "."))) })}` : nothing}${look.includes("--bgs") ? html`<i class="bgsoft"></i>` : nothing}</div>`)}
-      ${isPage || !ready || isLand(raw) ? nothing : weatherLayer(this, room)}
+      ${isPage || !ready || isLand(raw) ? nothing : weatherLayer(this, room, look + wash)}
       ${!isPage && ready && !this.idle && !this.edit && isLand(raw) && this.bgOk(bg) ? planesLayer(this, "page") : nothing}
       ${ready && !lib && !this.idle && !isLand(raw) ? festLayer(this, isPage || lookOf(this, pk)?.bgMove !== "off") : nothing}${ready && !lib && !this.idle ? festTop(this) : nothing}
       ${!isPage && ready ? this.pageWeather(room ? room.id : "home") : nothing}

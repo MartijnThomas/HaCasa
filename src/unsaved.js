@@ -28,7 +28,7 @@ const LABELS = () => ({
   theme: t("Thema"), themeCss: t("Eigen thema"), themeKeep: t("Bewaard thema"), themeMode: t("Kleurmodus"), language: t("Taal"), font: t("Lettertype"), title: t("Titel"), rooms: t("Kamers"),
   pages: t("Pagina's"), cards: t("Kaarten"), home: t("Startpagina"), topbar: t("Bovenbalk"), wxStyle: t("Weerstijl"), wxSky: t("Weerlucht"), wxSet: t("Weerpictogrammen"), timeFormat: t("Tijdnotatie"),
   modes: t("Modi"), photos: t("Foto's"), music: t("Muziek"), media: t("Media"), jellyfin: t("Jellyfin-account"), planes: t("Vliegtuigen"), perfMode: t("Prestatiemodus"), dyn: t("Dynamisch"),
-  fest: t("Feestdagen en seizoenen"), groups: t("Groepen"), graphs: t("Grafieken"), attention: t("Aandacht"), roomImage: t("Standaardachtergrond"), pageBg: t("Standaardachtergrond"), homeImage: t("Foto startpagina"), homeMood: t("Startfoto volgt weer en tijd"), moodKept: t("Bewaarde startfoto's"), imageNight: t("Nachtfoto"), nightBy: t("Wisselen bij"), times: t("Per tijdstip"), bgMode: t("Soort achtergrond"), bgBlur: t("Foto vervagen"), noMotion: t("Beweging"),
+  fest: t("Feestdagen en seizoenen"), groups: t("Groepen"), graphs: t("Grafieken"), attention: t("Aandacht"), roomImage: t("Standaardachtergrond"), pageBg: t("Standaardachtergrond"), homeImage: t("Foto startpagina"), homeMood: t("Startfoto volgt weer en tijd"), bgWeather: t("Weer over de foto"), bgTint: t("Kleur van het dagdeel"), moodKept: t("Bewaarde startfoto's"), imageNight: t("Nachtfoto"), nightBy: t("Wisselen bij"), times: t("Per tijdstip"), bgMode: t("Soort achtergrond"), bgBlur: t("Foto vervagen"), noMotion: t("Beweging"),
   devices: t("Apparaten"), pills: t("Statuspillen"), more: t("Meer-menu"), pageModes: t("Extra pagina's"), libBg: t("Achtergrond van mediatheek, muziek en foto's"), navMode: t("Navigatie"), phoneNav: t("Telefoon"),
   image: t("Achtergrond"), greeting: t("Begroeting"), lowBattery: t("Batterij bijna leeg"), weather: t("Weer"), situations: t("Situaties"), reflect: t("Reflectie"), cardRows: t("Kaartrijen"), sideMargin: t("Zijmarges"),
   templates: t("Templatekaarten"), idleMinutes: t("Schermbeveiliging"), saver: t("Schermbeveiliging"), after: t("Starten na"), wake: t("Wakker worden"), night: t("Nacht"), overlay: t("Over elke modus"), schedule: t("Schema"), hidden: t("Verborgen kaarten"), order: t("Volgorde"), dim: t("Helderheid"),
@@ -59,7 +59,7 @@ function whereOf(path) {
   if (a === "more") return { tab: "rooms", grp: "Meer-menu" };
   if (a === "pageModes" || a === "media" && b === "off") return { tab: "rooms", grp: "Extra pagina's" };
   if (a === "roomImage" || a === "pageBg") return { tab: "bg", grp: "Standaardachtergrond" };
-  if (a === "homeMood") return { tab: "look", grp: "Foto en weer" };
+  if (["homeMood", "bgWeather", "bgTint"].includes(a)) return { tab: "look", grp: "Foto en weer" };
   if (a === "moodKept") return { tab: "bg" };
   if (a === "libBg") return { tab: "bg", grp: "Overige" };
   if (a === "homeImage") return { tab: "rooms", page: "home" };

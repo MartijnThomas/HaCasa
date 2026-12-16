@@ -8,6 +8,7 @@
 // motion (Animations off) the weather stands still; performance mode keeps only the tint.
 import { html, svg, nothing } from "lit";
 import "./weather-bg.ts";
+import { sceneName, sceneStyles, sceneWeather } from "./bgscene.js";
 
 /** dawn / day / dusk / night from sun.sun */
 export function sunPhase(hass) {
@@ -17,15 +18,24 @@ export function sunPhase(hass) {
   return el < -6 ? "night" : el < 8 ? (sun.attributes.rising ? "dawn" : "dusk") : "day";
 }
 
+/** the chosen weather over the photo; the preview shows what is picked in the settings, also before it is saved */
+const modeOf = p => p.moodPreview && "mode" in p.moodPreview ? p.moodPreview.mode : p.config.bgWeather;
+/** the name of the series photo the weather is drawn into (bgscene.js), or "": another photo, performance mode, or not chosen */
+export function sceneOn(p, room) {
+  if (room || modeOf(p) !== "scene" || p.config.perfMode) return "";
+  const url = p.bgUrl(null); return p.moodImages().some(u => url.startsWith(u.replace(/\.jpg$/, "."))) ? sceneName(url) : "";
+}
 /** the layer over the background; room: the room whose page is shown (null = home); home page only */
-export function weatherLayer(p, room) {
-  const mode = p.config.bgWeather;
+export function weatherLayer(p, room, look = "") {
+  const mode = modeOf(p);
   if (!mode || room) return nothing;   // the old "all" (every room too) now means the same as "home"
   // the preview from the settings picks a time of day and a weather by hand
   const pv = p.moodPreview, phase = pv ? pv.ph : sunPhase(p.hass), night = phase === "night";
   const raw = pv ? pv.cond : (p.home.weather && p.home.weather.state) || "sunny", cond = pv && night && raw === "sunny" ? "clear-night" : raw;
-  const lit = p.home.lightsOn.length > 0;
   const still = !!p.config.noMotion || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const name = sceneOn(p, room);
+  if (name) return html`<hcn-bg-scene class="bgscene" aria-hidden="true" style=${look.replace(/^;/, "")} .scene=${{ url: p.bgUrl(null), name, wx: sceneWeather(cond, name.split("-")[0], pv ? null : p.home.weather?.attributes), still, paused: !!p.idle, pos: look.match(/--bgpos:center (\w+)/)?.[1] || "" }}></hcn-bg-scene>`;
+  const lit = p.home.lightsOn.length > 0;
   const balloon = !night && (cond === "sunny" || cond === "partlycloudy");   // not in wind: balloons stay on the ground then
   // the time-of-day tint: off by setting, and left out when the photo on screen is already the dawn, dusk or night photo of
   // the home photo series (it shows that light itself; a tint on top made an evening photo twice as dark and blue)
@@ -65,7 +75,7 @@ function balloonSvg(still) {
     </g></g>`;
 }
 
-export const weatherStyles = `
+export const weatherStyles = sceneStyles + `
   .bgwx{position:absolute;inset:0;pointer-events:none;overflow:hidden}   /* no z-index: a stacking context would cut the tint off from the photo it blends with */
   .bgwx>div,.bgwx>hcn-weather-bg{position:absolute;inset:0}
   /* time of day: a tint in soft light over the photo and its wash */
