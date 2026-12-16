@@ -877,8 +877,7 @@ class HacasaNova extends LitElement {
         const g = a + cw <= P ? "linear-gradient(transparent,transparent)" : a < P - .5 ? `linear-gradient(to right,rgba(0,0,0,0) ${cut}px,#000 ${cut}px)` : "";
         if (g === (c.__g || "")) continue;
         if (!g) { c.removeAttribute("data-fm"); c.__g = ""; continue; }
-        if (!c.__g) c.setAttribute("data-fm", "");
-        c.__g = g; c.style.setProperty("--g", g);
+        c.setAttribute("data-fm", "out"); c.__g = g; c.style.setProperty("--g", g);
       }
       st.classList.toggle("scrolled", st.scrollLeft > 4); return;
     }
@@ -904,7 +903,8 @@ class HacasaNova extends LitElement {
         .filter(v => v >= lo && v <= hi).sort((p, q) => p - q);
       const g = `linear-gradient(to right,${[...new Set(xs)].map(v => `rgba(0,0,0,${alpha(v).toFixed(3)}) ${(v / z + O).toFixed(1)}px`).join(",")})`;
       if (g === c.__g) continue;   // unchanged (e.g. the right edge while the row stands still): no write, no repaint
-      if (!c.__g) c.setAttribute("data-fm", "");
+      const out = kl > 0 && a < P - .5 ? "out" : "";   // leaving past the title line (classic.js: Safari and the reflection)
+      if (c.getAttribute("data-fm") !== out) c.setAttribute("data-fm", out);
       c.__g = g; c.style.setProperty("--g", g);
     }
   }
