@@ -60,7 +60,7 @@ import { fetchNumeric, thin, batteryEta, modeList, toggleMode } from "./extras3.
 import { airCard, enCfg, oneEnergy } from "./cards2.js";
 import { plantsCard, plantsKey, plantsReady } from "./plants.js";
 import { deviceName } from "./model.js";
-import { setViewport, vpW, vpH, vpPhone, vpSmall, isPhone } from "./util.js";
+import { setViewport, vpW, vpH, vpPhone, vpSmall, isPhone, rectOf } from "./util.js";
 import { VERSION, BASE, TAG, icon, slug, isOn, unavailable, isDown, comfort, humidityText, greeting, clock, relTime, navigate, num, sinceText } from "./util.js";
 import { ghost, tw, afterRender, setMotion } from "./motion.js";
 import { imageSrc } from "./photopick.js";
@@ -388,7 +388,7 @@ class HacasaNova extends LitElement {
 
   updated() {
     if (this._viewSwitch && this.libPage()) { const st = this.renderRoot.querySelector(".strip"), c = st?.querySelector(".mlsel");   // a library page: the strip starts at the picked title, not where the last view was
-      if (st) { st.scrollLeft = 0; if (c) st.scrollLeft = Math.max(0, c.getBoundingClientRect().left - st.getBoundingClientRect().left - parseFloat(getComputedStyle(st).paddingLeft || 0)); } }
+      if (st) { st.scrollLeft = 0; if (c) st.scrollLeft = Math.max(0, rectOf(c).left - st.getBoundingClientRect().left - parseFloat(getComputedStyle(st).paddingLeft || 0)); } }
     if (this._viewSwitch) { this._viewSwitch = false; requestAnimationFrame(() => { this.style.transform = "translateZ(0)"; requestAnimationFrame(() => { this.style.transform = ""; }); }); }
     if (this.settings && studioOn(this)) syncPreview(this); else if (this._pv) dropPreview(this);
     afterRender(this);
@@ -861,7 +861,7 @@ class HacasaNova extends LitElement {
     if (!st.__geo || st.__geo.n !== kids.length) st.__geo = {
       n: kids.length, W: st.clientWidth, P: parseFloat(getComputedStyle(st).paddingLeft) || 0,
       // positions as drawn: the cards may be zoomed (--cz, upstream's card scale), and offsetLeft / offsetWidth do not see the zoom
-      items: (r0 => kids.map(w => { const c = w.classList.contains("card") ? w : w.querySelector(":scope > .card") || w, r = w.getBoundingClientRect();
+      items: (r0 => kids.map(w => { const c = w.classList.contains("card") ? w : w.querySelector(":scope > .card") || w, r = rectOf(w);
         return { c, l: r.left - r0 + st.scrollLeft, cw: r.width, z: parseFloat(getComputedStyle(c).zoom) || 1 }; }))(st.getBoundingClientRect().left),
     };
     if (!st.__geo.fresh) { st.__geo.fresh = true; for (const { c } of st.__geo.items) if (c.__g || c.hasAttribute("data-fm")) c.__g = "?"; }   // after a render: write every mask once more
@@ -916,7 +916,7 @@ class HacasaNova extends LitElement {
     // the blur over the reflection covers only the cards, not the whole width of the screen
     const rb = this.renderRoot.querySelector(".rblur"); if (!rb || !this.classList.contains("reflect")) return;
     const hr = this.getBoundingClientRect(), sr = st.getBoundingClientRect(); let l = Infinity, r = -Infinity;
-    for (const c of st.querySelectorAll(".card")) { const b = c.getBoundingClientRect(); if (b.width) { l = Math.min(l, b.left); r = Math.max(r, b.right); } }
+    for (const c of st.querySelectorAll(".card")) { const b = rectOf(c); if (b.width) { l = Math.min(l, b.left); r = Math.max(r, b.right); } }
     l = Math.max(l, sr.left) - hr.left; r = Math.min(r, sr.right) - hr.left;
     const m = 28; rb.style.left = (r > l ? l - m : 0) + "px"; rb.style.width = Math.max(0, r - l + m * (end ? 2 : 1)) + "px"; rb.classList.toggle("atend", end); }   // past the cards: room to fade the blur out.   // Classic fades the edges of the strip itself (classic.js)
   /** the edge pictures and shadows as high as the (zoomed, one or two rows of) cards */
@@ -928,7 +928,7 @@ class HacasaNova extends LitElement {
       // one row: only the shadows need it (zoomed cards); the edge pictures keep their CSS size there
       const rows = cr.length ? cr : sf.classList.contains("sfade") && card ? [card] : [];
       if (!rows.length) { sf.style.top = sf.style.height = sf.style.bottom = ""; continue; }
-      const a = rows[0].getBoundingClientRect(), b = rows[rows.length - 1].getBoundingClientRect(), h = this.getBoundingClientRect();
+      const a = rectOf(rows[0]), b = rectOf(rows[rows.length - 1]), h = this.getBoundingClientRect();
       const pad = sf.classList.contains("pfade") ? [26, 48] : [0, 0];   // edge pictures cover the strip's shadow room too, shadows only the cards
       sf.style.top = `${a.top - h.top - pad[0]}px`; sf.style.height = `${b.bottom - a.top + pad[0] + pad[1]}px`; sf.style.bottom = "auto";
     }
@@ -947,11 +947,14 @@ class HacasaNova extends LitElement {
     // two rows always run exactly from the title to the end of the weather block: the largest card that still fits the
     // screen height (and 1.5) decides how many go in a row (5 on a 1080p screen), then the card grows a little to fill it;
     // one column fewer when that would make it smaller than MIN
-    const fill = c => (inner - (c - 1) * gap) / c / 320, cap = Math.min(1.5, (vpH() - 480) / (406 + gap));
-    let cols = Math.max(1, Math.ceil((inner + gap) / (320 * cap + gap) - 1e-6));
-    if (cols > 1 && fill(cols) < MIN) cols--;
+    // how many cards go in a row, and whether one row is enough, is counted with the normal gap: a theme with more room
+    // between the cards only makes them a little smaller (with its own gap one card fewer could fit, and all got much bigger)
+    const G = 6, fill = (c, g = gap) => (inner - (c - 1) * g) / c / 320, cap = Math.min(1.5, (vpH() - 480) / (406 + G));
+    let cols = Math.max(1, Math.ceil((inner + G) / (320 * cap + G) - 1e-6));
+    if (cols > 1 && fill(cols, G) < MIN) cols--;
     const u2 = fill(cols);
-    return { room, gap, u1: cl(Math.min(fill(5), .12 * vpH() / 100)) * ts, u2, cols: room === inner ? cols : this.cardsFit(room, u2, gap) };
+    const one = cl(Math.min(fill(5, G), .12 * vpH() / 100)) * ts, fits = this.cardsFit(room, one, G), u1 = Math.min(one, (room - (fits - 1) * gap) / fits / 320);
+    return { room, gap, fits, u1, u2, cols: room === inner ? cols : this.cardsFit(room, u2, gap) };
   }
   /** cards that fit side by side in the width between the margins at scale u */
   cardsFit(room, u, gap = 6) { return Math.max(1, Math.floor((room + gap) / (320 * u + gap) + 1e-6)); }
@@ -959,7 +962,7 @@ class HacasaNova extends LitElement {
   stripRows(list, key) {
     const sc = this.cardScale(), n = list.length, own = key ? this.pageCfg(key)?.cardRows : null;   // a page can pick its own number of rows
     // two rows only when the option is on, the screen is tall enough (same test as the CSS) and the cards don't fit in one row
-    const two = !!sc && (own ? own === "2" : this.config.cardRows === 2) && vpH() >= 850 && n > this.cardsFit(sc.room, sc.u1, sc.gap);
+    const two = !!sc && (own ? own === "2" : this.config.cardRows === 2) && vpH() >= 850 && n > sc.fits;
     this.classList.toggle("rows2", two);
     if (sc) { const u = two ? sc.u2 : sc.u1; this.style.setProperty("--u", u + "px"); this.style.setProperty("--cz", u); }
     if (!two) return list;
@@ -1049,7 +1052,7 @@ class HacasaNova extends LitElement {
   _glide(st, x, snap) {
     const max = st.scrollWidth - st.clientWidth, pad = parseFloat(getComputedStyle(st).paddingLeft) || 0;
     if (snap) {
-      const starts = [...new Set([...(st.querySelector(".cardrow") ? [...st.querySelectorAll(".cardrow>*")] : [...st.children].filter(c => !c.classList.contains("festrow"))).map(c => c.getBoundingClientRect().left - st.getBoundingClientRect().left + st.scrollLeft - pad).filter(v => v > -2 && v < max).map(v => Math.max(0, v)), max])], from = st.scrollLeft, dir = this._wheelDir || 0; this._wheelDir = 0;
+      const starts = [...new Set([...(st.querySelector(".cardrow") ? [...st.querySelectorAll(".cardrow>*")] : [...st.children].filter(c => !c.classList.contains("festrow"))).map(c => rectOf(c).left - st.getBoundingClientRect().left + st.scrollLeft - pad).filter(v => v > -2 && v < max).map(v => Math.max(0, v)), max])], from = st.scrollLeft, dir = this._wheelDir || 0; this._wheelDir = 0;
       const ahead = dir > 0 ? starts.filter(v => v > from + 2) : dir < 0 ? starts.filter(v => v < from - 2).reverse() : [];
       if (ahead.length && Math.abs(x - from) < Math.abs(ahead[0] - from)) x = ahead[0];   // a small nudge still moves one card in that direction
       else if (starts.length) x = starts.reduce((a, b) => Math.abs(b - x) < Math.abs(a - x) ? b : a);
