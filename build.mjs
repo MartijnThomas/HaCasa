@@ -97,6 +97,10 @@ const stamp = {
   setup(build) {
     build.onEnd(result => {
       if (result.errors.length) return;
+      // a variant runs in the same page as the HACS install, and the first one to define an element keeps its name: with the same names
+      // the variant would be drawing with the other version's elements, so it gets its own (hcn-land → hcn-dev-land)
+      if (variant) { const f = `${outdir}/${name}.js`, js = readFileSync(f, "utf8"), own = [...new Set([...js.matchAll(/customElements\.define\(["'`]hcn-([a-z-]+)/g)].map(m => m[1]))];
+        if (own.length) writeFileSync(f, js.replace(new RegExp(`hcn-(?=(?:${own.join("|")})(?![\\w-]))`, "g"), `hcn-${variant}-`)); }
       const v = Date.now().toString(36);
       writeFileSync(`${outdir}/version.json`, JSON.stringify({ v, version, built: builtAt, commit }));
       if (outdir === "dist") copyFileSync(`dist/${name}.js`, `dev/build/${name}.js`);
