@@ -126,6 +126,7 @@ const nova = css`
   ha-icon.own{display:inline-block;width:var(--mdc-icon-size,30px);height:var(--mdc-icon-size,30px);flex:none;background:currentColor;-webkit-mask:var(--own) center/contain no-repeat;mask:var(--own) center/contain no-repeat}
   @keyframes fadeIn{from{opacity:0}to{opacity:1}}
   @keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  @keyframes cardOut{to{opacity:0}}
   @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
   /* transform-only entrances for wrappers whose children blur the page (an opacity animation on an ancestor stops backdrop-filter) */
   @keyframes downT{from{transform:translateY(-10px)}to{transform:none}}
@@ -347,6 +348,16 @@ const nova = css`
     /* no shadow on the left: in front of the row's shadow room it showed as a dark box beside the cards; cards scrolled across
        the title line simply end there (_fadeStrip) */
     :host(.shade) .sfade.l{display:none}
+    /* with a finger the row scrolls ahead of any script, so a cut that panel.js moves along trembles and leaves a piece of the last card standing.
+       So the row itself starts in the gap before the first card and cuts the cards off; with a finger it always comes to rest on a whole card */
+    @media (any-pointer:coarse){ :host(.shade:not(.classic)) .strip{left:calc(var(--pad) - min(var(--card-gap),6px));padding-left:min(var(--card-gap),6px);scroll-padding-left:min(var(--card-gap),6px)} }
+    @media (pointer:coarse){ :host(.shade:not(.classic)) .strip:not(.drag){scroll-snap-type:x mandatory} }
+    /* and a card fades there as it leaves: an animation the browser ties to the scrolling, so it keeps up (the figures on the cards: fest-row.js).
+       Without it _fadeStrip does both, and on a touch screen the cards are only cut off */
+    @supports (animation-timeline:view(inline)){
+      :host(.shade:not(.classic)) .strip{left:calc(var(--pad) - min(var(--card-gap),6px));padding-left:min(var(--card-gap),6px);scroll-padding-left:min(var(--card-gap),6px)}
+      :host(.shade:not(.classic,.nalert)) .strip .card:not(.ecard>*){animation:rise .55s var(--ease) both,cardOut linear forwards;animation-timeline:auto,view(inline);animation-delay:var(--rd,0s),0s;animation-range:normal,exit 0% exit 92%}
+    }
     :host(.shade) .sfade.r.off{opacity:0}
   }
   /* desktop: a card in the row is laid out at its base size (320 × 200) and zoomed as a whole to the size the panel picked
@@ -373,7 +384,7 @@ const nova = css`
   .strip.drag{cursor:grabbing;scroll-snap-type:none}
   /* layout: icon + corner text on top, name/state centred in what is left, caps line at the bottom */
   .card{flex:none;width:var(--card-w);height:var(--card-h);background:var(--card);backdrop-filter:blur(var(--hc-blur)) saturate(1.2);-webkit-backdrop-filter:blur(var(--hc-blur)) saturate(1.2);border:1px solid var(--line);box-shadow:var(--hc-highlight),var(--hc-shadow);--cp:22px;padding:var(--cp);display:grid;grid-template-columns:minmax(0,1fr) max-content;grid-template-rows:max-content 1fr max-content max-content 1fr 28px;grid-template-areas:"i c" ". ." "n n" "s s" ". ." "l l";scroll-snap-align:start;position:relative;border-radius:var(--r);overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;animation:rise .55s var(--ease) both;transition:transform .25s var(--ease),background .25s,border-color .25s,padding .3s}
-  .card:nth-child(2){animation-delay:60ms}.card:nth-child(3){animation-delay:120ms}.card:nth-child(4){animation-delay:180ms}.card:nth-child(5){animation-delay:240ms}.card:nth-child(n+6){animation-delay:300ms}
+  .card:nth-child(2){animation-delay:60ms;--rd:60ms}.card:nth-child(3){animation-delay:120ms;--rd:120ms}.card:nth-child(4){animation-delay:180ms;--rd:180ms}.card:nth-child(5){animation-delay:240ms;--rd:240ms}.card:nth-child(n+6){animation-delay:300ms;--rd:300ms}
   @media (hover:hover){ .card:hover{transform:translateY(-3px);background-color:var(--hc-fill-5)} .card.on:hover{background-color:var(--hc-fill-8)} .card.art:hover,.card.appart:hover{background-color:transparent} }
   .card.action-card{display:block;cursor:default}
   .action-grid{display:flex;flex-wrap:wrap;justify-content:center;align-content:safe center;gap:6px;height:100%;overflow:auto;scrollbar-width:thin;touch-action:pan-y}

@@ -1338,6 +1338,7 @@ export default {
   "De map hoef je niet opnieuw in te vullen.": "No need to enter the folder again.",
   "En de startfoto's die weer en tijd volgen.": "And the start photos that follow weather and time.",
   "Bewaarde startfoto's": "Stored start photos",
+  "niet in Safari en op de iPad: die tekenen kaarten met een spiegeling niet goed": "not in Safari and on the iPad: cards with a reflection are not drawn properly there",
   // end of fork
   "De instellingen terugzetten naar {when}? Wat er nu staat, blijft in deze lijst bewaard.": "Restore the settings to {when}? What's there now stays in this list.",
   "Eerdere instellingen teruggezet": "Earlier settings restored",

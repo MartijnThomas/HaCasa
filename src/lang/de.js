@@ -1300,6 +1300,7 @@ export default {
   "De map hoef je niet opnieuw in te vullen.": "Den Ordner musst du nicht neu eintragen.",
   "En de startfoto's die weer en tijd volgen.": "Und die Startfotos nach Wetter und Tageszeit.",
   "Bewaarde startfoto's": "Gespeicherte Startfotos",
+  "niet in Safari en op de iPad: die tekenen kaarten met een spiegeling niet goed": "nicht in Safari und auf dem iPad: Dort werden Karten mit Spiegelung nicht richtig gezeichnet",
   // end of fork
   "De instellingen terugzetten naar {when}? Wat er nu staat, blijft in deze lijst bewaard.": "Einstellungen auf {when} zurücksetzen? Der jetzige Stand bleibt in dieser Liste erhalten.",
   "Eerdere instellingen teruggezet": "Frühere Einstellungen wiederhergestellt",

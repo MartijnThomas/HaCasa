@@ -851,6 +851,7 @@ class HacasaNova extends LitElement {
     this.classList.toggle("cardfade", !own && !shade);
     if (own || innerWidth <= 900 || (this.classList.contains("perf") && !shade)) {
       for (const c of st.querySelectorAll("[data-fm]")) { c.removeAttribute("data-fm"); c.__g = ""; }
+      this._uncut(st);
       st.classList.toggle("scrolled", st.scrollLeft > 4); return;
     }
     st.__fk ??= st.scrollLeft > 4 ? 1 : 0;
@@ -867,20 +868,29 @@ class HacasaNova extends LitElement {
     if (!st.__geo.fresh) { st.__geo.fresh = true; for (const { c } of st.__geo.items) if (c.__g || c.hasAttribute("data-fm")) c.__g = "?"; }   // after a render: write every mask once more
     // P: the strip's left padding, room for the first card's shadow; the fade starts at the old edge (P), as the
     // original overlay did, and runs out to nothing across the padding instead of cutting cards off hard there
+    if (shade && (CSS.supports("animation-timeline", "view(inline)") || matchMedia("(any-pointer:coarse)").matches)) {   // the row cuts them off itself (styles.js)
+      for (const { c } of st.__geo.items) if (c.__g || c.hasAttribute("data-fm")) { c.removeAttribute("data-fm"); c.__g = ""; }
+      this._uncut(st); st.classList.toggle("scrolled", st.scrollLeft > 4); return;
+    }
     if (shade) {
+      this._wasCut = st;
       // the row keeps its shadow room left of the title line (P), so an unscrolled first card keeps its whole shadow; a card
       // scrolled across the line is cut off there, as the original's edge did, under the left shadow
-      const O = 64;
+      // clip-path, not a mask: Safari has to draw a card's blur, mask and reflection again for every step of the scroll, which
+      // stutters on an iPad, and leaves the blur standing where the mask hides it
       for (const { c, l, cw, z } of st.__geo.items) {
-        const a = l - st.scrollLeft, P = st.__geo.P, cut = ((P - a) / z + O).toFixed(1);
+        if (c.__g || c.hasAttribute("data-fm")) { c.removeAttribute("data-fm"); c.__g = ""; }
+        const a = l - st.scrollLeft, P = st.__geo.P;
         // wholly past the line: hidden with its shadow, which would otherwise still fall across the line
-        const g = a + cw <= P ? "linear-gradient(transparent,transparent)" : a < P - .5 ? `linear-gradient(to right,rgba(0,0,0,0) ${cut}px,#000 ${cut}px)` : "";
-        if (g === (c.__g || "")) continue;
-        if (!g) { c.removeAttribute("data-fm"); c.__g = ""; continue; }
-        c.setAttribute("data-fm", "out"); c.__g = g; c.style.setProperty("--g", g);
+        const g = a + cw <= P ? "inset(0px 0px 0px 100%)" : a < P - .5 ? `inset(-64px -64px -64px ${Math.round((P - a) / z * 10) / 10}px)` : "";
+        if (g !== c.style.clipPath) c.style.clipPath = g;
+        // and it fades as it leaves, gone just before its right edge reaches the line; important: over the animation it came in with
+        const o = a < P - .5 ? Math.max(0, 1 - (P - a) / (cw * .92)).toFixed(3) : "";
+        if (o !== (c.__o || "")) { c.__o = o; if (o) c.style.setProperty("opacity", o, "important"); else c.style.removeProperty("opacity"); }
       }
       st.classList.toggle("scrolled", st.scrollLeft > 4); return;
     }
+    this._uncut(st);
     const { W, P, items } = st.__geo, F = 64, S = .38, x = st.scrollLeft, kl = st.__fk;
     const O = 64;   // the mask reaches O px past each side of the card, so its shadow is not masked away (styles.js: --o)
     const lerp = (p, q, t) => p + (q - p) * Math.max(0, Math.min(1, t));
@@ -903,11 +913,14 @@ class HacasaNova extends LitElement {
         .filter(v => v >= lo && v <= hi).sort((p, q) => p - q);
       const g = `linear-gradient(to right,${[...new Set(xs)].map(v => `rgba(0,0,0,${alpha(v).toFixed(3)}) ${(v / z + O).toFixed(1)}px`).join(",")})`;
       if (g === c.__g) continue;   // unchanged (e.g. the right edge while the row stands still): no write, no repaint
-      const out = kl > 0 && a < P - .5 ? "out" : "";   // leaving past the title line (classic.js: Safari and the reflection)
+      const out = kl > 0 && a < P - .5 ? "out" : "";   // leaving past the title line
       if (c.getAttribute("data-fm") !== out) c.setAttribute("data-fm", out);
       c.__g = g; c.style.setProperty("--g", g);
     }
   }
+
+  /** the cut of "shadow" off again, in the other modes */
+  _uncut(st) { if (this._wasCut === st) for (const c of st.querySelectorAll(".card")) { if (c.style.clipPath) c.style.clipPath = ""; if (c.__o) { c.__o = ""; c.style.removeProperty("opacity"); } } this._wasCut = null; }
 
   /** the right-hand fade only while there are cards further along */
   stripEnd() { const st = this.renderRoot.querySelector(".strip"), f = this.renderRoot.querySelector(".sfade.r"); if (!st) return;
@@ -1031,9 +1044,12 @@ class HacasaNova extends LitElement {
     this.climateHist = { ...(this.climateHist || {}), [id]: { at: Date.now(), heat: Math.round(min.heating), cool: Math.round(min.cooling), known } };
     this._chBusy.delete(id);
   }
-  _stripDown(e) { this._stripTouch = { at: Date.now(), key: this.room?.id || "home" }; if (e.pointerType !== "mouse") return; const st = e.currentTarget; this._down = { x: e.clientX, s: st.scrollLeft, st }; this._drag = 0; st.classList.add("drag");
-    const move = ev => { if (!this._down) return; const dx = ev.clientX - this._down.x; this._drag = Math.max(this._drag, Math.abs(dx)); this._down.st.scrollLeft = this._down.s - dx; };
-    const up = () => { const st = this._down?.st; this._down = null; removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); removeEventListener("blur", up); setTimeout(() => this._drag = 0, 50); if (st) this._glide(st, st.scrollLeft, true); };
+  _stripDown(e) { this._stripTouch = { at: Date.now(), key: this.room?.id || "home" }; if (e.pointerType !== "mouse" || e.button) { this._stopGlide(); return; } const st = e.currentTarget; this._stopGlide(); this._down = { x: e.clientX, s: st.scrollLeft, st, vx: 0, lx: e.clientX, lt: e.timeStamp }; this._drag = 0; st.classList.add("drag");
+    const move = ev => { const d = this._down; if (!d) return; const dx = ev.clientX - d.x, dt = ev.timeStamp - d.lt; this._drag = Math.max(this._drag, Math.abs(dx)); d.st.scrollLeft = d.s - dx;
+      if (dt > 0) { d.vx = d.vx * .6 + (d.lx - ev.clientX) / dt * .4; d.lx = ev.clientX; d.lt = ev.timeStamp; } };
+    // let go: a bit further in the direction it was moving, then onto a card; a press without moving leaves the row where it is
+    const up = ev => { const d = this._down; this._down = null; removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); removeEventListener("blur", up); const moved = this._drag > 4; setTimeout(() => this._drag = 0, 50); if (!d) return;
+      if (moved) this._settle(d.st, d.st.scrollLeft + (ev.timeStamp - d.lt < 80 ? d.vx * 180 : 0)); else d.st.classList.remove("drag"); };
     addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up); addEventListener("blur", up); }
   /** a tap on the strip's own padding (touch screens, where the strip catches pointers): pass it to what lies below */
   _stripTap(e) {
@@ -1041,28 +1057,42 @@ class HacasaNova extends LitElement {
     st.style.pointerEvents = "none"; const under = this.renderRoot.elementFromPoint(e.clientX, e.clientY); st.style.pointerEvents = "";
     if (under && under !== st && !st.contains(under)) under.click?.();
   }
-  /** wheel scrolls the row sideways with an eased glide instead of jumping per notch */
+  /** the wheel moves the row sideways: a mouse's notches run into one glide, a sideways wheel or two fingers move it directly; when it stops, the row settles on a card */
   _stripWheel(e) {
-    if (innerWidth <= 900 || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
-    e.preventDefault(); const st = e.currentTarget; this._wheelDir = Math.sign(e.deltaY);
-    this._glide(st, (this._glideTo ?? st.scrollLeft) + e.deltaY * 1.2, false);
-    clearTimeout(this._wheelIdle); this._wheelIdle = setTimeout(() => this._glide(st, this._glideTo, true), 160);   // wheel stopped: settle on a card
+    if (innerWidth <= 900 || e.ctrlKey || this._down) return;
+    const st = e.currentTarget, side = Math.abs(e.deltaX) > Math.abs(e.deltaY), d = side ? e.deltaX : e.deltaY * 1.2; if (!d) return;
+    e.preventDefault();
+    if (!this._wheelIdle) this._wheelFrom = st.scrollLeft;
+    const to = (this._wheelIdle ? this._glideTo : null) ?? st.scrollLeft;
+    if (side) { const x = Math.max(0, Math.min(st.scrollWidth - st.clientWidth, to + d)); this._stopGlide(true); st.classList.add("drag"); this._glideTo = x; st.scrollLeft = x; }
+    else this._glide(st, to + d);
+    clearTimeout(this._wheelIdle); this._wheelIdle = setTimeout(() => { this._wheelIdle = 0; this._settle(st, this._glideTo ?? st.scrollLeft, this._wheelFrom); }, 160);
   }
-  /** smooth-scroll to x (CSS snapping is off meanwhile, so it never jumps); snap=true settles on a card start: the next one in the wheel direction, else the nearest */
-  _glide(st, x, snap) {
-    const max = st.scrollWidth - st.clientWidth, pad = parseFloat(getComputedStyle(st).paddingLeft) || 0;
-    if (snap) {
-      const starts = [...new Set([...(st.querySelector(".cardrow") ? [...st.querySelectorAll(".cardrow>*")] : [...st.children].filter(c => !c.classList.contains("festrow"))).map(c => rectOf(c).left - st.getBoundingClientRect().left + st.scrollLeft - pad).filter(v => v > -2 && v < max).map(v => Math.max(0, v)), max])], from = st.scrollLeft, dir = this._wheelDir || 0; this._wheelDir = 0;
-      const ahead = dir > 0 ? starts.filter(v => v > from + 2) : dir < 0 ? starts.filter(v => v < from - 2).reverse() : [];
-      if (ahead.length && Math.abs(x - from) < Math.abs(ahead[0] - from)) x = ahead[0];   // a small nudge still moves one card in that direction
-      else if (starts.length) x = starts.reduce((a, b) => Math.abs(b - x) < Math.abs(a - x) ? b : a);
-    }
-    this._glideTo = Math.max(0, Math.min(max, x)); st.classList.add("drag");
-    // the browser animates the scroll itself (no frame loop to throttle); CSS snapping stays off until it has settled
-    st.scrollTo({ left: this._glideTo, behavior: "smooth" });
-    clearTimeout(this._glideEnd);
-    this._glideEnd = setTimeout(() => { this._glideTo = null; if (!this._down) st.classList.remove("drag"); }, 450);
+  /** glide to the start of the card nearest to x; from (the wheel): where the movement began, so a small nudge still moves one card */
+  _settle(st, x, from) {
+    const max = st.scrollWidth - st.clientWidth, pad = parseFloat(getComputedStyle(st).paddingLeft) || 0, r0 = st.getBoundingClientRect().left;
+    const kids = st.querySelector(".cardrow") ? [...st.querySelectorAll(".cardrow>*")] : [...st.children].filter(c => !c.classList.contains("festrow") && c.localName.indexOf("festrow") < 0);
+    const starts = [...new Set([...kids.map(c => Math.round(rectOf(c).left - r0 + st.scrollLeft - pad)).filter(v => v > -2 && v < max).map(v => Math.max(0, v)), max])].sort((a, b) => a - b);
+    const near = v => starts.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a), dir = Math.sign(x - from); let to = near(x);
+    if (from != null && Math.abs(x - from) > 8 && to === near(from)) to = (dir > 0 ? starts.find(v => v > from + 2) : starts.findLast(v => v < from - 2)) ?? to;
+    this._glide(st, to);
   }
+  /** move to x in one flowing movement: a new target only bends it. Not the browser's smooth scrolling, as Safari starts that from a standstill at every notch.
+   *  CSS snapping is off meanwhile (.drag) */
+  _glide(st, x) {
+    this._glideTo = Math.max(0, Math.min(st.scrollWidth - st.clientWidth, x)); st.classList.add("drag"); if (this._glideRaf) return;
+    if (this.classList.contains("still")) { st.scrollLeft = this._glideTo; this._glideTo = null; st.classList.remove("drag"); return; }
+    let pos = st.scrollLeft, last = performance.now();
+    const step = now => {
+      const dt = Math.min(50, Math.max(0, now - last)); last = now; pos += (this._glideTo - pos) * (1 - Math.exp(-dt / 75));
+      const there = Math.abs(this._glideTo - pos) < .5; st.scrollLeft = there ? this._glideTo : pos;
+      if (!there && st.isConnected) { this._glideRaf = requestAnimationFrame(step); return; }
+      this._glideRaf = 0; if (!this._wheelIdle) { this._glideTo = null; if (!this._down) st.classList.remove("drag"); }
+    };
+    this._glideRaf = requestAnimationFrame(step);
+  }
+  /** stop where it is; keep: the wheel is still turning */
+  _stopGlide(keep) { cancelAnimationFrame(this._glideRaf); this._glideRaf = 0; if (keep) return; clearTimeout(this._wheelIdle); this._wheelIdle = 0; this._glideTo = null; this.renderRoot.querySelector(".strip")?.classList.remove("drag"); }
 
   /** the weather style being tried in the weather card's settings shows everywhere until it is saved or closed */
   wxLook(c) { const g = this.popup?.draft?._g; return g && ("wxStyle" in g || "wxSky" in g) ? { ...c, ...("wxStyle" in g ? { wxStyle: g.wxStyle } : {}), ...("wxSky" in g ? { wxSky: g.wxSky } : {}) } : c; }
