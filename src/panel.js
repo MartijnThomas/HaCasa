@@ -320,7 +320,7 @@ class HacasaNova extends LitElement {
       const wx = wxStyleOf(c); setWxStyle(wx.style, wx.sky); this.classList.toggle("wxd", wx.style === "drawn"); this.classList.toggle("wxdc", wx.style === "drawn" && wx.sky === "colour"); }   // Settings → Look → Theme (classic.js); previewed live from the settings draft
     if (this.config.font === "system") this.style.setProperty("--font", SYSTEM_FONT); else this.style.removeProperty("--font");   // Settings → General → Font
     if (setTimeFormat(this.hass.locale, this.config.timeFormat)) this.now = clock();   // a changed time format shows at once, not at the next tick
-    const still = !!this.config.noMotion || matchMedia("(prefers-reduced-motion: reduce)").matches; this.classList.toggle("still", still); this.classList.toggle("calm", !!this.config.perfMode); this.classList.toggle("shade", this.config.stripEdges === "shadow"); setMotion(!still); setWxTile(this.config.wxIcons);
+    const still = !!this.config.noMotion || matchMedia("(prefers-reduced-motion: reduce)").matches; this.classList.toggle("still", still); this.classList.toggle("calm", !!this.config.perfMode); setMotion(!still); setWxTile(this.config.wxIcons);
     if (changed.has("popup")) { const was = changed.get("popup"); if (was && !this.popup) ghost(this, ".overlay", "pop-out", 250); else if (was?.menu && this.popup && !this.popup.menu && this.popup.type === was.type) ghost(this, ".pscrim,.pmenu", "menu-out", 170, (c, el) => { const r = el.getBoundingClientRect(); c.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;right:auto;bottom:auto;width:${r.width}px`; }); }
     if (this._trial && !["wizard", "photopick"].includes(this.popup?.type)) { this._trial = null; this.applyConfig(); }   // the setup was left without Done (setup.js)
     if (!this._userLoaded && !this.preview) { this._userLoaded = true; this.loadUser(); this.subscribeTemplates(); }
@@ -822,7 +822,6 @@ class HacasaNova extends LitElement {
     const st = e.currentTarget, on = st.scrollLeft > 4;
     if (on !== !!this.stripScrolled) this.stripScrolled = on;   // the left shadow of two rows (stripFades)
     if (!this._seRaf) this._seRaf = requestAnimationFrame(() => { this._seRaf = 0; this.stripEnd(); });   // measuring the cards once per frame, not per scroll event
-    if (this.classList.contains("shade")) { this._fadeStrip(st); return; }   // shadows: only the cut at the title line, at once
     if (this.classList.contains("perf")) { st.classList.toggle("scrolled", st.scrollLeft > 4); return; }   // fixed edge strips (styles.js)
     this._fadeTick(st);
   }
@@ -844,14 +843,12 @@ class HacasaNova extends LitElement {
     // phone: grid, no row edges; performance mode: fixed edge strips showing the background instead (per-card masks change
     // every scroll frame and make each edge card repaint with its picture: measured, that was most of the mode's scroll
     // cost; a mask on the scrolling row costs as much)
-    const shade = this.classList.contains("shade");   // "Card row edges: shadow": the original's dark edges (stripFades), cards cut at the title line
-    // Classic fades per card too; its own fade of the whole row (classic.js) stays for "shadow", performance mode and the
-    // settings preview, which is scaled, so the measurements below would be off
-    const own = !!this.preview || (this.classList.contains("classic") && (shade || !!this.config.perfMode));
-    this.classList.toggle("cardfade", !own && !shade);
-    if (own || innerWidth <= 900 || (this.classList.contains("perf") && !shade)) {
+    // Classic fades per card too; its own fade of the whole row (classic.js) stays for performance mode and the settings
+    // preview, which is scaled, so the measurements below would be off
+    const own = !!this.preview || (this.classList.contains("classic") && !!this.config.perfMode);
+    this.classList.toggle("cardfade", !own);
+    if (own || innerWidth <= 900 || this.classList.contains("perf")) {
       for (const c of st.querySelectorAll("[data-fm]")) { c.removeAttribute("data-fm"); c.__g = ""; }
-      this._uncut(st);
       st.classList.toggle("scrolled", st.scrollLeft > 4); return;
     }
     st.__fk ??= st.scrollLeft > 4 ? 1 : 0;
@@ -868,29 +865,6 @@ class HacasaNova extends LitElement {
     if (!st.__geo.fresh) { st.__geo.fresh = true; for (const { c } of st.__geo.items) if (c.__g || c.hasAttribute("data-fm")) c.__g = "?"; }   // after a render: write every mask once more
     // P: the strip's left padding, room for the first card's shadow; the fade starts at the old edge (P), as the
     // original overlay did, and runs out to nothing across the padding instead of cutting cards off hard there
-    if (shade && (CSS.supports("animation-timeline", "view(inline)") || matchMedia("(any-pointer:coarse)").matches)) {   // the row cuts them off itself (styles.js)
-      for (const { c } of st.__geo.items) if (c.__g || c.hasAttribute("data-fm")) { c.removeAttribute("data-fm"); c.__g = ""; }
-      this._uncut(st); st.classList.toggle("scrolled", st.scrollLeft > 4); return;
-    }
-    if (shade) {
-      this._wasCut = st;
-      // the row keeps its shadow room left of the title line (P), so an unscrolled first card keeps its whole shadow; a card
-      // scrolled across the line is cut off there, as the original's edge did, under the left shadow
-      // clip-path, not a mask: Safari has to draw a card's blur, mask and reflection again for every step of the scroll, which
-      // stutters on an iPad, and leaves the blur standing where the mask hides it
-      for (const { c, l, cw, z } of st.__geo.items) {
-        if (c.__g || c.hasAttribute("data-fm")) { c.removeAttribute("data-fm"); c.__g = ""; }
-        const a = l - st.scrollLeft, P = st.__geo.P;
-        // wholly past the line: hidden with its shadow, which would otherwise still fall across the line
-        const g = a + cw <= P ? "inset(0px 0px 0px 100%)" : a < P - .5 ? `inset(-64px -64px -64px ${Math.round((P - a) / z * 10) / 10}px)` : "";
-        if (g !== c.style.clipPath) c.style.clipPath = g;
-        // and it fades as it leaves, gone just before its right edge reaches the line; important: over the animation it came in with
-        const o = a < P - .5 ? Math.max(0, 1 - (P - a) / (cw * .92)).toFixed(3) : "";
-        if (o !== (c.__o || "")) { c.__o = o; if (o) c.style.setProperty("opacity", o, "important"); else c.style.removeProperty("opacity"); }
-      }
-      st.classList.toggle("scrolled", st.scrollLeft > 4); return;
-    }
-    this._uncut(st);
     const { W, P, items } = st.__geo, F = 64, S = .38, x = st.scrollLeft, kl = st.__fk;
     const O = 64;   // the mask reaches O px past each side of the card, so its shadow is not masked away (styles.js: --o)
     const lerp = (p, q, t) => p + (q - p) * Math.max(0, Math.min(1, t));
@@ -918,9 +892,6 @@ class HacasaNova extends LitElement {
       c.__g = g; c.style.setProperty("--g", g);
     }
   }
-
-  /** the cut of "shadow" off again, in the other modes */
-  _uncut(st) { if (this._wasCut === st) for (const c of st.querySelectorAll(".card")) { if (c.style.clipPath) c.style.clipPath = ""; if (c.__o) { c.__o = ""; c.style.removeProperty("opacity"); } } this._wasCut = null; }
 
   /** the right-hand fade only while there are cards further along */
   stripEnd() { const st = this.renderRoot.querySelector(".strip"), f = this.renderRoot.querySelector(".sfade.r"); if (!st) return;
@@ -984,9 +955,9 @@ class HacasaNova extends LitElement {
     return html`<div class="cardrow">${list.slice(0, k)}</div><div class="cardrow">${list.slice(k)}</div>`;
   }
   stripFades() { return html`<div class=${classMap({ sfade: true, l: true, on: !!this.stripScrolled })}></div><div class="sfade r"></div><div class="rblur"></div>`; }
-  /** fork: the row's edges: fading cards (Nova; perf mode has still pictures there), the original's shadows, or Classic's own fade */
+  /** fork: the row's edges: fading cards (Nova; perf mode has still pictures there) or Classic's own fade */
   stripEdge() {
-    if (this.config.stripEdges === "shadow" || this.classList.contains("classic")) return this.stripFades();
+    if (this.classList.contains("classic")) return this.stripFades();
     return this.config.perfMode && !this.preview ? html`<div class="pfade l"></div><div class="pfade r"></div>` : nothing;
   }
   /** energy page: today's use and return per hour, power peak and a 3 h sparkline */

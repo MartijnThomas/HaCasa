@@ -126,7 +126,6 @@ const nova = css`
   ha-icon.own{display:inline-block;width:var(--mdc-icon-size,30px);height:var(--mdc-icon-size,30px);flex:none;background:currentColor;-webkit-mask:var(--own) center/contain no-repeat;mask:var(--own) center/contain no-repeat}
   @keyframes fadeIn{from{opacity:0}to{opacity:1}}
   @keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-  @keyframes cardOut{to{opacity:0}}
   @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
   /* transform-only entrances for wrappers whose children blur the page (an opacity animation on an ancestor stops backdrop-filter) */
   @keyframes downT{from{transform:translateY(-10px)}to{transform:none}}
@@ -339,27 +338,6 @@ const nova = css`
     :host(.perf) .pfade.r{right:0;width:64px}
   }
   .sfade{display:none}   /* upstream's edge shadows: the fork fades the cards themselves, in one row and in two */
-  /* Settings → "Card row edges: shadow" (.shade): the original's dark edges instead of the fading cards. The row keeps its
-     shadow room left of the title line; cards scrolled across the line are cut there (_fadeStrip); stripEnd sets the
-     shadows' height to the cards */
-  @media (min-width:901px){
-    :host(.shade) .sfade{display:block;position:absolute;bottom:85px;height:calc(var(--card-h) + 12px);width:64px;pointer-events:none;z-index:2;opacity:0;transition:opacity .25s}
-    :host(.shade) .sfade.r{right:0;background:linear-gradient(to left,rgba(0,0,0,.38),transparent);opacity:1}
-    /* no shadow on the left: in front of the row's shadow room it showed as a dark box beside the cards; cards scrolled across
-       the title line simply end there (_fadeStrip) */
-    :host(.shade) .sfade.l{display:none}
-    /* with a finger the row scrolls ahead of any script, so a cut that panel.js moves along trembles and leaves a piece of the last card standing.
-       So the row itself starts in the gap before the first card and cuts the cards off; with a finger it always comes to rest on a whole card */
-    @media (any-pointer:coarse){ :host(.shade:not(.classic)) .strip{left:calc(var(--pad) - min(var(--card-gap),6px));padding-left:min(var(--card-gap),6px);scroll-padding-left:min(var(--card-gap),6px)} }
-    @media (pointer:coarse){ :host(.shade:not(.classic)) .strip:not(.drag){scroll-snap-type:x mandatory} }
-    /* and a card fades there as it leaves: an animation the browser ties to the scrolling, so it keeps up (the figures on the cards: fest-row.js).
-       Without it _fadeStrip does both, and on a touch screen the cards are only cut off */
-    @supports (animation-timeline:view(inline)){
-      :host(.shade:not(.classic)) .strip{left:calc(var(--pad) - min(var(--card-gap),6px));padding-left:min(var(--card-gap),6px);scroll-padding-left:min(var(--card-gap),6px)}
-      :host(.shade:not(.classic,.nalert)) .strip .card:not(.ecard>*){animation:rise .55s var(--ease) both,cardOut linear forwards;animation-timeline:auto,view(inline);animation-delay:var(--rd,0s),0s;animation-range:normal,exit 0% exit 92%}
-    }
-    :host(.shade) .sfade.r.off{opacity:0}
-  }
   /* desktop: a card in the row is laid out at its base size (320 × 200) and zoomed as a whole to the size the panel picked
      (--cz, from cardScale()), so text, icons and controls keep their proportions on a smaller or bigger card */
   @media (min-width:901px){ :host(:not(.in-card)) .strip .card{zoom:var(--cz,1);--u:1px;--card-w:320px;--card-h:200px} }
@@ -371,8 +349,6 @@ const nova = css`
   @media (min-width:901px) and (min-height:850px){
     :host(.rows2) .strip{flex-direction:column}   /* the columns fill the width between the normal margins (cardScale()); what comes after them shows in the margin, as with one row */
     /* fork: two rows run to the screen edge like the single row; with shadows both end at the page margin, as in the original */
-    :host(.rows2.shade) .strip{right:var(--pad)}
-    :host(.rows2.shade) .cardrow{padding-right:0}
     :host(.rows2) .sfade.r{right:var(--pad)}
     :host(.rows2) .strip::after{display:none}
     :host(.rows2) .cardrow{display:flex;gap:var(--card-gap);flex:none;width:max-content;padding-right:var(--pad)}

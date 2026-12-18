@@ -155,17 +155,25 @@ let INDEX = null, CUR_CAT = null, CUR_GRP = null;
 /** settings that only this fork has (not in the original HaCasa): their label gets a small "Fork" tag (in settings and
     setting forms only, never on the cards themselves), so it is clear what
     differs from Damian's version. Dutch keys, compared after translation; keep in step when a setting is added or upstreamed */
-const FORK_ONLY = ["Tijdreis", "Bij muziek: MilkDrop", "Weerpictogrammen", "Kamericoon", "Kamerknoppen", "Knopgrootte", "Muziek visualiseren", "Persoonlijkheid", "Persoonlijkheid: taal", "Randen van de kaartenrij", "Startfoto volgt weer en tijd", "Voorstellen uit gewoonten", "Weer op de startpagina", "Weer over de foto", "Kleur van het dagdeel", "Weerkaart", "Weerkaart: taal", "Weerkaart: tekst", "Kamerbalk", "Foto en weer", "Gewoonten", "Achtergrond van mediatheek, muziek en foto's"];
+const FORK_ONLY = ["Tijdreis", "Bij muziek: MilkDrop", "Weerpictogrammen", "Kamericoon", "Kamerknoppen", "Knopgrootte", "Muziek visualiseren", "Persoonlijkheid", "Persoonlijkheid: taal", "Startfoto volgt weer en tijd", "Voorstellen uit gewoonten", "Weer op de startpagina", "Weer over de foto", "Kleur van het dagdeel", "Weerkaart", "Weerkaart: taal", "Weerkaart: tekst", "Kamerbalk", "Foto en weer", "Gewoonten", "Achtergrond van mediatheek, muziek en foto's"];
 /** fork settings already offered to the original as a pull request (still open): the label also gets a "PR #n" tag that
     links to it; drop an entry once the PR is merged or closed */
 const UPSTREAM_PR = {};
+/** what this fork does differently without a setting: [what, the original, this fork, its pull request]. Shown under Settings → This fork; keep in step
+    when something is added, or taken over by the original */
+const FORK_DIFF = [
+  ["Kaarten schuiven", "origineel: het wiel en slepen bewegen de rij elk op hun eigen manier", "deze fork: wiel, zijwaarts scrollen en slepen zijn één vloeiende beweging, die op een hele kaart stopt"],
+  ["Kaarten vegen op de iPad", "origineel: de rij laat zich daar niet met een vinger verschuiven", "deze fork: vegen werkt", 331],
+  ["Spiegeling in Safari en op de iPad", "origineel: de spiegeling is er, maar kaarten kunnen bij het schuiven verdwijnen", "deze fork: geen spiegeling, alle kaarten blijven staan", 330],
+];
 let forkSet = null, forkPr = null, forkLang = null;
-const forkOnly = label => { const l = t("Weerkaart"); if (forkLang !== l) { forkLang = l; forkSet = new Set(FORK_ONLY.map(k => t(k))); forkPr = new Map(Object.entries(UPSTREAM_PR).map(([k, n]) => [t(k), n])); } return typeof label === "string" && forkSet.has(label); };
+const prTag = pr => html`<a class="fk pr" href=${`https://github.com/damianeickhoff/HaCasa/pull/${pr}`} target="_blank" rel="noopener" title=${t("als pull request voorgesteld aan de originele HaCasa, nog niet overgenomen")} @click=${e => e.stopPropagation()}>PR #${pr}</a>`;
+const forkOnly = label => { const l = t("Weerkaart"); if (forkLang !== l) { forkLang = l; forkSet = new Set([...FORK_ONLY, "Deze fork", "Planten", "Dagboek", ...FORK_DIFF.map(x => x[0])].map(k => t(k))); forkPr = new Map(Object.entries(UPSTREAM_PR).map(([k, n]) => [t(k), n])); } return typeof label === "string" && forkSet.has(label); };
 export const forkTag = label => {
   if (!forkOnly(label)) return nothing;
   const pr = forkPr.get(label);
   const tag = html`<em class="fk" title=${t("alleen in deze fork, niet in de originele HaCasa")}>${t("Fork")}</em>`;
-  return !pr ? tag : html`<span class="fks">${tag}<a class="fk pr" href=${`https://github.com/damianeickhoff/HaCasa/pull/${pr}`} target="_blank" rel="noopener" title=${t("als pull request voorgesteld aan de originele HaCasa, nog niet overgenomen")} @click=${e => e.stopPropagation()}>PR #${pr}</a></span>`;
+  return !pr ? tag : html`<span class="fks">${tag}${prTag(pr)}</span>`;
 };
 /** with settings per person: can this user change what belongs to the whole house? */
 export const houseEditable = () => isAdmin() || !profilesOn();
@@ -252,6 +260,7 @@ export const CATEGORIES = () => [
   { id: "conn", label: t("Verbindingen"), sub: t("energie, agenda's, afval, media"), icon: "mdi:connection", note: t("Gegevens die meerdere kaarten en pagina's gebruiken. Eén keer instellen, elke kaart neemt ze over.") },
   { id: "cards", label: t("Kaarten"), sub: t("instellingen per kaart, templatekaarten"), icon: "mdi:cards-outline", note: t("Wat maar één kaart gebruikt, stel je in op die kaart: ⋯ → Kaart instellen, of tik erop in de bewerkmodus.") },
   { id: "about", label: t("Back-up en info"), sub: t("bestand, versie, opnieuw beginnen"), icon: "mdi:information-outline" },
+  { id: "fork", label: t("Deze fork"), sub: t("wat hier anders is dan in het origineel"), icon: "mdi:source-fork" },
 ];
 /** on a phone the list and a category share the screen: start each at the top */
 const toTop = p => requestAnimationFrame(() => { const c = p.shadowRoot?.querySelector(".settings.side .scols") || p.shadowRoot?.querySelector(".settings .scontent"); if (c) c.scrollTop = 0; });
@@ -330,11 +339,10 @@ export function renderSettings(p) {
         ${field(t("Eigen thema"), html`<span class="hct-own">${!d.themeCss && d.themeKeep ? html`<button class="hct-open" @click=${() => setAll(putBack(d))}><ha-icon icon="mdi:backup-restore"></ha-icon>${t("{name} terugzetten", { name: parseTheme(d.themeKeep).meta.name || t("Mijn thema") })}</button>` : nothing}<button class=${themeChoice(d) === "own" ? "hct-open on" : "hct-open"} @click=${() => { openThemes(p); toTop(p); }}><ha-icon icon="mdi:palette-outline"></ha-icon>${d.themeCss ? parseTheme(d.themeCss).meta.name || t("Mijn thema") : t("Thema aanpassen")}<ha-icon icon="mdi:chevron-right"></ha-icon></button></span>`, t("maak je eigen thema of pas er een aan: kleuren, vormen en eigen CSS, met het voorbeeld ernaast"))}
         ${d.theme === "classic" ? field(t("Kleurmodus"), pills([{ v: "", l: t("automatisch") }, { v: "light", l: t("licht") }, { v: "dark", l: t("donker") }, { v: "sun", l: t("met de zon") }], d.themeMode === "auto" ? "" : d.themeMode || "", "", v => set("themeMode", v)), t("automatisch volgt de donkere modus van Home Assistant; met de zon is licht overdag en donker na zonsondergang"))
           : field(t("Kleurmodus"), pills([{ v: "", l: t("donker") }, { v: "light", l: t("licht") }, { v: "auto", l: t("automatisch") }, { v: "sun", l: t("met de zon") }], d.themeMode === "dark" ? "" : d.themeMode || "", "", v => set("themeMode", v || undefined)), t("licht: heldere glazen kaarten met donkere tekst; automatisch volgt de donkere modus van Home Assistant; met de zon is licht overdag en donker na zonsondergang"))}
-        ${field(t("Weerspiegeling"), check(d.reflect ?? (d.theme === "classic" && !d.noReflect), v => set("reflect", v)), (CSS.supports("font", "-apple-system-body") ? t("niet in Safari en op de iPad: die tekenen kaarten met een spiegeling niet goed") : t("een zachte, wazige spiegeling van de kaarten eronder, zoals op een tafelblad; op een groot scherm")))}
+        ${field(t("Weerspiegeling"), check(d.reflect ?? (d.theme === "classic" && !d.noReflect), v => set("reflect", v)), (CSS.supports("font", "-apple-system-body") ? t("niet in Safari en op de iPad: die tekenen kaarten met een spiegeling niet goed") : t("een zachte, wazige spiegeling van de kaarten eronder, zoals op een tafelblad; op een groot scherm")), CSS.supports("font", "-apple-system-body") ? html`<em class="fk" title=${t("werkt in deze fork anders dan in de originele HaCasa")}>${t("Fork")}</em>` : nothing)}
         ${field(t("Lettertype"), html`<select @change=${e => set("font", e.target.value || undefined)}><option value="" ?selected=${!d.font}>${t("Hanken Grotesk (meegeleverd)")}</option><option value="system" ?selected=${d.font === "system"}>${t("systeemlettertype")}</option></select>`, t("Hanken Grotesk zit in HaCasa Nova zelf, er wordt niets van internet geladen"))}
         ${(land => field(t("Weer op de pagina"), check(!!d.pageWeather && land !== "all", v => set("pageWeather", v || undefined), land === "all"), land === "all" ? t("staat uit: je pagina's hebben een levend landschap, en dat heeft zijn eigen weer") : t("regen, sneeuw, mist en druppels op het raam over de foto, achter de kaarten; per pagina aan of uit te zetten") + (land ? " · " + t("niet op pagina's met een levend landschap, dat heeft zijn eigen weer") : "")))(landPages(p, d))}
         ${field(t("Rijen kaarten"), pills([{ v: "", l: t("1 rij") }, { v: "2", l: t("2 rijen") }], d.cardRows === 2 ? "2" : "", "", v => set("cardRows", v ? 2 : undefined)), t("op een groot scherm; de kaarten worden kleiner om te passen, op een laag scherm blijft het één rij"))}
-        ${field(t("Randen van de kaartenrij"), pills([{ v: "", l: t("Vervagen") }, { v: "shadow", l: t("Schaduw") }], d.stripEdges === "shadow" ? "shadow" : "", "", v => set("stripEdges", v || undefined)), t("vervagen: kaarten aan de rand worden doorzichtig; schaduw: een donkere rand zoals in het origineel"))}
         ${field(t("Zijmarges"), pills([{ v: "narrow", l: t("smal") }, { v: "", l: t("normaal") }, { v: "wide", l: t("breed") }], d.sideMargin || "", "", v => set("sideMargin", v || undefined)), t("de ruimte links en rechts van de pagina, op een groot scherm; de kaarten houden hun grootte"))}
         ${field(t("Animaties"), check(!d.noMotion, v => set("noMotion", v ? undefined : true)), t("overgangen en kleine bewegingen; uit = alles direct, handig op een trage wandtablet"))}
         ${field(t("Prestatiemodus"), check(!!d.perfMode, v => set("perfMode", v ? true : undefined)), t("voor een trage wandtablet: geen live vervaging achter de kaarten, de foto staat stil"))}`)}
@@ -537,16 +545,30 @@ export function renderSettings(p) {
         ${p.hashMode ? nothing : fdiv(t("Startpagina van HA"), p.isSystemDefault ? html`<button class="on" disabled>${t("Startpagina voor iedereen (ingesteld door een beheerder)")}</button>` : html`<button class=${p.isDefault ? "on" : ""} @click=${() => p.setDefault(!p.isDefault)}>${p.isDefault ? t("HaCasa Nova is de startpagina") : t("Maak HaCasa Nova de startpagina")}</button>`, t("Home Assistant opent dan met dit panel (per gebruiker)"))}`)}
       ${grp(t("Hulp bij een probleem"), () => diagRows(p, fdiv))}
       ${grp(t("Opnieuw beginnen"), () => fdiv(t("Alles herstellen"), html`<button class="danger" @click=${() => { if (confirm(t("Alle HaCasa-instellingen van deze gebruiker wissen en terug naar de standaard?"))) p.resetSettings(); }}>${t("Herstellen")}</button>`, t("wist alle HaCasa-instellingen van deze gebruiker")))}`,
+
+    fork: () => html`
+      ${grp(t("Werkt anders, zonder instelling"), () => FORK_DIFF.map(([what, was, now, pr]) => fdiv(t(what), nothing, html`${t(was)}<br>${t(now)}${pr ? html`<br>${prTag(pr)}` : nothing}`)), { flat: true })}
+      ${grp(t("Extra kaarten"), () => [["Planten", "bodemvocht, de dorstigste bovenaan"], ["Dagboek", "het verhaal van de dag"]].map(([l, sub]) => fdiv(t(l), nothing, t(sub))), { flat: true, foot: t("toevoegen via Bewerken → Kaart toevoegen") })}
+      ${INDEX ? nothing : grp(t("Extra functies en instellingen"), () => {
+        const found = collect();
+        return FORK_ONLY.map(k => { const l = t(k), x = found.find(r => r.label === l); return html`<div class="f"><span>${l}${forkTag(l)}<small>${x ? pathOf(x) : k === "Tijdreis" ? t("in het menu Meer") : t("verschijnt zodra de bijbehorende instelling aan staat")}</small></span>${x ? go(t("Openen"), () => goTo(x)) : nothing}</div>`; });
+      }, { flat: true, foot: t("in de instellingen herken je ze aan het label Fork") })}`,
   };
 
+  /** every row of the settings, by building each category once */
+  const collect = () => {
+    INDEX = [];
+    for (const c of cats) { CUR_CAT = c.id; CUR_GRP = null; try { content[c.id](); } catch (e) { /* a category that can't build now is left out */ } }
+    const found = INDEX; INDEX = CUR_CAT = CUR_GRP = null; return found;
+  };
+  const pathOf = x => (cats.find(c => c.id === x.cat)?.label || "") + (x.grp && x.grp !== x.label ? " › " + x.grp : "");
+  const goTo = x => { p.sq = ""; p.spage = null; p.stab = x.cat; p._festFrom = null; p.sopen = true; p._sflash = x.grp; };
   // search: build every category once, collecting the rows it meets; plus what moved to a card or a page in 3.2
   const q = (p.sq || "").trim().toLowerCase();
   let results = null;
   if (q) {
-    INDEX = [];
-    for (const c of cats) { CUR_CAT = c.id; CUR_GRP = null; try { content[c.id](); } catch (e) { /* a category that can't build now is left out of the search */ } }
-    const found = INDEX; INDEX = CUR_CAT = CUR_GRP = null;
-    const hit = x => typeof x === "string" && x.toLowerCase().includes(q), name = id => cats.find(c => c.id === id)?.label || "";
+    const found = collect();
+    const hit = x => typeof x === "string" && x.toLowerCase().includes(q);
     const home = () => p.openPopup({ type: "page", key: "home" });
     const moved = [[t("Weer"), "weather"], [t("Weer op telefoon"), "weather"], [t("Weerwaarschuwingen"), "weather"], [t("UV-index"), "weather"], [t("Luchtkwaliteit buiten"), "weather"], [t("Pollen"), "weather"],
       [t("Thermostaat"), "climate"], [t("Alarm"), "security"], [t("Scènes"), "scenes"], [t("Verjaardagen"), "birthdays"], [t("Dagen vooruit"), "birthdays"],
@@ -554,7 +576,7 @@ export function renderSettings(p) {
     const where = { weather: t("Weerkaart"), climate: t("Thermostaatkaart"), security: t("Beveiligingskaart"), scenes: t("Scèneskaart"), birthdays: t("Verjaardagenkaart"), photolib: t("Fotokaart") };
     const seen = new Set();
     results = [
-      ...found.filter(x => hit(x.label) || hit(x.sub)).map(x => ({ label: x.label, path: name(x.cat) + (x.grp && x.grp !== x.label ? " › " + x.grp : ""), go: () => { p.sq = ""; p.spage = null; p.stab = x.cat; p._festFrom = null; p.sopen = true; p._sflash = x.grp; } })),
+      ...found.filter(x => hit(x.label) || hit(x.sub)).map(x => ({ label: x.label, path: pathOf(x), go: () => goTo(x) })),
       ...moved.filter(([l]) => hit(l)).map(([l, key]) => ({ label: l, path: where[key], tag: t("op de kaart"), go: () => { p.sq = ""; p.openCardForm(key); } })),
       ...[t("Temperatuur"), t("Luchtvochtigheid"), t("Extra kopwaarden")].filter(hit).map(l => ({ label: l, path: t("Startpagina › Pagina-instellingen › Kop"), tag: t("op de pagina"), go: () => { p.sq = ""; home(); } })),
     ].filter(r => { const k = r.label + "|" + r.path; return !seen.has(k) && seen.add(k); }).slice(0, 40);
@@ -581,7 +603,7 @@ export function renderSettings(p) {
         <label class="ssearch"><ha-icon icon="mdi:magnify"></ha-icon><input type="search" class="sq" .value=${p.sq || ""} placeholder=${t("Zoek in instellingen")} aria-label=${t("Zoek in instellingen")} @input=${e => { p.sq = e.target.value; }}></label>
         ${results ? (results.length ? html`<div class="sres">${results.map(r => html`<button @click=${r.go}><b>${r.label}</b><small>${r.path}</small>${r.tag ? html`<i>${r.tag}</i>` : nothing}</button>`)}</div>`
           : html`<div class="snone">${t("Niets gevonden voor “{q}”", { q: p.sq.trim() })}</div>`)
-        : cats.filter(c => !c.in).map(c => html`<button class=${c.id === tab || c.id === cat.in ? "on" : ""} @click=${() => { p.stab = c.id; p._festFrom = null; p.spage = null; p.thEd = null; p.sopen = true; toTop(p); }}><ha-icon icon=${c.icon}></ha-icon><span>${c.label}<small>${c.sub}</small></span></button>`)}
+        : cats.filter(c => !c.in).map(c => html`<button class=${c.id === tab || c.id === cat.in ? "on" : ""} @click=${() => { p.stab = c.id; p._festFrom = null; p.spage = null; p.thEd = null; p.sopen = true; toTop(p); }}><ha-icon icon=${c.icon}></ha-icon><span>${c.label}${forkTag(c.label)}<small>${c.sub}</small></span></button>`)}
         ${results ? nothing : html`<p class="snote">${split ? (admin ? t("Je dashboard is van jou: andere gebruikers hebben hun eigen. Wat met Hele huis gemarkeerd is, geldt voor iedereen.") : t("Je dashboard is van jou: andere gebruikers hebben hun eigen. Verbindingen en andere instellingen voor het hele huis regelt een beheerder.")) : t("Opgeslagen per gebruiker in Home Assistant. Leeg laten = automatisch of de waarde uit config.json.")}</p>`}
       </nav>
       <div class="scontent">
@@ -591,7 +613,7 @@ export function renderSettings(p) {
         <div class="shead"><ha-icon icon="mdi:palette-outline"></ha-icon><div><h2>${t("Eigen thema")}</h2><p>${t("Eén CSS-bestand dat HaCasa restylet. Wat je kiest zie je meteen in het voorbeeld.")}</p></div></div>
         <div class="scols one">${themeEditor(p)}</div>` : sp ? html`${p._phEdit ? nothing : html`<button class="sback pgback" @click=${() => { p.spage = null; p.sgrpOpen = null; toTop(p); }}><ha-icon icon="mdi:chevron-left"></ha-icon>${cat.label}</button>`}
         <div class="shead"><ha-icon icon=${sp.key === "home" ? "mdi:home-outline" : hass.areas?.[sp.key]?.icon || "mdi:door-open"}></ha-icon><div><h2>${pageName(sp.key)}</h2><p>${t("Instellingen van deze pagina: kop, achtergrond, kaarten en de meldingenregel")}</p></div></div>
-        <div class="scols">${p._phEdit ? nothing : addButton(p, sp.key)}${pagePanel(p, sp, true)}</div>` : html`${cat.in && !ad ? html`<button class="sback pgback" @click=${() => leaveFest(p)}><ha-icon icon="mdi:chevron-left"></ha-icon>${p._festFrom?.spage ? pageName(p._festFrom.spage.key) : cats.find(c => c.id === (p._festFrom?.stab || cat.in))?.label}</button>` : nothing}<div class="shead"><ha-icon icon=${cat.icon}></ha-icon><div><h2>${cat.label}</h2><p>${cat.note || cat.sub}${split && HOUSE_TABS.has(cat.id) ? html` <b class="shouse-n">${t("Deze instellingen gelden voor iedereen in huis.")}</b>` : nothing}</p></div></div>
+        <div class="scols">${p._phEdit ? nothing : addButton(p, sp.key)}${pagePanel(p, sp, true)}</div>` : html`${cat.in && !ad ? html`<button class="sback pgback" @click=${() => leaveFest(p)}><ha-icon icon="mdi:chevron-left"></ha-icon>${p._festFrom?.spage ? pageName(p._festFrom.spage.key) : cats.find(c => c.id === (p._festFrom?.stab || cat.in))?.label}</button>` : nothing}<div class="shead"><ha-icon icon=${cat.icon}></ha-icon><div><h2>${cat.label}${forkTag(cat.label)}</h2><p>${cat.note || cat.sub}${split && HOUSE_TABS.has(cat.id) ? html` <b class="shouse-n">${t("Deze instellingen gelden voor iedereen in huis.")}</b>` : nothing}</p></div></div>
         <div class="scols">${content[tab]()}</div>`}
       </div>
     </div>
@@ -612,6 +634,8 @@ export function renderSettings(p) {
 
 export const settingsStyles = `
   .fk{display:inline-block;vertical-align:2px;margin-left:8px;padding:2px 7px;border-radius:999px;font-style:normal;font-size:9px;font-weight:800;letter-spacing:1px;text-transform:uppercase;line-height:1.3;color:#1b1b1b;background:rgba(255,196,110,.9)}
+  .f small .fk.pr{margin:6px 0 0}
+  .shead h2 .fk{vertical-align:middle;margin-left:12px}
   .fks{white-space:nowrap}
   a.fk.pr{margin-left:4px;text-decoration:none;color:inherit;background:transparent;box-shadow:inset 0 0 0 1px rgba(255,196,110,.9)}
   :host .settings .popup.pinline :is(.plist .btns button,.lrow>button,.ltrow>button,.lfxrow>button:last-child,.phf .phx,.hb button){padding:0;display:inline-grid;place-items:center}

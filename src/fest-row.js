@@ -26,13 +26,11 @@ class FestRow extends HTMLElement {
     const page = this.row.parentNode, W = this.getRootNode().host?.clientWidth || innerWidth, phone = W < 901, t = page?.querySelector?.(".title .tl")?.getBoundingClientRect(), wx = page?.querySelector?.(".title :is(.wdg,.wx)")?.getBoundingClientRect(), low = Math.max(t?.bottom || 0, !phone && wx?.height ? wx.bottom : 0);
     return phone ? .62 : clamp(Math.min((low ? (r0 - low) / s : 90) / 56, h / 170), .6, 1.3);
   }
-  /** a card fades at the ends of the row or is cut off there (fork: _fadeStrip in panel.js): the same here, from the card's own px to these. While scrolling this is all there is to do */
+  /** a card fades at the ends of the row (fork: _fadeStrip in panel.js): the same here, from the card's own px to these. While scrolling this is all there is to do */
   fades() {
     for (const [c, k] of this.pics) {
-      const fm = c.hasAttribute("data-fm") ? c.style.getPropertyValue("--g").replace(/(-?[\d.]+)px/g, (_, v) => ((v - 64) * k.z + SIDE).toFixed(1) + "px") : "none", cut = c.style.clipPath, op = cut && c.style.opacity;
+      const fm = c.hasAttribute("data-fm") ? c.style.getPropertyValue("--g").replace(/(-?[\d.]+)px/g, (_, v) => ((v - 64) * k.z + SIDE).toFixed(1) + "px") : "none";
       if (k.fm !== fm) { k.fm = fm; k.style.webkitMaskImage = k.style.maskImage = fm; }
-      if ((k.op || "") !== op) { k.op = op; k.style.opacity = op || "1"; }
-      if (k.cut !== cut) { k.cut = cut; k.style.clipPath = cut.replace(/(-?[\d.]+)px\)$/, (_, v) => (v * k.z + SIDE).toFixed(1) + "px)"); }
     }
   }
   place() {
@@ -40,16 +38,14 @@ class FestRow extends HTMLElement {
     const all = [...row.querySelectorAll(".card")].filter(c => !c.parentElement.closest(".card") && !c.matches(".add,.lift>*,.eslot>*")), top = c => (c.closest(".ecard") || c).offsetTop, y0 = all.length ? top(all[0]) : 0, one = row.querySelector(":scope>.cardrow"), L = all.filter(c => one?.offsetWidth ? one.contains(c) : Math.abs(top(c) - y0) < 4);   // only the top row: the next one has no room above it
     let moving = false; for (const [c, k] of pics) if (!L.includes(c)) { k.remove(); pics.delete(c); }
     L.forEach((c, i) => {
-      const r = rectOf(c), cs = getComputedStyle(c), w = r.width / s, h = r.height / s; if (w < 40) return; let k = pics.get(c); const an = c.getAnimations(), out = an.some(a => a.timeline !== document.timeline), run = an.some(a => a.playState === "running" && a.timeline === document.timeline); moving ||= run;
+      const r = rectOf(c), cs = getComputedStyle(c), w = r.width / s, h = r.height / s; if (w < 40) return; let k = pics.get(c); const run = c.getAnimations().some(a => a.playState === "running"); moving ||= run;
       if (!k || !run && !c.matches(":active")) {   // drawn again only when the card has another size or other corners, not while it is pressed
         const z = parseFloat(cs.zoom) || 1, rad = v => Math.min(v.includes("%") ? parseFloat(v) / 100 * w : (parseFloat(v) || 0) * z, w / 2, h / 2), l = rad(cs.borderTopLeftRadius), e = rad(cs.borderTopRightRadius); if (!k || !this.k || !run) this.k = i && this.k || Math.round(this.size(r.top, s, h) * 20) / 20;
         const key = [o.day, Math.round(w * 4), l.toFixed(1), e.toFixed(1), this.k, i, q, o.day === "newyear" && i % 4 === 0 ? now.getHours() * 60 + now.getMinutes() : 0].join("|");
         if (!k) { k = document.createElement("canvas"); pics.set(c, k); this.shadowRoot.append(k); }
         if (k.key !== key) { const T = Math.ceil(92 * this.k), B = Math.ceil(Math.max(l, e) + 30); k.key = key; k.w = w; k.T = T; k.z = z; k.width = Math.ceil((w + 2 * SIDE) * q); k.height = (T + B) * q; k.style.width = k.width / q + "px"; k.style.height = T + B + "px"; k.style.transformOrigin = `${SIDE}px ${T}px`; const g = k.getContext("2d"); g.scale(q, q); g.translate(SIDE, T); capPic(g, o.day, { w, l, r: e, k: this.k, i, now }); }
       }
-      const st = k.style, set = (n, v) => { if (st[n] !== v) st[n] = v; }; set("transform", `translate(${((r.left - rr.left) / s + row.scrollLeft - SIDE).toFixed(2)}px,${((r.top - rr.top) / s + row.scrollTop - k.T).toFixed(2)}px) scale(${(w / k.w).toFixed(4)})`); set("opacity", out && !run ? "1" : cs.opacity);
-      // on a touch screen the card fades with the scrolling itself (styles.js, cardOut): its picture on the same timeline
-      if (out !== !!k.out) { k.out?.cancel(); k.out = out ? k.animate({ opacity: 0 }, { timeline: new ViewTimeline({ subject: c, axis: "inline" }), rangeStart: "exit 0%", rangeEnd: "exit 92%", fill: "forwards" }) : null; }
+      const st = k.style, set = (n, v) => { if (st[n] !== v) st[n] = v; }; set("transform", `translate(${((r.left - rr.left) / s + row.scrollLeft - SIDE).toFixed(2)}px,${((r.top - rr.top) / s + row.scrollTop - k.T).toFixed(2)}px) scale(${(w / k.w).toFixed(4)})`); set("opacity", cs.opacity);
     });
     this.fades();
     if (moving && performance.now() < this.until) this.soon();
