@@ -86,6 +86,18 @@ for (const [label, w, h, mobile] of [["desktop", 1280, 860, false], ["phone", 39
     const n = await evaluate(`document.querySelector("hacasa-nova").renderRoot.querySelectorAll(".scontent .sgrp, .scontent .pcard").length`);
     return n ? "" : `tab "${name}" shows no section`;
   });
+  // the photo preview leaves the settings for the home page: Done comes back to the same place, with what was not saved yet
+  await open("/-/settings", "nav.tabs");
+  await step(`${label} photo preview keeps unsaved settings`, () => evaluate(`(async () => {
+    const el = document.querySelector("hacasa-nova"), R = el.renderRoot, until = async f => { for (let i = 0; i < 60; i++) { const x = f(); if (x) return x; await new Promise(r => setTimeout(r, 50)); } };
+    el.draft = { ...el.draft, homeMood: "/images/home/", maxRooms: 3 }; el.stab = "look"; el.sopen = true; await el.updateComplete;
+    const sec = () => R.querySelector('.sgrp[data-g="Photo and weather"]'); if (!await until(sec)) return "no Photo and weather section";
+    if (sec().classList.contains("fold") && !sec().classList.contains("open")) sec().querySelector("h3 button").click();
+    const btn = () => [...sec().querySelectorAll("button.add")].find(b => b.textContent.trim() === "Preview"); if (!await until(btn)) return "no Preview button"; btn().click();
+    const done = await until(() => !el.settings && R.querySelector(".moodprev .done")); if (!done) return "no preview"; done.click();
+    if (!await until(() => el.settings && sec() && btn())) return "not back in the same section";
+    return el.draft.homeMood === "/images/home/" && el.draft.maxRooms === 3 && !el.moodPreview ? "" : "unsaved settings lost";
+  })()`));
   // a few popups, opened the way the panel does (from the start page: next to the settings they open inside the preview)
   await open("/", ".strip");
   for (const pop of [{ type: "mlhelp" }, { type: "people" }, { type: "weather" }, { type: "plants" }]) await step(`${label} popup ${pop.type}`, async () => {

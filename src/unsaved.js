@@ -7,7 +7,7 @@ import { t, locale } from "./i18n.js";
 import { PAGES } from "./pages.js";
 import { CATEGORIES } from "./settings.js";
 import { relTime } from "./util.js";
-import { loadedPersonal, leaves, onto } from "./profiles.js";
+import { loadedPersonal, leaves, onto, viewing } from "./profiles.js";
 import { jhAccounts } from "./integrations/medialib.js";
 
 const isObj = x => x && typeof x === "object" && !Array.isArray(x);
@@ -157,6 +157,18 @@ function onSaved(k, saved) {
   if (!k?.user) return null;
   if (k.base === undefined) return Object.values(loadedPersonal()?._at || {}).some(ts => ts > k.at) ? null : k;
   return { ...k, user: onto(saved, k.base || {}, k.user) };
+}
+/** the settings step aside for a moment (the photo preview on the home page): the draft and the place in the settings, to come back to */
+export const parkDraft = (p, userOf) => ({ at: Date.now(), user: userOf(p.draft), base: userOf(p.baseConfig), view: viewing(), sundo: p.sundo,
+  at_: { stab: p.stab, sopen: p.sopen, sgrpOpen: p.sgrpOpen, sq: p.sq, pvPage: p.pvPage }, top: scroller(p)?.scrollTop || 0 });
+const scroller = p => p.shadowRoot?.querySelector(".settings.side .scols") || p.shadowRoot?.querySelector(".settings .scontent");
+/** and back: the same place, and the draft on top of what is saved by now (configOf: user settings → whole config) */
+export function unparkDraft(p, k, configOf) {
+  const put = () => {
+    Object.assign(p, k.at_); p.sundo = k.sundo || []; p.draft = configOf(onSaved(k, savedUser(p)).user); p.requestUpdate();
+    p.updateComplete.then(() => requestAnimationFrame(() => { const c = scroller(p); if (c) c.scrollTop = k.top; }));
+  };
+  if (k.view) p.viewAs(k.view, true).then(() => { if (p.settings && viewing() === k.view) put(); }); else put();   // someone else's dashboard: leaving the settings went back to your own
 }
 /** called after every render: keeps the draft while it differs from what is saved (only once the offer of an old one is answered) */
 export function keepDraft(p, userOf) {

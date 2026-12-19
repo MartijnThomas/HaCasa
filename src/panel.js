@@ -36,7 +36,7 @@ import { setupPatch } from "./setup.js";
 import { keepFresh } from "./fresh.js";
 import { topPills, topDrop, sideRoom } from "./topbar.js";
 import { wasteOut } from "./waste-card.js";
-import { keepDraft, draftOffer, forgetDraft, diffList } from "./unsaved.js";
+import { keepDraft, draftOffer, forgetDraft, diffList, parkDraft, unparkDraft } from "./unsaved.js";
 import { renderPage, PAGES, PAGE_ALIAS, PAGE_URL, pageKey, LIB_PAGES, OVERVIEW_PAGES, pageMode } from "./pages.js";
 import { slidesLayer } from "./integrations/photolib.js";
 import { nowPlaying } from "./nowplaying.js";
@@ -364,7 +364,8 @@ class HacasaNova extends LitElement {
     if (this.settings && (!this.draft || (this._draftEarly && this.userConfig !== undefined))) { if (this._studioLive) { this._studioLive = false; this.config = this._saved.config; this.userConfig = this._saved.user; } this.draft = JSON.parse(JSON.stringify(this.config)); this._draftEarly = this.userConfig === undefined; this.sundo = []; }
     if (this.settings && this._resume && this.userConfig !== undefined) { this.draft = this._resume; this._resume = null; this.sundo = []; this._draftEarly = false; }
     if (this._wasSettings && !this.settings && viewing()) { setView(null); this.viewUser = null; this.loadUser(); }   // out of the editor: your own dashboard again
-    if (this._wasSettings && !this.settings) { forgetDraft(this); this._phEdit = false; this.chgOpen = false; this.sopen = false; this.spage = null; this.stab = null; this.sq = ""; this.sgrpOpen = null; this._festTry = this._festFrom = null; }   // and the next visit starts at the list of sections, not where you were   // left the settings (Cancel, a link, Back): the draft is gone, so is the kept copy
+    if (this.settings && !this._wasSettings && this.moodPreview) { const k = this.moodPreview.back; this.moodPreview = null; if (k && this.userConfig !== undefined) unparkDraft(this, k, u => this.configWith(u)); }   // done with the photo preview, or Back
+    if (this._wasSettings && !this.settings) { if (!this.moodPreview?.back) forgetDraft(this); else this._keptDraft = null; this._phEdit = false; this.chgOpen = false; this.sopen = false; this.spage = null; this.stab = null; this.sq = ""; this.sgrpOpen = null; this._festTry = this._festFrom = null; }   // and the next visit starts at the list of sections, not where you were   // left the settings (Cancel, a link, Back): the draft is gone, so is the kept copy
     this._wasSettings = this.settings;
     if (this.sadd && !addOpen(this)) { this.sadd = null; this._addPeek = null; }   // left adding a card for another part of the settings
     if (this.settings && this.studio && this.userConfig !== undefined && !this._studioLive) { this._studioLive = true; this._saved = { config: this.config, user: this.userConfig }; }
@@ -1245,6 +1246,7 @@ class HacasaNova extends LitElement {
   /** navigation: one pill per room, or (config.navMode "floors") one per floor with a room dropdown — hover on desktop, tap on touch/mobile */
   /** preview of the home photo series (from the settings): pick a time of day and a weather and see which photo shows;
       a missing one falls back like it would for real, and the bar says which file is on screen */
+  openMoodPreview(dir, mode) { this.moodPreview = { dir, mode, ...this.moodNow(), back: parkDraft(this, d => diffConfig(d, mergeConfig(DEFAULT_CONFIG, this.cardConfig))) }; this.nav(this.basePath()); }
   renderMoodPreview() {
     const m = this.moodPreview, set = k => v => { this.moodPreview = { ...m, [k]: v }; };
     const PH = [["dawn", t("Ochtend")], ["day", t("Dag")], ["dusk", t("Avond")], ["night", t("Nacht")]];
@@ -1257,7 +1259,7 @@ class HacasaNova extends LitElement {
       <div class="seg">${PH.map(([v, l]) => html`<button class=${m.ph === v ? "on" : ""} @click=${() => set("ph")(v)}>${l}</button>`)}</div>
       <div class="seg">${WX.map(([v, l]) => html`<button class=${m.cond === v ? "on" : ""} @click=${() => set("cond")(v)}>${l}</button>`)}</div>
       ${dir ? html`<span class=${exact ? "f" : "f miss"}>${shown || "–"}${exact ? nothing : html` · ${t("{f} ontbreekt", { f: want })}`}</span>` : nothing}
-      <button class="done" @click=${() => { this.moodPreview = null; }}>${t("Klaar")}</button>
+      <button class="done" @click=${() => { if (this.moodPreview.back) this.nav(this.settingsPath); else this.moodPreview = null; }}>${t("Klaar")}</button>
     </div>`;
   }
   /** fixed room buttons (config.navStyle "buttons"): on a tablet or computer, rooms mode (not floors) */
