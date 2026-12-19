@@ -2,7 +2,11 @@
 // one-liners of the GlassHome Authentic Weather widget (the files next to this one, taken over unchanged), with an optional
 // family-friendly set. Only this bridge is HaCasa's own.
 import { weatherEntries, localize } from "./entries.ts";
-import { toFamilyFriendly } from "./entries-mild.ts";
+import { toFamilyFriendly, entryKey } from "./entries-mild.ts";
+import { NL } from "./nl.js";
+
+const withNl = (e, [h, t, s] = []) => ({ ...e, h: { ...e.h, ...(h && { nl: h }) }, t: { ...e.t, ...(t && { nl: t }) }, s: { ...e.s, ...(s && { nl: s }) } });
+const ALL = weatherEntries.map(e => { const x = NL[entryKey(e)]; return x ? { ...withNl(e, x), nlMild: x.slice(3) } : e; });
 
 let mild = null;
 /** text colour of the highlighted word, per entry colour key: the widget's hues (Tailwind), one or two shades stronger,
@@ -13,7 +17,7 @@ const COL = { sun: "oklch(87.9% 0.169 91.605)", cloud: "oklch(80.9% 0.105 251.81
 /** the entry for a condition, day or night and a temperature in °C: same pool and same stable pick as the widget (it only
  *  changes when the condition, the day phase or the temperature by about 5° changes) */
 function pickEntry(cond, night, tempC, family) {
-  const entries = family ? (mild ||= toFamilyFriendly(weatherEntries)) : weatherEntries, phase = night ? "night" : "day";
+  const entries = family ? (mild ||= toFamilyFriendly(ALL).map(e => withNl(e, e.nlMild))) : ALL, phase = night ? "night" : "day";
   const fits = e => e.c === cond && (!e.day_phase || e.day_phase === "any" || e.day_phase === phase);
   let pool = entries.filter(e => fits(e) && tempC >= e.min && tempC <= e.max);
   if (!pool.length) pool = entries.filter(fits);
@@ -23,7 +27,7 @@ function pickEntry(cond, night, tempC, family) {
   return pool[Math.abs(h) % pool.length];
 }
 
-/** { pre, word, post, sub, color } for the card; lang "de", "en", … (no translation yet → English) */
+/** { pre, word, post, sub, color } for the card; lang "de", "en", "nl", … (no translation yet → English) */
 export function authenticText(cond, night, tempC, family, lang) {
   const e = pickEntry(cond, night, tempC, family), title = localize(e.t, lang), [pre, post = ""] = title.split("{{h}}");
   return { pre, word: localize(e.h, lang), post, sub: localize(e.s, lang), color: COL[e.col] || COL.default };
