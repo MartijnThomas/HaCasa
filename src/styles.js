@@ -310,15 +310,26 @@ const nova = css`
   .wx .wbar div.tm{width:auto;padding:0 10px 0 14px;margin-left:6px;border-left:1px solid var(--line)}
   .wx .wbar div.tm b em{font-style:normal;color:var(--fg-3);font-weight:600}
   @media (max-width:1100px){ .wx .wbar{display:none} }
+  /* Nova on a tablet or computer (not the Classic theme): the calmer greeting of the 3.2 docs. A smaller, tighter title; the
+     line above it (date, inside) and the line under it in small tracked capitals; the weather beside it in the same type */
+  @media (min-width:901px){
+    :host(:not(.classic)) .title h1{font-size:clamp(44px,5.4vw,70px);letter-spacing:-.035em;line-height:1.04;margin:8px 0 6px -.03em}
+    :host(.rows2:not(.classic)) .title h1{font-size:clamp(40px, min(5.4vw, 11vh - 40px), 70px)}
+    :host(:not(.classic)) .title .temp{font-size:12px;font-weight:700;letter-spacing:.13em}
+    :host(:not(.classic)) .ticker{font-size:12px;font-weight:700;letter-spacing:.13em;margin-top:12px}
+    :host(:not(.classic)) .wx .t{font-size:60px;font-weight:600;letter-spacing:-.03em}
+    :host(:not(.classic)) .wx .t sup{font-size:24px}
+    :host(:not(.classic)) .wx .cnd{font-size:16px;color:var(--hc-ink)}
+    :host(:not(.classic)) .wx .hl{font-size:12px;font-weight:700;letter-spacing:.13em;color:var(--hc-ink)}
+  }
 
   /* ===== card strip ===== */
   /* room above and below the cards for their drop shadow (0 12px 32px, plus the 3px hover lift) and 32px left of the first one: a scroll container clips both axes.
      The extra padding is taken off "bottom" and "left", so the cards stay where they were; the strip itself lets clicks through, only the cards catch them */
   .strip{position:absolute;left:calc(var(--pad) - 32px);right:0;bottom:calc(85px - 42px - 64px);display:flex;gap:var(--card-gap);overflow-x:auto;scroll-snap-type:none;scrollbar-width:none;padding:26px 0 112px 32px;scroll-padding-left:32px;pointer-events:none}
   .strip>*{pointer-events:auto}
-  /* touch screens: iOS Safari does not pan a scroller that has pointer-events:none, even where its cards catch the
-     touch (the row stood still on iPad). There the strip takes touches itself; a tap on its empty padding is handed on
-     to whatever lies below it (_stripTap in panel.js) */
+  /* touch screens: Safari on the iPad doesn't scroll a row that has pointer-events:none, not even with the finger on a card. There
+     the strip takes the touches itself, and a tap on its empty room goes to what lies below it (_stripTap in panel.js) */
   @media (any-pointer:coarse){ .strip{pointer-events:auto} }
   @media (pointer:coarse){ .strip{scroll-snap-type:x proximity} }
   .strip::-webkit-scrollbar{display:none}

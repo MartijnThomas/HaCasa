@@ -26,8 +26,8 @@ export function diffList(a, b, path = [], out = []) {
 /* ---------- labels: the settings' own words where there is one, else the key in words ("lowBattery" → "low battery") ---------- */
 const LABELS = () => ({
   theme: t("Thema"), themeCss: t("Eigen thema"), themeKeep: t("Bewaard thema"), themeMode: t("Kleurmodus"), language: t("Taal"), font: t("Lettertype"), title: t("Titel"), rooms: t("Kamers"),
-  pages: t("Pagina's"), cards: t("Kaarten"), home: t("Startpagina"), topbar: t("Bovenbalk"), wxStyle: t("Weerstijl"), wxSky: t("Weerlucht"), wxSet: t("Weerpictogrammen"), timeFormat: t("Tijdnotatie"),
-  modes: t("Modi"), photos: t("Foto's"), music: t("Muziek"), media: t("Media"), jellyfin: t("Jellyfin-account"), planes: t("Vliegtuigen"), perfMode: t("Prestatiemodus"), dyn: t("Dynamisch"),
+  pages: t("Pagina's"), cards: t("Kaarten"), home: t("Startpagina"), topbar: t("Bovenbalk"), wxStyle: t("Weerstijl"), wxBack: t("Weerachtergrond"), wxSky: t("Weerlucht"), wxIcon: t("Weericonen"), wxSet: t("Weerpictogrammen"), timeFormat: t("Tijdnotatie"),
+  modes: t("Modi"), photos: t("Foto's"), music: t("Muziek"), media: t("Media"), jellyfin: t("Jellyfin-account"), planes: t("Vliegtuigen"), perfMode: t("Prestatiemodus"), looks: t("Uiterlijk per apparaat"), tablet: t("Tablets"), computer: t("Computers"), dyn: t("Dynamisch"),
   fest: t("Feestdagen en seizoenen"), groups: t("Groepen"), graphs: t("Grafieken"), attention: t("Aandacht"), roomImage: t("Standaardachtergrond"), pageBg: t("Standaardachtergrond"), homeImage: t("Foto startpagina"), homeMood: t("Startfoto volgt weer en tijd"), bgWeather: t("Weer over de foto"), bgTint: t("Kleur van het dagdeel"), moodKept: t("Bewaarde startfoto's"), imageNight: t("Nachtfoto"), nightBy: t("Wisselen bij"), times: t("Per tijdstip"), bgMode: t("Soort achtergrond"), bgBlur: t("Foto vervagen"), noMotion: t("Beweging"),
   devices: t("Apparaten"), pills: t("Statuspillen"), more: t("Meer-menu"), pageModes: t("Extra pagina's"), libBg: t("Achtergrond van mediatheek, muziek en foto's"), navMode: t("Navigatie"), phoneNav: t("Telefoon"),
   image: t("Achtergrond"), greeting: t("Begroeting"), lowBattery: t("Batterij bijna leeg"), weather: t("Weer"), situations: t("Situaties"), reflect: t("Reflectie"), cardRows: t("Kaartrijen"), sideMargin: t("Zijmarges"),
@@ -43,7 +43,7 @@ const pageLabel = (p, k) => k === "home" ? t("Startpagina") : (PAGES[k] && t(PAG
 const entName = (p, id) => p.hass?.states?.[id]?.attributes?.friendly_name || id;
 
 /** where a setting lives in Settings: its section (tab), the group in it (to open and flash) and, for a page, the page */
-const LOOK = { wxSet: "Weerkaart", theme: "Uiterlijk", themeCss: "Uiterlijk", themeKeep: "Uiterlijk", themeMode: "Uiterlijk", font: "Uiterlijk", reflect: "Uiterlijk", perfMode: "Uiterlijk", noMotion: "Uiterlijk", pageWeather: "Uiterlijk", cardRows: "Uiterlijk", sideMargin: "Uiterlijk", title: "Uiterlijk",
+const LOOK = { wxSet: "Weerkaart", theme: "Uiterlijk", themeCss: "Uiterlijk", themeKeep: "Uiterlijk", themeMode: "Uiterlijk", font: "Uiterlijk", reflect: "Uiterlijk", perfMode: "Uiterlijk", noMotion: "Uiterlijk", looks: "Uiterlijk", pageWeather: "Uiterlijk", cardRows: "Uiterlijk", sideMargin: "Uiterlijk", title: "Uiterlijk",
   language: "Taal en tijd", timeFormat: "Taal en tijd", topbar: "Bovenbalk", navMode: "Bovenbalk", navExpand: "Bovenbalk", maxRooms: "Bovenbalk", rooms: "Bovenbalk",
   phoneNav: "Op telefoon", bottomTabs: "Op telefoon" };
 const SAVER = { after: "Wanneer", where: "Wanneer", busy: "Wanneer", modes: "Wat er te zien is", how: "Wat er te zien is", mode: "Wat er te zien is", every: "Wat er te zien is", shuffle: "Wat er te zien is", schedule: "Wat er te zien is", overlay: "Over elke modus", wake: "Wakker worden", night: "Nacht" };
@@ -74,7 +74,7 @@ function whereOf(path) {
   if (a === "music") return { tab: "conn", grp: "Muziek" };
   if (a === "photos") return { tab: "conn", grp: "Foto's" };
   if (a === "cards") return { tab: "cards", grp: "Gewijzigde kaarten" };
-  if (a === "wxStyle" || a === "wxSky") return { tab: "cards", grp: "Kaarten van het paneel" };
+  if (a === "wxStyle" || a === "wxBack" || a === "wxSky" || a === "wxIcon") return { tab: "cards", grp: "Kaarten van het paneel" };
   if (a === "templates") return { tab: "cards", grp: "Templatekaarten" };
   if (a === "groups" || a === "graphs") return { tab: "cards" };
   return { tab: "look" };
@@ -160,7 +160,7 @@ function onSaved(k, saved) {
 }
 /** the settings step aside for a moment (the photo preview on the home page): the draft and the place in the settings, to come back to */
 export const parkDraft = (p, userOf) => ({ at: Date.now(), user: userOf(p.draft), base: userOf(p.baseConfig), view: viewing(), sundo: p.sundo,
-  at_: { stab: p.stab, sopen: p.sopen, sgrpOpen: p.sgrpOpen, sq: p.sq, pvPage: p.pvPage }, top: scroller(p)?.scrollTop || 0 });
+  at_: { stab: p.stab, sopen: p.sopen, sgrpOpen: p.sgrpOpen, sq: p.sq, pvPage: p.pvPage, _lookFor: p._lookFor, pvDev: p.pvDev }, top: scroller(p)?.scrollTop || 0 });
 const scroller = p => p.shadowRoot?.querySelector(".settings.side .scols") || p.shadowRoot?.querySelector(".settings .scontent");
 /** and back: the same place, and the draft on top of what is saved by now (configOf: user settings → whole config) */
 export function unparkDraft(p, k, configOf) {
