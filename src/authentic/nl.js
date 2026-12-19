@@ -131,7 +131,7 @@ export const NL = {
   "lightning-rainy|It's {{h}} stormy.|Nature is pissed.":
     ["teringstorm.", "Wat een {{h}}", "De natuur is pislink.", "chaos", "Wat een {{h}} buiten.", "De natuur is echt boos."],
   "lightning-rainy|Thunder, lightning, the whole {{h}}|Nature is absolutely showing off.":
-    ["circus.", "Donder, bliksem, het hele {{h}}", "De natuur is zich flink aan het uitsloven."],
+    ["circus.", "Donder, bliksem, het hele {{h}}", "Het dondert en het bliksemt en het regent meters bier… aldus Guus Meeuwis."],
   "lightning-rainy|Going outside? You're {{h}}|Come back when it's over.":
     ["de lul.", "Naar buiten? Dan ben je {{h}}", "Wacht maar tot het voorbij is.", "drijfnat.", "Naar buiten? Dan word je {{h}}"],
   "snowy|It's {{h}} freezing.|Only polar bears thrive.":
