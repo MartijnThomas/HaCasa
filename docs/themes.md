@@ -64,7 +64,7 @@ The comment at the top names the theme. `base` is the look underneath: `nova`, `
 | `--hc-surface` | the card and pill glass (Nova) |
 | `--hc-ink-rgb`, `--hc-ink-inverse-rgb` | the text colour as `r,g,b`, and the colour of text on it; set them on a part to give it its own ink, and every text, line and fill inside follows |
 | `--hc-radius`, `--hc-radius-sm` | corners (Nova) |
-| `--hc-card-radius`, `--hc-pill-radius`, `--hc-bar-radius`, `--hc-popup-radius`, `--hc-button-radius` | corners per part (Nova and Classic) |
+| `--hc-card-radius`, `--hc-pill-radius`, `--hc-bar-radius`, `--hc-popup-radius`, `--hc-button-radius` | corners per part (Nova and Classic); the tiles of a group card take the button radius up to 18px |
 | `--hc-card-border-width`, `--hc-card-border-color` | the border of cards; `--hc-pill-border-width` and `--hc-pill-border-color` for pills and the top bar |
 | `--hc-card-scale` | the size of the cards, `.8` to `1.2`, with one row of cards on a tablet or computer |
 | `--hc-title-k`, `--hc-value-k`, `--hc-small-k` | the size of the title, the value and the small text on cards (`1` is normal) |

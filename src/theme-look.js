@@ -23,7 +23,7 @@ const BAR = ".nav .pill:not(.armed,.triggered,.floors),.nav .links:not(.floors,.
 const FLOORS = ".links.floors";   // its glass sits on ::before, so the dropdown can blur by itself
 const POP = ".popup,.pmenu,.tdrop,.toast,.links .dd,.menu .dd";
 const PANES = ".settings .tabs,.settings .scontent";
-const BTN = [".card .ctl button", ".card .lbl.steps button", ".card .lbl.chips button", ".card .seg", ".card .seg button", ".card .socks button", ".card.scenes .s button", ".card .gtiles button",
+const BTN = [".card .ctl button", ".card .lbl.steps button", ".card .lbl.chips button", ".card .seg", ".card .seg button", ".card .socks button", ".card.scenes .s button",
   ".climate-mode-row>button", ".action-tile", ".popup .modes button", ".popup .therm button", ".popup .tadd button", ".popup .trow .tb button", ".popup .cnav button", ".popup .seg button",
   ".popup .chips button", ".popup .form .f button", ".popup .form .addline", ".popup .ltrow button", ".popup .lfxrow button", ".popup .htile .hl button", ".popup .pages>a"].join(",");
 
@@ -53,7 +53,10 @@ export function lookCss(tok) {
   /* corners */
   if (has("--hc-card-radius")) rule(`.card,.card .hglow,${BLOCKS}`, `border-radius:${v("--hc-card-radius")}`);
   if (has("--hc-popup-radius")) { out.push(`:host{--popr:${v("--hc-popup-radius")}}`); rule(POP, `border-radius:${v("--hc-popup-radius")}`); rule(".links .dd a", `border-radius:max(0px,calc(${v("--hc-popup-radius")} - 6px))`); }
-  if (has("--hc-button-radius")) rule(BTN, `border-radius:${v("--hc-button-radius")}`);
+  if (has("--hc-button-radius")) {
+    rule(BTN, `border-radius:${v("--hc-button-radius")}`);
+    rule(".card .gtiles button", `border-radius:min(${v("--hc-button-radius")},18px)`);   // the tiles of a group card are blocks, not bars: fully round ones turn into ovals that don't fit the card's corners
+  }
   if (has("--hc-pill-radius")) rule(PILL, `border-radius:${v("--hc-pill-radius")}`);
 
   /* borders: a width without a colour takes the line colour, also in Classic, whose cards have a transparent one */

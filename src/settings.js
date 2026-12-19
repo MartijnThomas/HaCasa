@@ -165,6 +165,7 @@ const FORK_DIFF = [
   ["Kaarten schuiven", "origineel: het wiel en slepen bewegen de rij elk op hun eigen manier", "deze fork: wiel, zijwaarts scrollen en slepen zijn één vloeiende beweging, die op een hele kaart stopt"],
   ["Kaarten vegen op de iPad", "origineel: de rij laat zich daar niet met een vinger verschuiven", "deze fork: vegen werkt", 331],
   ["Spiegeling in Safari en op de iPad", "origineel: de spiegeling is er, maar kaarten kunnen bij het schuiven verdwijnen", "deze fork: geen spiegeling, alle kaarten blijven staan", 330],
+  ["Hoeken van de tegels op een groepskaart", "origineel: een thema met ronde knoppen maakt er ovalen van", "deze fork: hooguit licht afgerond, zodat ze bij de kaart passen"],
 ];
 let forkSet = null, forkPr = null, forkLang = null;
 const prTag = pr => html`<a class="fk pr" href=${`https://github.com/damianeickhoff/HaCasa/pull/${pr}`} target="_blank" rel="noopener" title=${t("als pull request voorgesteld aan de originele HaCasa, nog niet overgenomen")} @click=${e => e.stopPropagation()}>PR #${pr}</a>`;
