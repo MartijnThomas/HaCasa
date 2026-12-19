@@ -92,10 +92,11 @@ const nova = css`
   :host :where(${unsafeCSS(SURFACES)}){${unsafeCSS(INK)} ${unsafeCSS(ALIASES)}}
 
   /* photo with a slow drift; the dark wash sits only where the text is (radial, bottom-left) plus a light top/bottom gradient */
-  .bg{position:absolute;inset:0;z-index:0;background:var(--bg) var(--bgpos,center center) / cover no-repeat;filter:var(--bgf,none);animation:fadeIn .5s ease-out both,kb 40s ease-in-out infinite alternate;transform-origin:60% 40%;pointer-events:none}
+  .bg{position:absolute;inset:0;z-index:0;background:var(--bg) var(--bgpos,center center) / cover no-repeat;filter:var(--bgf,none);animation:fadeIn var(--bgin,.5s) var(--bgease,ease-out) both,kb 40s ease-in-out var(--kbd,0s) infinite alternate;transform-origin:60% 40%;pointer-events:none}
   .bg::after{content:"";position:absolute;inset:0;background:var(--hc-wash)}
   .bg.land{overflow:hidden;animation:fadeIn .5s ease-out both}   /* a live landscape moves by itself: no slow zoom */
   .bg.out{animation:none!important;z-index:0}   /* the frozen copy of the last background, under the new one while it fades in (panel.js render); important: .plain/.grad set their own fade later */
+  .bg.out.mv{animation:kb 40s ease-in-out var(--kbd,0s) infinite alternate!important}   /* fork: the start page's series: the old photo zooms on in step with the new one */
   .bg.plain{background:radial-gradient(120% 90% at 15% 0%,#3d454d 0%,#2a2f35 55%,#1d2125 100%);animation:fadeIn .5s ease-out both}
   .bg.grad{background:linear-gradient(160deg,hsl(var(--hue,210) 26% 36%),hsl(calc(var(--hue,210) + 40) 22% 13%));animation:fadeIn .5s ease-out both}
   .bg.plain::after,.bg.grad::after{display:none}

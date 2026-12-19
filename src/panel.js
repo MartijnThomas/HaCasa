@@ -669,7 +669,10 @@ class HacasaNova extends LitElement {
       // waited for that background forever
       c.set(url, false); const im = new Image(), keep = this._bgImgs || (this._bgImgs = new Set());
       const done = () => { if (!keep.delete(im)) return; c.set(url, true); this.requestUpdate(); };
-      keep.add(im); im.onload = im.onerror = () => (im.decode ? im.decode() : Promise.resolve()).then(done, done);
+      keep.add(im); im.onload = () => (im.decode ? im.decode() : Promise.resolve()).then(done, done);
+      // fork: a photo that isn't there never counts as ready. It took the old one's place for a moment, and the next name that
+      // does exist then faded in over the bare page
+      im.onerror = () => { keep.delete(im); c.delete(url); this._bgCache?.set(url, false); this.requestUpdate(); };
       im.src = url;
     }
     return false;
@@ -1113,16 +1116,23 @@ class HacasaNova extends LitElement {
     const ready = !pending && (!bg || !this.bgOk(bg) || this.bgReady(bg));
     // which background this is: a photo, the colour of a room without one (by its name) or a page's own backdrop
     const bgKey = !bg && isPage ? "plain:" + (PAGE_BG.includes(this.page) ? this.page : "") : this.bgOk(bg) ? bg : "grad:" + (room?.slug || "home");
+    // fork: the start page's series going to its next photo (another time of day or weather) takes its time, and both photos
+    // keep zooming in step, so the same house doesn't show twice a little apart. Not while picking one in the preview
+    const series = !isPage && !room && this.bgOk(bg) && this.moodImages().some(u => bg.startsWith(u.replace(/\.jpg$/, "."))), slow = series && !!this._bgSeries && !this.moodPreview && !this.settings;
     if (bgKey !== this._bgKey) {
       // another background: what is on screen now is frozen as it looks this moment (zoom, opacity, dim and blur, live
       // layer) and stays under the new one until that has faded in. Re-rendering the old one as a fresh element made it
       // snap back (zoom, look) or vanish (plain pages), and a background still loading left the bare page for a moment
       const cur = [...this.renderRoot.children].find(e => e.classList?.contains("bg") && !e.classList.contains("out"));
-      if (cur) { const cs = getComputedStyle(cur), c = cur.cloneNode(true); c.classList.add("out"); c.querySelectorAll("video,iframe,canvas").forEach(x => x.remove()); c.style.transform = cs.transform; c.style.opacity = cs.opacity; this._bgOuts = [...(this._bgOuts || []).slice(-1), c]; }
+      if (cur) { const cs = getComputedStyle(cur), c = cur.cloneNode(true); c.classList.add("out"); c.querySelectorAll("video,iframe,canvas").forEach(x => x.remove()); c.style.opacity = cs.opacity;
+        const kb = cur.getAnimations?.().find(a => a.animationName === "kb"); this._kbAt = kb ? performance.now() - (Number(kb.currentTime) || 0) : null;
+        if (slow && kb) { c.classList.add("mv"); c.style.setProperty("--kbd", `${Math.round(this._kbAt - performance.now())}ms`); } else c.style.transform = cs.transform;
+        const outs = [...(this._bgOuts || []), c]; this._bgOuts = outs.slice(Math.max(0, outs.length - 4, outs.reduce((n, x, i) => Number(x.style.opacity) > .99 ? i : n, 0))); }   // fork: down to the last one that covers the page, so a change halfway a slow fade doesn't show what is behind
       clearTimeout(this._bgT); this._bgT = null;
+      if (ready) { this._bgSlow = slow; this._bgIn = slow ? `;--bgin:4s;--bgease:ease-in-out${this._kbAt != null ? `;--kbd:${Math.round(this._kbAt - performance.now())}ms` : ""}` : ""; this._bgSeries = series; }
       if (ready) this._bgKey = bgKey; else this._bgKey = null;   // still loading: the frozen one holds, the next render switches
     }
-    if (ready && this._bgOuts?.length && !this._bgT) this._bgT = setTimeout(() => { this._bgOuts = null; this._bgT = null; this.requestUpdate(); }, 700);
+    if (ready && this._bgOuts?.length && !this._bgT) this._bgT = setTimeout(() => { this._bgOuts = null; this._bgT = null; this.requestUpdate(); }, this._bgSlow ? 4300 : 700);
     // opening: nothing but the backdrop until the first background is there (at most 1.5 s), then the page and the
     // background come in together. Before, the text sat on the bare page colour until the photo faded in under it
     if (!this._booted) {
@@ -1141,7 +1151,7 @@ class HacasaNova extends LitElement {
     const phone = vpPhone(), pk = room ? room.id : "home", look = this.bgOk(bg) && !libOwn ? this.bgLook(pk) : "", wash = isPage && (!asHome || libOwn) ? "" : this.bgWash(pk);
     return html`${wxDefs}
       ${this._bgOuts || nothing}
-      ${!ready ? nothing : keyed(bgKey, isPage && !bg ? html`<div class=${PAGE_BG.includes(this.page) ? `bg plain pk pk-${this.page}` : "bg plain"}></div>` : html`<div class=${classMap({ bg: true, abs: !!this._bgTone, land: isLand(raw), grad: !this.bgOk(bg), ow: !!wash, [lib?.bgClass || "x"]: !!lib?.bgClass && !asHome })} style=${this.bgStyle(bg, room?.slug) + look + wash}>${(!isPage || asHome) && this.bgOk(bg) ? html`${abstractLayer(this, raw, libOwn ? {} : lookOf(this, room ? room.id : "home"))}${isPage ? nothing : liveLayer(this, room, bg, { noLit: !room && this.moodImages().some(u => bg.startsWith(u.replace(/\.jpg$/, "."))) })}` : nothing}${look.includes("--bgs") ? html`<i class="bgsoft"></i>` : nothing}</div>`)}
+      ${!ready ? nothing : keyed(bgKey, isPage && !bg ? html`<div class=${PAGE_BG.includes(this.page) ? `bg plain pk pk-${this.page}` : "bg plain"}></div>` : html`<div class=${classMap({ bg: true, abs: !!this._bgTone, land: isLand(raw), grad: !this.bgOk(bg), ow: !!wash, [lib?.bgClass || "x"]: !!lib?.bgClass && !asHome })} style=${this.bgStyle(bg, room?.slug) + look + wash + (this._bgIn || "")}>${(!isPage || asHome) && this.bgOk(bg) ? html`${abstractLayer(this, raw, libOwn ? {} : lookOf(this, room ? room.id : "home"))}${isPage ? nothing : liveLayer(this, room, bg, { noLit: !room && this.moodImages().some(u => bg.startsWith(u.replace(/\.jpg$/, "."))) })}` : nothing}${look.includes("--bgs") ? html`<i class="bgsoft"></i>` : nothing}</div>`)}
       ${isPage || !ready || isLand(raw) ? nothing : weatherLayer(this, room, look + wash)}
       ${!isPage && ready && !this.idle && !this.edit && isLand(raw) && this.bgOk(bg) ? planesLayer(this, "page") : nothing}
       ${ready && !lib && !this.idle && !isLand(raw) ? festLayer(this, isPage || lookOf(this, pk)?.bgMove !== "off") : nothing}${ready && !lib && !this.idle ? festTop(this) : nothing}
