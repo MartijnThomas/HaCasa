@@ -6,38 +6,12 @@
 // HA's own Music Assistant panel, so no token and always over https), lines the frames up with the server clock and runs
 // an FFT on the frame that is sounding now (once per frame, whatever shows it).
 // One connection per player, shared by everything that shows it; none while nothing shows it, the page is hidden or
-// motion is off. Needs an admin (ingress sessions are admin only) and the plugin turned on; otherwise nothing is drawn
+// motion is off. Needs the plugin turned on, not an administrator (ma-ingress.js); otherwise nothing is drawn
 // and the card keeps its icon (an element gets the attribute "live" once frames arrive).
 
-// the Music Assistant app in any of its channels: stable, beta, nightly or the dev server (…_music_assistant_beta etc.)
-const SLUG_RE = /(^|_)music_assistant(_(beta|nightly|dev))?$/;
-const RATE = 44100, N = 1024;
+import { ingressBase, ingressLost } from "./integrations/ma-ingress.js";
 
-/* ---------- ingress: one session for the page, kept alive like HA's ingress panel does ---------- */
-let ingress = null;   // Promise<{ base, hass }>
-export async function ingressBase(hass) {
-  if (!ingress) ingress = (async () => {
-    const list = await hass.callWS({ type: "supervisor/api", endpoint: "/addons", method: "get" });
-    const addon = (list.addons || []).find(a => SLUG_RE.test(a.slug) && a.state === "started");
-    if (!addon) throw new Error("no Music Assistant add-on");
-    const info = await hass.callWS({ type: "supervisor/api", endpoint: `/addons/${addon.slug}/info`, method: "get" });
-    if (!info.ingress_url) throw new Error("no ingress");
-    await newSession(hass);
-    return info.ingress_url;
-  })().catch(e => { ingress = null; throw e; });
-  return ingress;
-}
-let session = null, keep = null;
-async function newSession(hass) {
-  const r = await hass.callWS({ type: "supervisor/api", endpoint: "/ingress/session", method: "post" });
-  session = r.session;
-  document.cookie = `ingress_session=${session};path=/api/hassio_ingress/;SameSite=Strict${location.protocol === "https:" ? ";Secure" : ""}`;
-  clearInterval(keep);
-  keep = setInterval(async () => {   // HA lets an ingress session lapse after a few minutes without this
-    try { await hass.callWS({ type: "supervisor/api", endpoint: "/ingress/validate_session", method: "post", data: { session } }); }
-    catch { try { await newSession(hass); } catch { /* next connect tries again */ } }
-  }, 60000);
-}
+const RATE = 44100, N = 1024;
 
 /* ---------- FFT: radix-2 with a Hann window, once per frame; bands are log-spaced and read in dB ---------- */
 const HANN = Float32Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)));
@@ -111,7 +85,7 @@ class Feed {
     ws.onclose = () => { clearInterval(this.ping); this.ws = null; this.frames = []; if (this.views.size) this.later(hass, true); };
   }
   later(hass, dropped) {   // back off: 2 s, 4 s … 60 s; a dropped socket may mean the ingress session lapsed
-    if (dropped) ingress = null;
+    if (dropped) ingressLost();
     clearTimeout(this.timer); this.timer = setTimeout(() => { this.timer = null; if (this.views.size) this.open(hass); }, Math.min(60000, 2000 * 2 ** this.retry++));
   }
   /** the frame sounding now and the last beat heard, on the server's clock; every view of the player reads the same */

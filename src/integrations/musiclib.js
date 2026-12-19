@@ -16,34 +16,7 @@ import { t, locale } from "../i18n.js";
 import { pressDir, ico } from "../cards.js";
 import { muPage, mvStyles, featured } from "./mupage.js";
 import { soft } from "./stage.js";
-
-/* Music Assistant's app (add-on) in any of its channels: stable, beta, nightly or the dev server (…_music_assistant_beta etc.).
-   Its ingress gives the image proxy under Home Assistant's own address: one ingress session for the page, kept alive like
-   HA's ingress panel does (sessions are admins only) */
-const SLUG_RE = /(^|_)music_assistant(_(beta|nightly|dev))?$/;
-let ingressP = null, session = null, keep = null;
-async function ingressBase(hass) {
-  if (!ingressP) ingressP = (async () => {
-    const list = await hass.callWS({ type: "supervisor/api", endpoint: "/addons", method: "get" });
-    const addon = (list.addons || []).find(a => SLUG_RE.test(a.slug) && a.state === "started");
-    if (!addon) throw new Error("no Music Assistant add-on");
-    const info = await hass.callWS({ type: "supervisor/api", endpoint: `/addons/${addon.slug}/info`, method: "get" });
-    if (!info.ingress_url) throw new Error("no ingress");
-    await newSession(hass);
-    return info.ingress_url;
-  })().catch(e => { ingressP = null; throw e; });
-  return ingressP;
-}
-async function newSession(hass) {
-  const r = await hass.callWS({ type: "supervisor/api", endpoint: "/ingress/session", method: "post" });
-  session = r.session;
-  document.cookie = `ingress_session=${session};path=/api/hassio_ingress/;SameSite=Strict${location.protocol === "https:" ? ";Secure" : ""}`;
-  clearInterval(keep);
-  keep = setInterval(async () => {   // HA lets an ingress session lapse after a few minutes without this
-    try { await hass.callWS({ type: "supervisor/api", endpoint: "/ingress/validate_session", method: "post", data: { session } }); }
-    catch { try { await newSession(hass); } catch { /* the next picture tries again */ } }
-  }, 60000);
-}
+import { ingressBase, maOpen } from "./ma-ingress.js";
 
 export const MA = "music_assistant", GROUPING = 524288, PKEY = "hcn:muPlayer", TTL = 10 * 60000;
 const dead = s => !s || ["unavailable", "unknown"].includes(s.state);
@@ -245,11 +218,11 @@ export function muPlaylists(p, x) {
 /** a picture straight from where Music Assistant says it is: the provider (Apple Music, theaudiodb, fanart …) or Music
  *  Assistant's own image proxy. That one is http on the local network (http://<host>:8095/imageproxy/…), which an https
  *  Home Assistant may not load; when Music Assistant runs as an app in Home Assistant, the same proxy is reached through the
- *  app's ingress under Home Assistant's own address, like Music Assistant's panel in the sidebar does (an ingress session,
- *  admins only). Without it an http picture loads only when the panel is on http */
+ *  app's ingress under Home Assistant's own address, like Music Assistant's panel in the sidebar does (ma-ingress.js).
+ *  Without it an http picture loads only when the panel is on http */
 const ING = { base: "", tried: false };   // sizes Music Assistant's proxy takes: 0 (original), 80, 160, 256, 512, 1024
 function ingress(p) {
-  if (ING.tried || !p.hass.user?.is_admin) return;
+  if (ING.tried || !maOpen(p.hass)) return;
   ING.tried = true;
   ingressBase(p.hass).then(b => { ING.base = b || ""; QU.at = 0; LIB.clear(); SRCH.clear(); OPEN.clear(); p.requestUpdate(); }).catch(() => { setTimeout(() => { ING.tried = false; p.requestUpdate(); }, 30000); });   // try again later (the add-on restarting)
 }
@@ -577,11 +550,11 @@ export function queueActs(p, y, now) {
 export const modeBtn = (p, icon, tip, on, go) => html`<button class=${classMap({ mode: true, on })} title=${tip} @click=${ev => { ev.stopPropagation(); go(); }}><ha-icon icon=${icon}></ha-icon></button>`;
 
 /* MilkDrop behind the page (optional, the wave button on the now-playing panel, kept per browser): the same MilkDrop Lite
-   as the idle screen, fed by Music Assistant's MilkDrop Visualizer plugin through the add-on's ingress. Admins only, not
+   as the idle screen, fed by Music Assistant's MilkDrop Visualizer plugin through the add-on's ingress. Not
    in the performance mode or with motion off; it fades in once frames arrive, the blurred cover stays under it */
 const MKEY = "hcn:muMilk";
 const milkOn = () => { try { return localStorage.getItem(MKEY) === "1"; } catch { return false; } };
-const milkOk = p => !!p.hass.user?.is_admin && !p.config.noMotion && !p.config.perfMode;
+const milkOk = p => maOpen(p.hass) && !p.config.noMotion && !p.config.perfMode;
 /** the MilkDrop layer for the page (panel.js renderLib puts it under the title) */
 export function muMilk(p) {
   if (!milkOn() || !milkOk(p)) return nothing;

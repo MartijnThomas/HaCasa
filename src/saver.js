@@ -23,6 +23,7 @@ import { landScene, SCENES } from "./saver-land.js";
 import { planesIn } from "./planes.js";
 import { planesLayer } from "./planes-draw.js";
 import { landTry } from "./land-settings.js";
+import { maOpen } from "./integrations/ma-ingress.js";
 
 export const SAVER_MODES = ["summary", "clock", "weather", "landscape", "photos", "agenda", "music", "library"];
 export const MODE_INFO = () => ({
@@ -317,7 +318,7 @@ const RENDER = { summary, clock: clockMode, weather: weatherMode, landscape, pho
 /** fork: the Music Assistant player that plays now: with "With music: MilkDrop" on, its visuals take the saver's place */
 const playingMA = p => Object.values(p.hass.states).find(s => s.entity_id.startsWith("media_player.") && s.state === "playing" && s.attributes.app_id === "music_assistant" && s.attributes.active_queue) || null;
 function milkSaver(p) {
-  const s = p.config.idleMilk && p.hass.user?.is_admin && !p.preview && !p.config.noMotion && !p.config.perfMode ? playingMA(p) : null;
+  const s = p.config.idleMilk && maOpen(p.hass) && !p.preview && !p.config.noMotion && !p.config.perfMode ? playingMA(p) : null;
   if (!s) return null;
   const a = s.attributes;
   return html`<div class="saver sv-milk" @pointerdown=${() => p.wake()}>
