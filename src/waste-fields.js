@@ -6,44 +6,55 @@ import { findWaste, supportsWasteHelper, wasteAuto, wasteList } from "./waste.js
 import { binColor } from "./waste-art.js";
 import { CAN_STORE_WASTE, provisionWasteHelpers } from "./waste-helpers.js";
 
-const generating = new WeakSet();
+const generation = new WeakMap();
 
-export function wasteFields(p, value, put, isCurrent) {
+export function wasteFields(p, value, save, isCurrent) {
   const rows = value || [], auto = wasteAuto({ waste: rows });
   const found = auto ? findWaste(p.hass) : [];
   const sources = auto ? [...found, ...rows] : rows;
   const eligible = sources.filter(w => supportsWasteHelper(p.hass, w)
     && sources.filter(other => other.entity === w.entity).length === 1);
   const names = auto ? [...new Set(wasteList(p.hass, {}).map(w => w.label))] : [];
+  const activity = generation.get(p);
+  const put = rows => { generation.delete(p); save(rows); };
   const set = (rows, i, patch) => put(rows.map((x, j) => i === j ? { ...x, ...patch } : x));
   const label = w => w.label || p.hass.states[w.entity]?.attributes?.friendly_name || w.entity;
-  const admin = p.hass.user?.is_admin, busy = generating.has(p);
-  const missing = eligible.some(w => !w.statusHelper);
+  const admin = p.hass.user?.is_admin, busy = !!activity?.busy;
+  const missing = eligible.filter(w => !w.statusHelper);
   const generate = async () => {
-    if (!admin || generating.has(p) || !missing) return;
-    generating.add(p);
-    p.requestUpdate();
+    if (!admin || generation.get(p)?.busy || !missing.length) return;
+    const run = { busy: true };
+    const report = message => { run.message = message; p.requestUpdate(); };
+    generation.set(p, run);
+    report(t("Statushelpers ophalen bij Home Assistant…"));
     try {
-      const { links, failed } = await provisionWasteHelpers(p.hass, eligible, sources.map(w => w.statusHelper).filter(Boolean));
+      const { links, failed } = await provisionWasteHelpers(p.hass, missing, sources.map(w => w.statusHelper).filter(Boolean),
+        (stream, index) => report(stream
+          ? t("{stroom} verwerken ({n} van {totaal})…", { stroom: label(stream), n: index + 1, totaal: missing.length })
+          : t("Statushelpers koppelen…")));
       if (links.size && isCurrent()) {
-        put(sources.map(w => links.has(w.entity) ? { ...w, statusHelper: links.get(w.entity) } : w));
-        if (!failed.length) p.showToast(t("Statushelpers gekoppeld. Sla de instellingen op."), 4500, "ok");
+        save(sources.map(w => links.has(w.entity) ? { ...w, statusHelper: links.get(w.entity) } : w));
+        report(t("{n} statushelper(s) gekoppeld. Sla de instellingen op.", { n: links.size }));
       } else if (links.size) {
-        p.showToast(t("Statushelpers beschikbaar. Open Afval opnieuw om ze te koppelen."));
+        report(t("Statushelpers beschikbaar. Open Afval opnieuw om ze te koppelen."));
+        p.showToast(run.message);
+      } else {
+        report("");
       }
-      if (failed.length) p.showToast(t("Statushelper niet gekoppeld: {stromen}", {
+      if (failed.length) run.error = t("Statushelper niet gekoppeld: {stromen}", {
         stromen: eligible.filter(w => failed.includes(w.entity)).map(label).join(", "),
-      }));
+      });
     } catch (error) {
       console.warn("[hacasa-nova] waste status helpers", error);
-      p.showToast(t("Statushelpers konden niet worden gegenereerd."));
+      report("");
+      run.error = t("Statushelpers konden niet worden gegenereerd.");
     } finally {
-      generating.delete(p);
+      run.busy = false;
       p.requestUpdate();
     }
   };
 
-  return html`<fieldset class="wsel" ?disabled=${busy} aria-busy=${busy ? "true" : "false"}>
+  return html`<fieldset class="wsel" ?disabled=${busy}>
     ${auto ? html`<div class="wsauto"><ha-icon icon=${names.length ? "mdi:check-circle-outline" : "mdi:information-outline"}></ha-icon>
       <span>${names.length ? html`<b>${t("Automatisch gevonden")}</b><small>${names.join(", ")}</small>` : html`<b>${t("Geen afvalsensoren gevonden")}</b><small>${t("Voeg in Home Assistant een afvalintegratie toe, zoals Afvalbeheer of Waste Collection Schedule, of kies zelf de sensoren.")}</small>`}</span>
       ${found.length ? html`<button type="button" class="wsbtn" @click=${() => put(sources)}>${t("Zelf kiezen")}</button>` : nothing}</div>` : nothing}
@@ -60,7 +71,13 @@ export function wasteFields(p, value, put, isCurrent) {
     <div class="wsfoot">
       <button type="button" class="wsbtn" @click=${() => put([...sources, { entity: null, label: "" }])}>${t("+ afvalstroom")}</button>
       <button type="button" class="wsbtn" ?disabled=${!rows.length} @click=${() => put(undefined)}>${t("automatisch")}</button>
-      ${admin ? html`<button type="button" class="wsbtn" ?disabled=${!missing} @click=${generate}>${busy ? t("Statushelpers genereren…") : t("Genereer statushelpers")}</button>` : nothing}
+      ${admin ? html`<button type="button" class="wsbtn" ?disabled=${!missing.length} @click=${generate}>${busy ? t("Statushelpers genereren…") : t("Genereer statushelpers")}</button>` : nothing}
+    </div>
+
+    <div class="wsfeedback" role="status" aria-atomic="true">
+      ${busy ? html`<progress aria-hidden="true"></progress>` : nothing}
+      ${activity?.message ? html`<span>${activity.message}</span>` : nothing}
+      ${activity?.error ? html`<span>${activity.error}</span>` : nothing}
     </div>
 
     ${eligible.length ? html`<section class="wsstatus" aria-label=${t("Statushelpers")}>
@@ -78,6 +95,9 @@ export function wasteFields(p, value, put, isCurrent) {
 
 export const wasteFieldStyles = `
   .wsel{display:flex;flex-direction:column;gap:6px;min-width:0;width:100%;margin:0;padding:0;border:0;box-sizing:border-box}
+  .wsfeedback{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px}
+  .wsfeedback:empty{display:none}
+  .wsfeedback progress{width:3.5em}
   .settings .list>.wsel{padding:11px 16px;box-sizing:border-box}
   .wsauto{display:flex;align-items:center;gap:12px;min-width:0}
   .wsauto ha-icon{--mdc-icon-size:20px;opacity:.75;flex:none}
