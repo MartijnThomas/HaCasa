@@ -134,7 +134,10 @@ export async function syncWasteReminders(hass, home, previous) {
       const entry = registry.find(e => e.entity_id === stream.helper);
       const helper = helpers.find(h => h.id === entry?.unique_id);
       if (helper && helper.max < 255) {
-        await hass.callWS({ type: "input_text/update", input_text_id: helper.id, max: 255 });
+        // Home Assistant validates this as a full replacement, including the required name.
+        const fields = ["name", "min", "initial", "icon", "unit_of_measurement", "pattern", "mode"];
+        const current = Object.fromEntries(fields.filter(key => helper[key] != null).map(key => [key, helper[key]]));
+        await hass.callWS({ type: "input_text/update", input_text_id: helper.id, ...current, max: 255 });
       } else if (!helper && Number(hass.states[stream.helper]?.attributes?.max || 0) < 255) {
         throw new Error(t("Stel de maximale lengte van {helper} in op 255 tekens.", { helper: stream.helper }));
       }
