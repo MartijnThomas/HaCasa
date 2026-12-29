@@ -3,12 +3,13 @@ export const CAN_STORE_WASTE = 64;
 // Use the source ID so a renamed waste label or a different dashboard language can reuse the same helper.
 const helperName = entity => "HaCasa afval " + entity.slice("sensor.".length);
 
-export async function provisionWasteHelpers(hass, rows, reserved = []) {
+export async function provisionWasteHelpers(hass, rows, reserved = [], onProgress = () => {}) {
   const available = await hass.callWS({ type: "input_text/list" });
   const selected = new Set(reserved);
   const helpers = new Map(), failed = [];
-  for (const w of rows) {
+  for (const [index, w] of rows.entries()) {
     if (w.statusHelper) continue;
+    onProgress(w, index);
     try {
       const name = helperName(w.entity);
       const existing = available.find(item => item.name === name && item.max >= CAN_STORE_WASTE
@@ -23,6 +24,7 @@ export async function provisionWasteHelpers(hass, rows, reserved = []) {
   }
 
   if (!helpers.size) return { links: new Map(), failed };
+  onProgress(null);
   const registry = await hass.callWS({ type: "config/entity_registry/list" });
   const byId = new Map(registry.filter(e => e.platform === "input_text" && e.entity_id.startsWith("input_text.")
     && !e.disabled_by).map(e => [e.unique_id, e.entity_id]));
