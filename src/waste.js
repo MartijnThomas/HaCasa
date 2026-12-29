@@ -62,6 +62,11 @@ export function findWaste(hass) {
 /** are the sensors the found ones (true) or chosen by hand? */
 export const wasteAuto = home => !(home?.waste || []).some(w => w.entity);
 
+// A combined schedule is split into labels at runtime. A single helper cannot represent those separate streams.
+const combinedSchedule = (dates, label) => dates.length > 1 || (dates.length > 0 && !label);
+export const supportsWasteHelper = (hass, row) => !!row.entity
+  && !combinedSchedule(listed(hass.states[row.entity] || {}), row.label);
+
 /** the pickups for the card, soonest first: [{ label, state, date, days, entity }]. None of the chosen sensors left (another integration since): the found ones */
 export function wasteList(hass, home) {
   const auto = wasteAuto(home) || !home.waste.some(w => hass.states[w.entity]), pick = auto ? findWaste(hass) : home.waste, out = [];
@@ -70,7 +75,7 @@ export function wasteList(hass, home) {
     const statusHelper = w.statusHelper?.startsWith("input_text.")
       && pick.filter(x => x.statusHelper === w.statusHelper).length === 1 ? w.statusHelper : null;
     const many = listed(s);
-    if (many.length > 1 || (many.length && !w.label)) {   // one sensor with every type: its next date per type
+    if (combinedSchedule(many, w.label)) {   // one sensor with every type: its next date per type
       const seen = new Set(), seenPickup = new Set();
       for (const [date, types] of many.sort((a, b) => a[0].localeCompare(b[0]))) {
         const days = daysUntil(date);
