@@ -119,9 +119,6 @@ await step("Connections · one selected alarm and one read-only control", async 
     if (!await wait(() => p.draft && p.userConfig !== undefined && p.home.alarm)) return "settings not ready";
     const original = p.home.alarm;
     const id = "alarm_control_panel.second_test";
-    p.hass.states[id] = { ...original, entity_id: id,
-      attributes: { ...original.attributes, friendly_name: "Second alarm" } };
-    p.hass = { ...p.hass };
     p.draft = { ...p.draft, home: { ...p.draft.home, alarmPanel: original.entity_id, alarmReadOnly: false } };
     p.stab = "conn"; p.sgrpOpen = "conn|Alarm"; p.sopen = true; p.requestUpdate();
     const group = () => root.querySelector('.sgrp[data-g="Alarm"]');

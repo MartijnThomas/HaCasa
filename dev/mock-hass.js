@@ -167,6 +167,7 @@ export function makeHass(onChange) {
   add("sensor.home_jamie_direction_of_travel", null, "towards", { friendly_name: "Home Jamie direction of travel" });
   add("sensor.home_jamie_distance", null, "12.4", { friendly_name: "Home Jamie distance", unit_of_measurement: "km" });
   add("alarm_control_panel.alarmo", null, "disarmed", { friendly_name: "Alarmo", changed_by: "Alex", code_format: "number", code_arm_required: false }, { changed: ago(640) });
+  add("alarm_control_panel.second_test", null, "disarmed", { friendly_name: "Second alarm" });
   add("fan.ceiling_fan", "bedroom", "on", { friendly_name: "Ceiling fan", percentage: 40, preset_modes: ["low", "high", "auto"], oscillating: false });
   add("lock.front_door", "hallway", "locked", { friendly_name: "Front door lock", changed_by: "Sam" }, { changed: ago(130) });
   add("vacuum.robbie", "living_room", "docked", { friendly_name: "Robbie", battery_level: 86, fan_speed: "standard" });
