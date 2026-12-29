@@ -9,6 +9,7 @@ const key = () => USER_DATA_KEY + "_waste";
 const streamKey = w => key() + "_" + encodeURIComponent(w.stream);
 const statuses = ["pending", "out", "in"];
 const panels = new WeakMap();
+const statusOf = entry => Array.isArray(entry) ? entry[0] : entry;
 
 function cache(p) {
   if (!panels.has(p)) panels.set(p, { notes: new Map(), writes: new Map(), helpers: new Map() });
@@ -46,7 +47,7 @@ function helperValues(p, id) {
   try {
     const values = JSON.parse(state);
     return values && !Array.isArray(values) && typeof values === "object"
-      && Object.entries(values).every(([date, status]) => /^\d{4}-\d{2}-\d{2}$/.test(date) && statuses.includes(status))
+      && Object.entries(values).every(([date, status]) => /^\d{4}-\d{2}-\d{2}$/.test(date) && statuses.includes(statusOf(status)))
       ? values : null;
   } catch {
     return null;
@@ -64,7 +65,7 @@ function streamNotes(p, w) {
 
 export function wasteStatus(p, w) {
   if (!w?.date) return "pending";
-  if (w.statusHelper) return helperValues(p, w.statusHelper)?.[w.date] || "pending";
+  if (w.statusHelper) return statusOf(helperValues(p, w.statusHelper)?.[w.date]) || "pending";
   const note = streamNotes(p, w)[w.date];
   if (statuses.includes(note?.status)) return note.status;
   const { user, system } = storeEntry(p, key());
@@ -109,14 +110,20 @@ export async function setWasteStatus(p, w, status) {
       const previous = p.hass.states[id]?.state;
       const dates = helperValues(p, id);
       if (dates === null) throw new Error("Waste status helper is unavailable or has an invalid value");
-      const values = { ...currentDates(dates), [w.date]: status };
+      const values = { ...currentDates(dates), [w.date]: [status, Math.floor(Date.now() / 1000), p.hass.user?.id || null, "user"] };
+      const max = Number(p.hass.states[id]?.attributes?.max || 255);
+      // Older helpers can still be used. Keep the latest actor first when a legacy length limit is reached.
+      if (JSON.stringify(values).length > max) for (const date of Object.keys(values)) {
+        if (date !== w.date) values[date] = statusOf(values[date]);
+      }
+      if (JSON.stringify(values).length > max) values[w.date] = status;
       await p.hass.callService("input_text", "set_value", { entity_id: id, value: JSON.stringify(values) });
       helpers.set(id, { previous, values, until: Date.now() + 5000 });
     } else {
       const scope = isAdmin() && profilesOn() ? "system" : "user";
       const entry = storeEntry(p, id);
       const stored = await p.hass.callWS({ type: "frontend/get_" + scope + "_data", key: id });
-      const value = { ...currentDates(stored?.value), [w.date]: { status, at: Date.now() } };
+      const value = { ...currentDates(stored?.value), [w.date]: { status, at: Date.now(), user: p.hass.user?.id || null } };
       await p.hass.callWS({ type: "frontend/set_" + scope + "_data", key: id, value });
       entry.version = (entry.version || 0) + 1;
       entry[scope] = value;
