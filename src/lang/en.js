@@ -2180,6 +2180,7 @@ export default {
   "Alarmbediening": "Alarm controls",
   "Alleen status tonen in HaCasa": "Show status only in HaCasa",
   "Alleen status": "Status only",
+  "Grotere camerabeelden": "Larger camera previews",
   "de stand van het alarm; tik voor details": "the alarm status; tap for details",
   "Testmelding versturen…": "Sending test notification…",
   "Test · {titel}": "Test · {titel}",

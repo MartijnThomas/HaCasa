@@ -4,7 +4,7 @@ import { t, tn, locale, timeOpts } from "./i18n.js";
 import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { alarmStatusOnly } from "./alarm.js";
-import { domain, num, isOn, unavailable, isDown, relTime } from "./util.js";
+import { domain, num, isOn, unavailable, isDown, relTime, vpSmall } from "./util.js";
 
 import { pressDir, label, cardCfg, camStream, ico, anyIco, energyOf } from "./cards.js";
 import { spark } from "./extras3.js";
@@ -402,18 +402,27 @@ function security(p) {
   const rowLock = ({ e, r }) => { const locked = e.state?.state === "locked"; return srow({ icon: locked ? "mdi:lock" : "mdi:lock-open-variant", svg: locked ? "lock" : "lock_open", name: label(p, e), sub: `${r.name} · ${since(e)}`, pill: pick ? eyeTxt(e.id) : unavailable(e.state) ? t("Onbereikbaar") : locked ? t("Op slot") : t("Open"), on: pick ? !hide.has(e.id) : !locked, dim: unavailable(e.state) || off(e.id), tap: tap(e.id, () => p.openPopup({ type: "lock", e, room: r })) }); };
   const rowMotion = ({ e, r }) => srow({ icon: "mdi:motion-sensor", svg: "motion", name: label(p, e), sub: `${r.name} · ${isOn(e.state) ? t("beweging nu") : t("laatst {t}", { t: since(e) })}`, tr: pick ? nothing : hitBar(e), pill: pick ? eyeTxt(e.id) : isOn(e.state) ? t("Nu") : t("Rustig"), on: pick ? !hide.has(e.id) : isOn(e.state), dim: unavailable(e.state) || off(e.id), tap: tap(e.id, sensorPop(e, r, "motion")) });
 
+  const largeCameras = !!p.config.security?.largeCameras && cams.length > 0;
+  const cameraSection = cams.length ? html`<section class="sec"><h3>${t("Camera's")}<b>${tn(cams.length, "{n} camera", "{n} camera's")}</b></h3>
+    <div class=${classMap({ cgrid: true, seccams: true, "seccams-large": largeCameras,
+      "seccams-one": largeCameras && vpSmall() })}>${cams.map(camCard)}</div></section>` : nothing;
+  const tiles = kpis.length ? html`<div class="kpis">${kpis}</div>` : nothing;
+
   const nothingHere = !alarm && !cams.length && !openings.length && !locks.length && !motion.length;
   const sub = [alarm ? `${t("Alarm")} ${alarmTxt.toLowerCase()}` : null, open.length ? tn(open.length, "{n} deur of raam open", "{n} deuren of ramen open") : openings.length ? t("alles dicht") : null, unlocked.length ? tn(unlocked.length, "{n} slot open", "{n} sloten open") : null, cams.length ? tn(cams.length, "{n} camera", "{n} camera's") : null].filter(Boolean).join(" · ");
   return {
     sub: nothingHere ? t("Geen alarm, camera's of sensoren gevonden") : [sub, hide.size && !pick ? t("{n} verborgen", { n: hide.size }) : ""].filter(Boolean).join(" · "),
-    tools: html`<div class="seg pseg"><button class=${pick ? "on" : ""} @click=${() => { p.pageFilter = { ...(p.pageFilter || {}), secPick: !pick }; }}>${pick ? t("Klaar") : t("Kiezen")}</button></div>`,
+    tools: html`<div class="seg pseg security-pick-toggle">
+      <button class=${pick ? "on" : ""} @click=${() => { p.pageFilter = { ...(p.pageFilter || {}), secPick: !pick }; }}>${pick ? t("Klaar") : t("Kiezen")}</button>
+      ${pick && cams.length ? html`<button type="button" class=${largeCameras ? "on" : ""} aria-pressed=${largeCameras ? "true" : "false"}
+        @click=${() => p.saveUser({ security: { ...(p.userConfig?.security || {}), largeCameras: !largeCameras } })}>${t("Grotere camerabeelden")}</button>` : nothing}
+    </div>`,
     body: html`
       ${pick ? html`<div class="secpick"><ha-icon icon="mdi:eye-outline"></ha-icon><span>${t("Tik op een camera of sensor om hem te verbergen of weer te tonen.")}</span><b>${t("{n} verborgen", { n: hide.size })}</b></div>` : nothing}
-      <div class="secw">
+      <div class=${classMap({ secw: true, "secw-large-cameras": largeCameras })}>
         <div class="secmain">
           ${hero}
-          ${kpis.length ? html`<div class="kpis">${kpis}</div>` : nothing}
-          ${cams.length ? html`<section class="sec"><h3>${t("Camera's")}<b>${tn(cams.length, "{n} camera", "{n} camera's")}</b></h3><div class="cgrid seccams">${cams.map(camCard)}</div></section>` : nothing}
+          ${largeCameras ? html`${cameraSection}${tiles}` : html`${tiles}${cameraSection}`}
         </div>
         <div class="secside">
           ${sblock(t("Deuren & ramen"), openings.map(rowOpen), open.length ? t("{n} open", { n: open.length }) : t("alles dicht"))}
@@ -433,6 +442,11 @@ const FROM_URL = Object.fromEntries(Object.entries(PAGE_URL).map(([k, v]) => [v,
 export const pageKey = name => { const k = FROM_URL[name] || PAGE_ALIAS[name] || name; return PAGES[k] || k === "instellingen" ? k : null; };
 
 export const pageStyles = `
+  .security-pick-toggle button{letter-spacing:0}
+  .secw.secw-large-cameras{grid-template-columns:minmax(0,1fr)}
+  .cgrid.seccams.seccams-large{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cgrid.seccams.seccams-large.seccams-one{grid-template-columns:minmax(0,1fr)}
+  .cgrid.seccams.seccams-large .card.cam{grid-column:auto;min-width:0}
   .srow .ohide{width:32px;height:32px;justify-self:end;display:grid;place-items:center;border:0;border-radius:50%;background:var(--hc-fill-5);color:var(--hc-ink);cursor:pointer;--mdc-icon-size:18px}   /* as .plist .btns button */
   .osub .srow{padding-left:44px;border-top-color:rgba(var(--hc-ink-rgb),.04)}
   .osub .srow .nm small{font-family:ui-monospace,Menlo,monospace;font-size:11px}

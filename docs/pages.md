@@ -10,7 +10,7 @@ Where a page is found is up to you, under **Settings → Pages → Extra pages**
 
 Replaces the old *Cameras* page. Everything about the safety of your home in one place: the alarm with its buttons, locks, doors and windows with how long they have been open, motion, and every camera with a live picture. Tap a camera for the stream.
 
-**Choose** lets you leave things off this page: tap a camera or a sensor to hide it or to show it again.
+**Choose** lets you leave things off this page: tap a camera or a sensor to hide it or to show it again. Enable **Larger camera previews** to show the cameras directly under the alarm status, one per row on a phone and two per row on a tablet or computer.
 
 ## Library
 

@@ -117,7 +117,7 @@ export const wasteCardStyles = `
   .wpickup{padding:10px 0;border-bottom:1px solid var(--hc-line)}
   .wpickup-actions{margin-top:7px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px}
   .wpickup-actions span{margin-inline-end:auto;color:var(--hc-ink-2)}
-  .wpickup-actions button{border:1px solid var(--hc-line);border-radius:8px;padding:5px 8px;background:var(--hc-fill-2);color:var(--hc-ink);font:inherit;cursor:pointer}
+  .wpickup-actions button{border:1px solid var(--hc-line);border-radius:var(--hc-radius);padding:5px 8px;background:var(--hc-fill-2);color:var(--hc-ink);font:inherit;cursor:pointer}
   .wpickup-actions button:disabled{opacity:.55;cursor:default}
   ${wasteArtStyles}
 `;
