@@ -512,7 +512,7 @@ export function renderSettings(p) {
       ${grp(t("Agenda's"), () => calendars.length ? chips(calendars, d.home?.calendars || null, calendars.map(c => c.entity_id), l => setHome("calendars", l)) : html`<div class="hint">${t("Geen agenda's gevonden")}</div>`, { foot: t("wat standaard aan staat op elke agendakaart en in de regel onder de begroeting; per kaart kun je hiervan afwijken, bij de instellingen van die kaart") })}
       ${grp(t("Afval"), () => html`
         ${wasteFields(p, d.home?.waste, v => setHome("waste", v), () => p.settings && p.draft === d)}
-        ${wasteReminderFields(hass, d.home || {}, setHome, field)}
+        ${wasteReminderFields(p, d.home || {}, setHome, field, fdiv)}
       `, { foot: t("een sensor per soort afval; zonder keuze zoekt HaCasa ze zelf") })}
       ${(() => { const cands = mediaCandidates(p).map(g => ({ entity_id: g.id, attributes: { friendly_name: g.name } })), md = d.media || {}, setMd = (k, v) => set("media", { ...md, [k]: v });
         return grp(t("Mediatheek"), () => html`

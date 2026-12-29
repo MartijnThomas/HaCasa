@@ -54,24 +54,30 @@ const statusRecord = `{%- set old = states(stream.helper) | from_json({}) -%}
 {%- set actor = trigger.event.context.user_id or trigger.event.data.get('device_id') or recipient -%}
 {{ dict(keep + [(pickup_date, [new_status, as_timestamp(now()) | int, actor, 'user' if trigger.event.context.user_id else 'device'])]) | to_json }}`;
 
+// Use the same message and action titles for live reminders and test notifications.
+export function wasteReminderPayload(kind, label, date, action, includeMorning = true) {
+  const out = kind === "out";
+  return {
+    title: t("Afvalherinnering"),
+    message: t(out ? "{stroom} buitenzetten voor {datum}." : "{stroom} weer binnenzetten.", { stroom: label, datum: date }),
+    data: { tag: action("tag"), actions: [
+      { action: action("mark"), title: t(out ? "Staat buiten" : "Weer binnengezet") },
+      { action: action("hour"), title: t("Over 60 minuten") },
+      ...(out && includeMorning ? [{ action: action("morning"), title: t("Morgenochtend om 07:00") }] : []),
+    ] },
+  };
+}
+
 export function buildWasteAutomation(config, kind) {
   const takingOut = kind === "out", requested = takingOut ? "pending" : "out";
   const send = {
     action: "notify.{{ recipient }}",
     continue_on_error: true,
-    data: {
-      title: t("Afvalherinnering"),
-      message: t(takingOut ? "{stroom} buitenzetten voor {datum}." : "{stroom} weer binnenzetten.", { stroom: "{{ stream.label }}", datum: "{{ pickup_date }}" }),
-      data: { tag: booking(kind, "tag"), actions: [
-        { action: booking(kind, "mark"), title: t(takingOut ? "Staat buiten" : "Weer binnengezet") },
-        { action: booking(kind, "hour"), title: t("Over 60 minuten") },
-        ...(takingOut ? [{ action: booking(kind, "morning"), title: t("Morgenochtend om 07:00") }] : []),
-      ] },
-    },
+    data: wasteReminderPayload(kind, "{{ stream.label }}", "{{ pickup_date }}", verb => booking(kind, verb)),
   };
   const stillNeeded = condition(stillNeededFor(requested));
   const sendReminder = takingOut ? { if: [condition("{{ pickup_date > now().date().isoformat() }}")], then: [send],
-    else: [{ ...send, data: { ...send.data, data: { ...send.data.data, actions: send.data.data.actions.slice(0, 2) } } }] } : send;
+    else: [{ ...send, data: wasteReminderPayload(kind, "{{ stream.label }}", "{{ pickup_date }}", verb => booking(kind, verb), false) }] } : send;
   const dateIsValid = condition(takingOut
     ? "{{ pickup_date in [now().date().isoformat(), (now().date() + timedelta(days=1)).isoformat()] }}"
     : "{{ pickup_date == now().date().isoformat() }}");
