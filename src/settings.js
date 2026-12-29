@@ -615,7 +615,11 @@ export function renderSettings(p) {
 
   const sp = side && p.spage && !results ? p.spage : null, ad = sp && addOpen(p) ? addSide(p, cat.label) : null;
   const leave = () => { if (!dirty || confirm(t("Wijzigingen niet opgeslagen. Toch sluiten?"))) { forgetDraft(p); p.chgOpen = false; p.leaveSettings(); } };
-  const done = async all => { p.doneMenu = false; if (!dirty || await p.saveSettings(all === true)) { p.chgOpen = false; p.leaveSettings(); } };
+  const done = async all => {
+    p.doneMenu = false;
+    const saved = dirty ? await p.saveSettings(all === true) : await p.applyWasteReminders(d.home);
+    if (saved) { p.chgOpen = false; p.leaveSettings(); }
+  };
   // an admin with settings per person: the arrow next to Done also saves this session's changes for everyone (profiles.js)
   if (split && admin && !p._people) { p._people = []; people(hass).then(l => { p._people = l; p.requestUpdate(); }); }
   const forAll = split && admin && dirty && (p._people?.length || 0) > 1;

@@ -1,15 +1,8 @@
 import { html, nothing } from "lit";
 import { t } from "./i18n.js";
-import { reminderStreams, wasteReminderPayload, wasteTargets } from "./waste-reminders.js";
+import { reminderStreams, wasteContainerLabel, wasteReminderPayload, wasteTargets } from "./waste-reminders.js";
 
 const tests = new WeakMap();
-
-// The Home Assistant date can differ from the browser's date when editing from outside the home.
-function tomorrowIn(zone) {
-  const parts = new Intl.DateTimeFormat("en", { timeZone: zone, year: "numeric", month: "numeric", day: "numeric" }).formatToParts(new Date());
-  const part = key => Number(parts.find(p => p.type === key).value);
-  return new Date(Date.UTC(part("year"), part("month") - 1, part("day") + 1)).toISOString().slice(0, 10);
-}
 
 async function sendTest(p, targets, kinds, label) {
   if (tests.get(p)?.busy) return;
@@ -28,9 +21,9 @@ async function sendTest(p, targets, kinds, label) {
     stop?.()?.catch?.(() => {});
   };
   try {
-    const date = tomorrowIn(hass.config?.time_zone);
+    const container = wasteContainerLabel(label);
     const deliveries = targets.flatMap(id => kinds.map(kind => {
-      const payload = wasteReminderPayload(kind, label, date, verb => `${prefix}|${id}|${kind}|${verb}`);
+      const payload = wasteReminderPayload(kind, container, verb => `${prefix}|${id}|${kind}|${verb}`);
       payload.title = t("Test · {titel}", { titel: payload.title });
       for (const action of payload.data.actions) actions.set(action.action, action.title);
       return { id, payload };
