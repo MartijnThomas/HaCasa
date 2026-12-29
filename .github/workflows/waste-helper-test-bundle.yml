@@ -16,9 +16,9 @@ jobs:
       - run: npm run i18n:check -- en
       - run: npm run build -- --fork
       - run: node --check dist-fork/hacasa-nova-fork.js
-      - run: cp dist-fork/hacasa-nova-fork.js dist-fork/hacasa-nova-fork-afval-reminders-r7.js
+      - run: cp dist-fork/hacasa-nova-fork.js dist-fork/hacasa-nova-fork-afval-reminders-r8.js
       - uses: actions/upload-artifact@v4
         with:
-          name: hacasa-nova-fork-afval-reminders-r7
-          path: dist-fork/hacasa-nova-fork-afval-reminders-r7.js
+          name: hacasa-nova-fork-afval-reminders-r8
+          path: dist-fork/hacasa-nova-fork-afval-reminders-r8.js
           if-no-files-found: error

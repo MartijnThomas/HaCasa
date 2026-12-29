@@ -4,6 +4,7 @@ import { labelWasteEntities } from "./waste-label.js";
 
 const ids = { out: "hacasa_waste_take_out", in: "hacasa_waste_bring_in" };
 const eventPrefix = "HACASA_WASTE";
+const copyVersion = 2;
 const managed = "Beheerd door HaCasa · Afvalherinneringen";
 const time = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(value || "") ? value : "18:00";
 
@@ -54,16 +55,23 @@ const statusRecord = `{%- set old = states(stream.helper) | from_json({}) -%}
 {%- set actor = trigger.event.context.user_id or trigger.event.data.get('device_id') or recipient -%}
 {{ dict(keep + [(pickup_date, [new_status, as_timestamp(now()) | int, actor, 'user' if trigger.event.context.user_id else 'device'])]) | to_json }}`;
 
-// Use the same message and action titles for live reminders and test notifications.
-export function wasteReminderPayload(kind, label, date, action, includeMorning = true) {
+export const wasteContainerLabel = label => /(?:^|[\s-])(?:container|bin)$/i.test(label)
+  ? label : t("{stroom}-container", { stroom: label });
+
+// Use the same messages and action titles for live reminders and test notifications.
+export function wasteReminderPayload(kind, container, action, beforePickup = true) {
   const out = kind === "out";
+  const message = out ? (beforePickup
+    ? t("Morgen wordt de {container} geleegd. Zet ’m vanavond aan de straat.", { container })
+    : t("Vandaag wordt de {container} geleegd. Het lijkt erop dat ’ie nog niet buiten staat. Zet ’m op tijd aan de straat.", { container }))
+    : t("Het lijkt erop dat je {container} nog buiten staat. Vergeet ’m niet binnen te halen.", { container });
   return {
-    title: t("Afvalherinnering"),
-    message: t(out ? "{stroom} buitenzetten voor {datum}." : "{stroom} weer binnenzetten.", { stroom: label, datum: date }),
+    title: t(out ? "{container} buitenzetten" : "{container} binnenzetten", { container }),
+    message,
     data: { tag: action("tag"), actions: [
-      { action: action("mark"), title: t(out ? "Staat buiten" : "Weer binnengezet") },
-      { action: action("hour"), title: t("Over 60 minuten") },
-      ...(out && includeMorning ? [{ action: action("morning"), title: t("Morgenochtend om 07:00") }] : []),
+      { action: action("mark"), title: t(out ? "Staat buiten" : "Staat weer binnen") },
+      { action: action("hour"), title: t("Herhaal over 1 uur") },
+      ...(out && beforePickup ? [{ action: action("morning"), title: t("Herhaal morgenochtend 07:00") }] : []),
     ] },
   };
 }
@@ -73,11 +81,11 @@ export function buildWasteAutomation(config, kind) {
   const send = {
     action: "notify.{{ recipient }}",
     continue_on_error: true,
-    data: wasteReminderPayload(kind, "{{ stream.label }}", "{{ pickup_date }}", verb => booking(kind, verb)),
+    data: wasteReminderPayload(kind, "{{ stream.container }}", verb => booking(kind, verb)),
   };
   const stillNeeded = condition(stillNeededFor(requested));
   const sendReminder = takingOut ? { if: [condition("{{ pickup_date > now().date().isoformat() }}")], then: [send],
-    else: [{ ...send, data: wasteReminderPayload(kind, "{{ stream.label }}", "{{ pickup_date }}", verb => booking(kind, verb), false) }] } : send;
+    else: [{ ...send, data: wasteReminderPayload(kind, "{{ stream.container }}", verb => booking(kind, verb), false) }] } : send;
   const dateIsValid = condition(takingOut
     ? "{{ pickup_date in [now().date().isoformat(), (now().date() + timedelta(days=1)).isoformat()] }}"
     : "{{ pickup_date == now().date().isoformat() }}");
@@ -85,7 +93,8 @@ export function buildWasteAutomation(config, kind) {
     id: ids[kind], alias: takingOut ? "HaCasa · Afval buitenzetten" : "HaCasa · Afval weer binnenzetten",
     description: managed,
     mode: "parallel", max: 50, initial_state: true,
-    variables: { streams: config.streams, recipients: config.devices },
+    variables: { streams: config.streams.map(stream => ({ ...stream, container: wasteContainerLabel(stream.label) })),
+      recipients: config.devices, hacasa_waste_copy: copyVersion },
     triggers: [
       { trigger: "time", at: (takingOut ? config.outTime : config.inTime) + ":00", id: "scheduled" },
       { trigger: "event", event_type: "mobile_app_notification_action", id: "response" },
@@ -122,9 +131,22 @@ export function buildWasteAutomation(config, kind) {
 export async function syncWasteReminders(hass, home, previous) {
   if (!hass.user?.is_admin) return;
   const next = preferences(hass, home), last = preferences(hass, previous);
-  if (!next.enabled && !last.enabled || JSON.stringify(next) === JSON.stringify(last)) return;
+  if (!next.enabled && !last.enabled) return;
+  const changed = JSON.stringify(next) !== JSON.stringify(last);
   const active = next.enabled && next.streams.length > 0 && next.kinds.length > 0;
   if (active && !next.devices.length) throw new Error(t("Kies minimaal één meldingsapparaat."));
+  if (!active && !changed) return;
+
+  const stored = await Promise.all(Object.entries(ids).map(async ([kind, id]) => {
+    const path = "config/automation/config/" + id;
+    let existing;
+    try { existing = await hass.callApi("GET", path); }
+    catch (error) { if (Number(error.status ?? error.status_code) !== 404) throw error; }
+    if (existing && existing.description !== managed) throw new Error(t("Automatisering {id} bestaat al en wordt niet beheerd door HaCasa.", { id }));
+    return { kind, path, existing };
+  }));
+  const currentCopy = existing => existing?.variables?.hacasa_waste_copy === copyVersion;
+  if (!changed && stored.every(({ kind, existing }) => !next.kinds.includes(kind) || currentCopy(existing))) return;
 
   if (active) {
     const registry = await hass.callWS({ type: "config/entity_registry/list" });
@@ -146,18 +168,12 @@ export async function syncWasteReminders(hass, home, previous) {
     await labelWasteEntities(hass, entries);
   }
 
-  for (const [kind, id] of Object.entries(ids)) {
-    const path = "config/automation/config/" + id;
-    let existing;
-    try { existing = await hass.callApi("GET", path); }
-    catch (error) { if (Number(error.status ?? error.status_code) !== 404) throw error; }
-    if (existing && existing.description !== managed) throw new Error(t("Automatisering {id} bestaat al en wordt niet beheerd door HaCasa.", { id }));
+  for (const { kind, path, existing } of stored) {
     if (!active || !next.kinds.includes(kind)) {
       if (existing && existing.initial_state !== false) await hass.callApi("POST", path, { ...existing, initial_state: false });
       continue;
     }
-    const automation = buildWasteAutomation(next, kind);
-    await hass.callApi("POST", path, automation);
+    if (changed || !currentCopy(existing)) await hass.callApi("POST", path, buildWasteAutomation(next, kind));
   }
 
   if (active) {
