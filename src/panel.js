@@ -437,7 +437,7 @@ class HacasaNova extends LitElement {
    *  is marked handled, so the many fire-and-forget calls from click handlers don't log an unhandled rejection on top of the toast */
   call(domain, service, data) {
     if ((domain === "alarm_control_panel" || domain === "alarmo")
-      && [data?.entity_id].flat().some(id => alarmStatusOnly(this.config, id))) {
+      && [data?.entity_id].flat().some(id => alarmStatusOnly(this, id))) {
       this.showToast(t("Alleen status"));
       return Promise.resolve();
     }
@@ -496,7 +496,7 @@ class HacasaNova extends LitElement {
   toggleSidebar() { this.drawer = false; this.popup = null; this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })); }
   /** open Home Assistant's own more-info dialog for an entity */
   moreInfo(entityId) {
-    if (alarmStatusOnly(this.config, entityId)) return this.openPopup({ type: "alarm", entity: entityId });
+    if (alarmStatusOnly(this, entityId)) return this.openPopup({ type: "alarm", entity: entityId });
     this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId } }));
   }
   async saveCardSettings(id, cfg) {

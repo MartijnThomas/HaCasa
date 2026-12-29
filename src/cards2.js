@@ -76,7 +76,7 @@ export function securityCard(p, h) {
 }
 export function securityPopup(p, pop, wrap, li, modes) {
   const h = p.home, hass = p.hass, alarm = pop.entity ? hass.states[pop.entity] : h.alarm, open = [...h.doorsOpen, ...h.windowsOpen], locks = p.rooms.flatMap(r => r.ents.locks.map(e => ({ ...e, room: r }))), cams = p.rooms.flatMap(r => r.ents.cameras.map(e => ({ ...e, room: r })));
-  const statusOnly = alarmStatusOnly(p.config, alarm?.entity_id);
+  const statusOnly = alarmStatusOnly(p, alarm?.entity_id);
   const needsCode = svc => !!alarm?.attributes.code_format && (svc === "alarm_disarm" || alarm.attributes.code_arm_required !== false);
   const call = svc => needsCode(svc) ? p.openPopup({ ...pop, entity: alarm.entity_id, pending: svc, code: "" }) : p.call("alarm_control_panel", svc, { entity_id: alarm.entity_id });
   const big = alarm ? (ALARM_LBL()[alarm.state] || alarm.state) : open.length ? t("{n} open", { n: open.length }) : t("Alles dicht");

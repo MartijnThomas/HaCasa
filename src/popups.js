@@ -482,7 +482,7 @@ export function renderPopup(p, pop) {
     }
     case "alarm": {
       const s = pop.entity ? hass.states[pop.entity] : home.alarm; if (!s) return nothing;
-      const statusOnly = alarmStatusOnly(p.config, s.entity_id);
+      const statusOnly = alarmStatusOnly(p, s.entity_id);
       const lbl = { disarmed: t("Uitgeschakeld"), armed_home: t("Thuis"), armed_away: t("Weg"), armed_night: t("Nacht"), armed_vacation: t("Vakantie"), arming: t("Inschakelen…"), pending: t("Wachten…"), triggered: t("ALARM") };
       const needsCode = svc => !!s.attributes.code_format && (svc === "alarm_disarm" || s.attributes.code_arm_required !== false);
       const call = svc => needsCode(svc) ? p.openPopup({ ...pop, entity: s.entity_id, pending: svc, code: "" }) : p.call("alarm_control_panel", svc, { entity_id: s.entity_id });

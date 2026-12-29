@@ -364,7 +364,7 @@ function security(p) {
   const arm = svc => needsCode(svc) ? p.openPopup({ type: "security", entity: alarm.entity_id, pending: svc, code: "" }) : p.call("alarm_control_panel", svc, { entity_id: alarm.entity_id });
   const feats = alarm?.attributes.supported_features ?? 7, modes = ALARM_MODES().filter(([, , , bit]) => !bit || feats & bit);
   const alarmTxt = alarm ? ALARM_STATE()[alarm.state] || alarm.state : "";
-  const statusOnly = alarmStatusOnly(p.config, alarm?.entity_id);
+  const statusOnly = alarmStatusOnly(p, alarm?.entity_id);
   const armed = alarm && !["disarmed", "unavailable", "unknown"].includes(alarm.state);
   // HaCasa's own popups (with history, battery, lock buttons), the room passed along for the title
   const sensorPop = (e, r, kind) => () => p.openPopup({ type: "sensor", e, kind, room: r });

@@ -43,7 +43,7 @@ export const bars = (rows, unit = "kWh") => {
 export function keypad(p, pop, entityId) {
   const code = pop.code || "";
   const press = k => p.openPopup({ ...pop, code: k === "⌫" ? code.slice(0, -1) : code + k });
-  const ok = async () => { if (alarmStatusOnly(p.config, entityId)) return; try { await p.call("alarm_control_panel", pop.pending, { entity_id: entityId, code }); p.openPopup({ ...pop, pending: null, code: "" }); } catch { p.openPopup({ ...pop, code: "" }); } };
+  const ok = async () => { if (alarmStatusOnly(p, entityId)) return; try { await p.call("alarm_control_panel", pop.pending, { entity_id: entityId, code }); p.openPopup({ ...pop, pending: null, code: "" }); } catch { p.openPopup({ ...pop, code: "" }); } };
   const lbl = { alarm_disarm: t("Code om uit te schakelen"), alarm_arm_home: t("Code om thuis in te schakelen"), alarm_arm_away: t("Code om weg in te schakelen"), alarm_arm_night: t("Code om nacht in te schakelen") }[pop.pending];
   return html`<div class="keypad">
     <div class="kcode">${code ? "•".repeat(code.length) : html`<span>${lbl}</span>`}</div>

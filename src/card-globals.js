@@ -13,7 +13,7 @@ import { planesFields } from "./planes-card.js";
 import { wxStyleOf } from "./sky.js";
 import { outsideSources } from "./weather-info.js";
 
-const KEYS = ["waste", "energy", "weather", "climate", "security", "scenes", "birthdays", "photolib", "planes"];
+const KEYS = ["waste", "energy", "weather", "climate", "scenes", "birthdays", "photolib", "planes"];
 /** which panel card's own settings a card form shows: the card key in edit mode, or the popup it was opened from */
 export const globalKeyOf = (p, id, pop) => KEYS.includes(id) ? id
   : pop.type === "weather" ? "weather"
@@ -67,22 +67,6 @@ export function globalCardFields(p, key, draft, upd, row) {
     ${house ? row(t("Ophaaldagen"), wasteFields(p, cur("home", "waste"), v => put("home", "waste", v), () => p.popup === popup), t("een sensor per soort afval; geldt voor het hele paneel")) : nothing}`;
   }
   if (key === "climate") return row(t("Thermostaat op de startpagina"), select(hass, "climate", cur("home", "climate"), v => put("home", "climate", v || undefined)), t("automatisch = de eerste thermostaat"));
-  if (key === "security") {
-    const statusOnly = cur("alarmStatusOnly") || [];
-    const alarms = ofDomains(hass, "alarm_control_panel");
-    return html`
-      ${row(t("Alarm"), select(hass, "alarm_control_panel", cur("home", "alarm"), v => put("home", "alarm", v || undefined)), t("het alarmpaneel op de beveiligingskaart"))}
-      ${hass.user?.is_admin && alarms.length ? html`
-        ${sh(t("Alarmbediening"))}
-        ${alarms.map(s => row(s.attributes.friendly_name || s.entity_id,
-          box(statusOnly.includes(s.entity_id), on => {
-            if (!p.hass.user?.is_admin) return;
-            const next = on ? [...statusOnly, s.entity_id] : statusOnly.filter(id => id !== s.entity_id);
-            put("alarmStatusOnly", null, next.length ? next : undefined);
-          }), t("Alleen status tonen in HaCasa")))}
-      ` : nothing}
-    `;
-  }
   if (key === "scenes") {
     const scenes = ofDomains(hass, "scene"), chosen = cur("home", "scenes") || null;
     return row(t("Scènes"), html`<div class="chips">${scenes.map(s => { const on = chosen ? chosen.includes(s.entity_id) : scenes.indexOf(s) < 4;
