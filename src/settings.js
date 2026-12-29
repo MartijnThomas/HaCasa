@@ -7,6 +7,7 @@ import { dynSettings } from "./dyn-settings.js";
 import { saverCfg } from "./saver.js";
 import { saverSettings, saverSettingsStyles } from "./saver-settings.js";
 import { festSettings } from "./fest-settings.js";
+import { alarmStatusOnly } from "./alarm.js";
 import { situationOf, SITUATION_LABEL } from "./situation.js";
 // Settings page: edits a draft of the config and stores it per user with Home Assistant's
 // frontend user-data storage (frontend/set_user_data). config.json stays the base; user data overrides it.
@@ -472,7 +473,7 @@ export function renderSettings(p) {
         ${field(t("Startpagina volgt de situatie"), html`<div class="two">${check(!!d.situations, v => set("situations", v || undefined))}${d.situations ? html`<small>${t("nu: {s}", { s: SITUATION_LABEL()[situationOf({ config: d, hass, home: p.home })] })}</small>` : nothing}</div>`, t("ochtend: weer, agenda en afval eerst; avond: scènes, klimaat en ‘Alles dicht?’; nacht: ‘Alles dicht?’ en beveiliging; niemand thuis: beveiliging en energie; de rest houdt zijn volgorde"))}
         ${d.situations ? field(t("Nachts dimmen"), check(d.nightDim !== false, v => set("nightDim", v ? undefined : false)), t("’s nachts een gedimde foto en alleen ‘Alles dicht?’, beveiliging, klimaat en camera's; andere kaarten via ‘’s Nachts’ in hun kaartinstellingen; bij beweging of een deur die opengaat licht de beveiliging op")) : nothing}
         ${d.situations ? field(t("Voordeur"), select(hass, "binary_sensor", d.leavingDoor, v => set("leavingDoor", v || undefined), { empty: t("elke deur"), filter: s => ["door", "garage_door", "opening"].includes(s.attributes.device_class) }), t("gaat die open terwijl er nog iets aan is, dan komt ‘Alles dicht?’ voor een paar minuten vooraan, met de knop ‘Ik ga weg’")) : nothing}
-        ${d.situations && p.home?.alarm ? field(t("‘Ik ga weg’ zet het alarm aan"), check(!!d.leavingArm, v => set("leavingArm", v || undefined)), t("schakelt ook het alarm in op afwezig; vraagt het alarm een code, dan via de beveiliging")) : nothing}
+        ${d.situations && p.home?.alarm && !alarmStatusOnly(d, p.home.alarm.entity_id) ? field(t("‘Ik ga weg’ zet het alarm aan"), check(!!d.leavingArm, v => set("leavingArm", v || undefined)), t("schakelt ook het alarm in op afwezig; vraagt het alarm een code, dan via de beveiliging")) : nothing}
         ${d.situations ? field(t("Situatie uit helper"), select(hass, "input_select", d.situationEntity, v => set("situationEntity", v || undefined), { empty: t("automatisch (klok en aanwezigheid)") }), t("een input_select met de opties morning, day, evening, night, away; leeg = automatisch")) : nothing}`)}
       ${grp(t("Snelle acties"), () => html`
         ${quick.map((q, i) => html`<div class="row quick">${text(q.label, v => setQuick(i, "label", v), "label")}${iconInput(p, q.icon, v => setQuick(i, "icon", v), "mdi:flash-outline")}
