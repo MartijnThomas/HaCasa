@@ -10,7 +10,8 @@ async function sendTest(p, targets, kinds, label) {
   const run = { busy: true };
   tests.set(p, run);
   p.requestUpdate();
-  const hass = p.hass, actions = new Map(), prefix = "HACASA_WASTE_TEST|" + Date.now();
+  const hass = p.hass, actions = new Map(), stamp = Date.now().toString(36);
+  const prefix = "HACASA_WASTE_TEST|" + stamp;
   let unsub, stopped = false;
   const timer = setTimeout(() => run.stop(), 300000);
   run.stop = () => {
@@ -23,7 +24,7 @@ async function sendTest(p, targets, kinds, label) {
   try {
     const container = wasteContainerLabel(label);
     const deliveries = targets.flatMap(id => kinds.map(kind => {
-      const payload = wasteReminderPayload(kind, container, verb => `${prefix}|${id}|${kind}|${verb}`);
+      const payload = wasteReminderPayload(kind, container, `hacasa-waste-test-${stamp}-${kind}`, verb => `${prefix}|${id}|${kind}|${verb}`);
       payload.title = t("Test · {titel}", { titel: payload.title });
       for (const action of payload.data.actions) actions.set(action.action, action.title);
       return { id, payload };
