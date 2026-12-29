@@ -212,7 +212,7 @@ function cardForm(p, pop) {
     if (addWhy || p.notLoaded()) return;
     if (side) return commitAdd(p, { id, draft, gd, adding });
     const a = acts.filter(x => x && x.label && x.service), { _g, ...rest } = draft, cfg = { ...rest, actions: a.length ? a : undefined }, has = Object.values(cfg).some(v => v !== undefined);
-    if (_g) await p.saveGlobal(_g);
+    if (_g && await p.saveGlobal(_g) === false) return;
     if (adding.unhide) { await p.setHidden(adding.page, id, false); if (has) await p.saveCardSettings(id, cfg); }
     else if (made) { await p.saveUser({ [made]: [...(p.userConfig?.[made] || p.config[made] || []), { ...gd, room: adding.page }] }); if (has) await p.saveCardSettings(id, cfg); }
     else await addKey(p, adding.page, id, { cardCfg: has ? cfg : null, haArea: adding.place === "ha" && adding.page !== "home", hideIn: adding.hideOther && adding.place !== "ha" ? adding.other : null, configure: false });
@@ -325,7 +325,7 @@ function cardForm(p, pop) {
   </div>
   ${side ? nothing : html`<div class="foot"><div class="modes n2">
     ${adding ? html`<button class="on" ?disabled=${!!addWhy} @click=${addNow}>${t("Toevoegen")}</button><button @click=${() => p.openPopup(adding.back)}>${t("Terug")}</button>` : html`
-    <button class="on" @click=${async () => { const a = acts.filter(x => x && x.label && x.service), { _g, ...rest } = draft; await saveMade(); if (_g) await p.saveGlobal(_g); p.saveCardSettings(id, { ...rest, actions: a.length ? a : undefined }); }}>${p._studioLive ? t("Klaar") : t("Opslaan")}</button>
+    <button class="on" @click=${async () => { const a = acts.filter(x => x && x.label && x.service), { _g, ...rest } = draft; await saveMade(); if (_g && await p.saveGlobal(_g) === false) return; p.saveCardSettings(id, { ...rest, actions: a.length ? a : undefined }); }}>${p._studioLive ? t("Klaar") : t("Opslaan")}</button>
     <button @click=${() => { if (confirm(t("Weet je het zeker?"))) p.saveCardSettings(id, null); }}>${t("Herstel")}</button>`}
   </div>${addWhy ? html`<div class="fnote">${addWhy}</div>` : nothing}</div>`}`;
 }

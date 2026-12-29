@@ -2,6 +2,7 @@ import { habitStatus } from "./habits.js";
 import { phSheet, closeSheet } from "./studio.js";
 import { birthdayDays, tickerCalendars } from "./extras2.js";
 import { wasteFields } from "./waste-fields.js";
+import { wasteReminderFields } from "./waste-reminder-fields.js";
 import { dynSettings } from "./dyn-settings.js";
 import { saverCfg } from "./saver.js";
 import { saverSettings, saverSettingsStyles } from "./saver-settings.js";
@@ -509,7 +510,10 @@ export function renderSettings(p) {
       ${grp(t("Energie"), () => html`
         ${energyFields(p, d.home?.energy || {}, setEnergy, field)}`, { foot: t("de energiekaart verschijnt zodra Vermogen nu of Zonvermogen nu is gekozen") })}
       ${grp(t("Agenda's"), () => calendars.length ? chips(calendars, d.home?.calendars || null, calendars.map(c => c.entity_id), l => setHome("calendars", l)) : html`<div class="hint">${t("Geen agenda's gevonden")}</div>`, { foot: t("wat standaard aan staat op elke agendakaart en in de regel onder de begroeting; per kaart kun je hiervan afwijken, bij de instellingen van die kaart") })}
-      ${grp(t("Afval"), () => wasteFields(p, d.home?.waste, v => setHome("waste", v), () => p.settings && p.draft === d), { foot: t("een sensor per soort afval; zonder keuze zoekt HaCasa ze zelf") })}
+      ${grp(t("Afval"), () => html`
+        ${wasteFields(p, d.home?.waste, v => setHome("waste", v), () => p.settings && p.draft === d)}
+        ${wasteReminderFields(hass, d.home || {}, setHome, field)}
+      `, { foot: t("een sensor per soort afval; zonder keuze zoekt HaCasa ze zelf") })}
       ${(() => { const cands = mediaCandidates(p).map(g => ({ entity_id: g.id, attributes: { friendly_name: g.name } })), md = d.media || {}, setMd = (k, v) => set("media", { ...md, [k]: v });
         return grp(t("Mediatheek"), () => html`
           ${cands.length ? field(t("Bronnen"), chips(cands, md.sensors, cands.map(s => s.entity_id), l => setMd("sensors", l.length === cands.length ? undefined : l)), t("sensoren in het formaat van de Upcoming Media Card (Emby, mediarr …), JellyHA voor Jellyfin, de Plex-integratie en de agenda's van Radarr en Sonarr; standaard alle"))

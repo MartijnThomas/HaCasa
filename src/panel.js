@@ -37,6 +37,7 @@ import { keepFresh } from "./fresh.js";
 import { topPills, topDrop, sideRoom } from "./topbar.js";
 import { pickupNear, WASTE_EVENING, wasteEntries, wasteStatus } from "./waste-status.js";
 import { wasteHelpersOnly, wasteList } from "./waste.js";
+import { syncWasteReminders } from "./waste-reminders.js";
 import { keepDraft, draftOffer, forgetDraft, diffList, parkDraft, unparkDraft } from "./unsaved.js";
 import { renderPage, PAGES, PAGE_ALIAS, PAGE_URL, pageKey, LIB_PAGES, OVERVIEW_PAGES, pageMode } from "./pages.js";
 import { slidesLayer } from "./integrations/photolib.js";
@@ -270,7 +271,8 @@ class HacasaNova extends LitElement {
   /** a built-in page's address: /<panel>/-/<english name> (#147) */
   pagePath(key) { return `${this.basePath()}/-/${PAGE_URL[key] || key}`; }
   /** all: the personal changes of this session also for everyone else (an admin, settings per person: the arrow next to Done) */
-  async saveSettings(all = false) { if (this.notLoaded()) return; const chg = all ? diffList(this.draft, this.baseConfig) : [], how = { all: all && isAdmin() && profilesOn() && sharedChanges(chg), list: personalChanges(chg) }; const base = mergeConfig(DEFAULT_CONFIG, this.cardConfig), u = diffConfig(this.draft, base); try { await saveUserConfig(this.hass, u, null, diffConfig(this.baseConfig, base)); } catch (e) { console.warn("[hacasa-nova] save failed", e); noteError("saving the settings", e); this.showToast(t("Opslaan mislukt")); return false; }
+  async saveSettings(all = false) { if (this.notLoaded() || this._savingWasteReminders) return false;
+    if (!await this.applyWasteReminders(this.draft.home)) return false; const chg = all ? diffList(this.draft, this.baseConfig) : [], how = { all: all && isAdmin() && profilesOn() && sharedChanges(chg), list: personalChanges(chg) }; const base = mergeConfig(DEFAULT_CONFIG, this.cardConfig), u = diffConfig(this.draft, base); try { await saveUserConfig(this.hass, u, null, diffConfig(this.baseConfig, base)); } catch (e) { console.warn("[hacasa-nova] save failed", e); noteError("saving the settings", e); this.showToast(t("Opslaan mislukt")); return false; }
     if (how.all) try { await storing(() => applyToAll(this.hass, USER_DATA_KEY, how.list, v => this.hass.callWS({ type: "frontend/set_user_data", key: USER_DATA_KEY, value: v }))); } catch (e) { console.warn("[hacasa-nova] apply to everyone failed", e); this.showToast(t("Opslaan voor iedereen mislukt")); } this.userConfig = u; this.applyConfig(); this._rebase(); forgetDraft(this); this.saved = true; setTimeout(() => this.saved = false, 2500); this.showToast(how.all ? t("Opgeslagen voor iedereen") : t("Instellingen opgeslagen"), 2500, "ok"); return true; }
   /** after a save while the studio is open: that is what Cancel goes back to */
   _rebase() { if (this._studioLive) this._saved = { config: this.rawConfig, user: this.userConfig }; }
@@ -499,7 +501,25 @@ class HacasaNova extends LitElement {
   /** merge a patch into the per-user settings and save it */
   /** panel-wide settings changed outside the settings page (a card's or a page's settings): stored, and copied into an
    *  open settings draft too, or saving that draft would put the old values back */
-  async saveGlobal(g) { if (this.notLoaded()) return; await this.saveUser(applyGlobal(this.userConfig, g)); if (this.draft) this.draft = applyGlobal(this.draft, g); }
+  async saveGlobal(g) {
+    if (this.notLoaded()) return;
+    if (!this._studioLive && g.home && Object.prototype.hasOwnProperty.call(g.home, "waste")
+      && !await this.applyWasteReminders({ ...this.config.home, ...g.home })) return false;
+    await this.saveUser(applyGlobal(this.userConfig, g));
+    if (this.draft) this.draft = applyGlobal(this.draft, g);
+  }
+  async applyWasteReminders(home) {
+    if (this._savingWasteReminders) return false;
+    this._savingWasteReminders = true;
+    try {
+      await syncWasteReminders(this.hass, home, this.baseConfig?.home);
+      return true;
+    } catch (error) {
+      console.warn("[hacasa-nova] waste reminders", error);
+      this.showToast(error?.body?.message || error?.message || t("Afvalherinneringen opslaan mislukt."), 6500);
+      return false;
+    } finally { this._savingWasteReminders = false; }
+  }
   async saveUser(patch) { if (this.notLoaded()) return;
     if (this._studioLive) { const u = { ...(this.userConfig || {}), ...patch }; this.sundo = [...(this.sundo || []), this.draft].slice(-60); this.userConfig = u; this.draft = this.config = mergeConfig(DEFAULT_CONFIG, this.cardConfig, u); this.subscribeTemplates(); return; }   // studio: saved with Done
     this.userConfig = { ...(this.userConfig || {}), ...patch }; await saveUserConfig(this.hass, this.userConfig); this.applyConfig();
