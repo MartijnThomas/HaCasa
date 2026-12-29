@@ -4,7 +4,7 @@ import { labelWasteEntities } from "./waste-label.js";
 
 const ids = { out: "hacasa_waste_take_out", in: "hacasa_waste_bring_in" };
 const eventPrefix = "HACASA_WASTE";
-const copyVersion = 2;
+const copyVersion = 3;
 const managed = "Beheerd door HaCasa · Afvalherinneringen";
 const time = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(value || "") ? value : "18:00";
 
@@ -59,7 +59,7 @@ export const wasteContainerLabel = label => /(?:^|[\s-])(?:container|bin)$/i.tes
   ? label : t("{stroom}-container", { stroom: label });
 
 // Use the same messages and action titles for live reminders and test notifications.
-export function wasteReminderPayload(kind, container, action, beforePickup = true) {
+export function wasteReminderPayload(kind, container, tag, action, beforePickup = true) {
   const out = kind === "out";
   const message = out ? (beforePickup
     ? t("Morgen wordt de {container} geleegd. Zet ’m vanavond aan de straat.", { container })
@@ -68,7 +68,7 @@ export function wasteReminderPayload(kind, container, action, beforePickup = tru
   return {
     title: t(out ? "{container} buitenzetten" : "{container} binnenzetten", { container }),
     message,
-    data: { tag: action("tag"), actions: [
+    data: { tag, actions: [
       { action: action("mark"), title: t(out ? "Staat buiten" : "Staat weer binnen") },
       { action: action("hour"), title: t("Herhaal over 1 uur") },
       ...(out && beforePickup ? [{ action: action("morning"), title: t("Herhaal morgenochtend 07:00") }] : []),
@@ -78,14 +78,16 @@ export function wasteReminderPayload(kind, container, action, beforePickup = tru
 
 export function buildWasteAutomation(config, kind) {
   const takingOut = kind === "out", requested = takingOut ? "pending" : "out";
+  // The iOS push relay uses the tag as the APNs collapse ID (64 bytes maximum).
+  const tag = `{{ 'hacasa-waste-' ~ sha256('${kind}|' ~ stream.helper ~ '|' ~ pickup_date)[:32] }}`;
   const send = {
     action: "notify.{{ recipient }}",
     continue_on_error: true,
-    data: wasteReminderPayload(kind, "{{ stream.container }}", verb => booking(kind, verb)),
+    data: wasteReminderPayload(kind, "{{ stream.container }}", tag, verb => booking(kind, verb)),
   };
   const stillNeeded = condition(stillNeededFor(requested));
   const sendReminder = takingOut ? { if: [condition("{{ pickup_date > now().date().isoformat() }}")], then: [send],
-    else: [{ ...send, data: wasteReminderPayload(kind, "{{ stream.container }}", verb => booking(kind, verb), false) }] } : send;
+    else: [{ ...send, data: wasteReminderPayload(kind, "{{ stream.container }}", tag, verb => booking(kind, verb), false) }] } : send;
   const dateIsValid = condition(takingOut
     ? "{{ pickup_date in [now().date().isoformat(), (now().date() + timedelta(days=1)).isoformat()] }}"
     : "{{ pickup_date == now().date().isoformat() }}");
