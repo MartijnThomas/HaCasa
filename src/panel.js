@@ -36,6 +36,7 @@ import { setupPatch } from "./setup.js";
 import { keepFresh } from "./fresh.js";
 import { topPills, topDrop, sideRoom } from "./topbar.js";
 import { pickupNear, WASTE_EVENING, wasteEntries, wasteStatus } from "./waste-status.js";
+import { wasteHelpersOnly, wasteList } from "./waste.js";
 import { keepDraft, draftOffer, forgetDraft, diffList, parkDraft, unparkDraft } from "./unsaved.js";
 import { renderPage, PAGES, PAGE_ALIAS, PAGE_URL, pageKey, LIB_PAGES, OVERVIEW_PAGES, pageMode } from "./pages.js";
 import { slidesLayer } from "./integrations/photolib.js";
@@ -342,13 +343,16 @@ class HacasaNova extends LitElement {
     const attentionTick = attentionTimed(this.config.home) ? Math.floor(Date.now() / 15000) : 0;
     const day = new Date().toDateString();
     const held = takeHass(this);
-    if (!this.rooms || held || changed.has("hass") || changed.has("config") || changed.has("notifications") || day !== this._modelDay) {
+    if (!this.rooms || held || changed.has("hass") || changed.has("notifications") || day !== this._modelDay
+      || (changed.has("config") && !wasteHelpersOnly(changed.get("config"), this.config))) {
       this._modelDay = day;
       this.rooms = buildRooms(this.hass, this.config);
       this.home = buildHome(this.hass, this.config, this.rooms, this.notifications);
       if (!this.preview) followTick(this);
     } else if (attentionTick !== this._attentionTick) {
       this.home = buildHome(this.hass, this.config, this.rooms, this.notifications);
+    } else if (changed.has("config")) {
+      this.home = { ...this.home, waste: wasteList(this.hass, this.config.home) };
     }
     this._attentionTick = attentionTick;
     if (!this.preview) {   // a preview (studio.js) gets these from the panel that made it
@@ -381,8 +385,14 @@ class HacasaNova extends LitElement {
     if (this.sadd && !addOpen(this)) { this.sadd = null; this._addPeek = null; }   // left adding a card for another part of the settings
     if (this.settings && this.studio && this.userConfig !== undefined && !this._studioLive) { this._studioLive = true; this._saved = { config: this.rawConfig, user: this.userConfig }; }
     if (this._studioLive && this.settings && this.draft && this.rawConfig !== this.draft) {   // what the studio changes, the whole panel (and its preview) runs on
+      const helperOnly = wasteHelpersOnly(this.rawConfig, this.draft);
       this.config = this.draft; this.userConfig = diffConfig(this.draft, mergeConfig(DEFAULT_CONFIG, this.cardConfig));
-      this.rooms = buildRooms(this.hass, this.config); this.home = buildHome(this.hass, this.config, this.rooms, this.notifications); this.subscribeTemplates();
+      if (helperOnly) this.home = { ...this.home, waste: wasteList(this.hass, this.config.home) };
+      else {
+        this.rooms = buildRooms(this.hass, this.config);
+        this.home = buildHome(this.hass, this.config, this.rooms, this.notifications);
+        this.subscribeTemplates();
+      }
     }
     if (this._cardNext && this._studioLive && this.draft) this.cardNext();
     fitEdit(this);

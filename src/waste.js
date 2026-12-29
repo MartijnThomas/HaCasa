@@ -100,3 +100,17 @@ export function wasteList(hass, home) {
   }
   return out.sort((a, b) => (a.days ?? 99) - (b.days ?? 99));
 }
+
+/** A helper reassignment only changes the waste card's source for confirmations. */
+export function wasteHelpersOnly(before, after) {
+  const sameExcept = (a, b, skip) => {
+    if (!a || !b) return false;
+    const keys = Object.keys(a).filter(k => k !== skip);
+    return keys.length === Object.keys(b).filter(k => k !== skip).length
+      && keys.every(k => Object.prototype.hasOwnProperty.call(b, k) && a[k] === b[k]);
+  };
+  if (!sameExcept(before, after, "home") || !sameExcept(before.home, after.home, "waste")) return false;
+  const old = before.home?.waste, rows = after.home?.waste;
+  return Array.isArray(old) && Array.isArray(rows) && old !== rows && old.length === rows.length
+    && rows.every((row, i) => row === old[i] || sameExcept(old[i], row, "statusHelper"));
+}
