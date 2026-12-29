@@ -1,7 +1,8 @@
 // Waste source and status helper settings, shared by Connections and the waste card.
 import { html, nothing } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import { t } from "./i18n.js";
-import { select, text } from "./settings.js";
+import { ofDomains, select, text } from "./settings.js";
 import { findWaste, supportsWasteHelper, wasteAuto, wasteList } from "./waste.js";
 import { binColor } from "./waste-art.js";
 import { CAN_STORE_WASTE, provisionWasteHelpers } from "./waste-helpers.js";
@@ -19,6 +20,8 @@ export function wasteFields(p, value, save, isCurrent) {
   const put = rows => { generation.delete(p); save(rows); };
   const set = (rows, i, patch) => put(rows.map((x, j) => i === j ? { ...x, ...patch } : x));
   const label = w => w.label || p.hass.states[w.entity]?.attributes?.friendly_name || w.entity;
+  const usedHelpers = new Set(sources.map(w => w.statusHelper).filter(Boolean));
+  const helpers = eligible.length ? ofDomains(p.hass, "input_text") : [];
   const admin = p.hass.user?.is_admin, busy = !!activity?.busy;
   const missing = eligible.filter(w => !w.statusHelper);
   const generate = async () => {
@@ -83,12 +86,21 @@ export function wasteFields(p, value, save, isCurrent) {
     ${eligible.length ? html`<section class="wsstatus" aria-label=${t("Statushelpers")}>
       <b>${t("Statushelpers")}</b>
       <small>${t("Wijs per afvalstroom een teksthelper toe of wijzig een bestaande koppeling.")}</small>
-      ${eligible.map(w => html`<label class="wshelper"><span>${label(w)}</span>
-        ${select(p.hass, "input_text", w.statusHelper, v => set(sources, sources.indexOf(w), { statusHelper: v }), {
-          empty: t("Geen"), keepMissing: true, filter: s => s.entity_id === w.statusHelper
-            || ((s.attributes.max ?? CAN_STORE_WASTE) >= CAN_STORE_WASTE
-              && !sources.some(other => other !== w && other.statusHelper === s.entity_id))
-        })}</label>`)}
+      ${repeat(eligible, w => w.entity, w => {
+        const current = w.statusHelper;
+        const options = helpers.filter(s => s.entity_id === current || (s.attributes.max ?? CAN_STORE_WASTE) >= CAN_STORE_WASTE);
+        return html`<label class="wshelper"><span>${label(w)}</span>
+          <select @change=${e => {
+            const statusHelper = e.currentTarget.value || null;
+            if (statusHelper !== (current || null)) set(sources, sources.indexOf(w), { statusHelper });
+          }}>
+            <option value="" .selected=${!current}>${t("Geen")}</option>
+            ${current && !options.some(s => s.entity_id === current) ? html`<option value=${current} selected>${current}</option>` : nothing}
+            ${repeat(options, s => s.entity_id, s => html`<option value=${s.entity_id}
+              ?disabled=${s.entity_id !== current && usedHelpers.has(s.entity_id)}
+              .selected=${s.entity_id === current}>${s.attributes.friendly_name || s.entity_id}</option>`)}
+          </select></label>`;
+      })}
     </section>` : nothing}
   </fieldset>`;
 }
