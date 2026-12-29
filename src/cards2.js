@@ -11,7 +11,7 @@ import { name } from "./model.js";
 import { tw } from "./motion.js";
 import { isAgenda, agendaFields } from "./agenda-card.js";
 import { field, select, selectDoms, text, check } from "./settings.js";
-import { alarmStatusOnly } from "./alarm.js";
+import { alarmStatusOnly, readOnlyAlarmStatus } from "./alarm.js";
 import { keypad } from "./extras.js";
 import { AIR, airRate } from "./air-quality.js";
 export { AIR_CLASSES } from "./air-quality.js";
@@ -81,8 +81,11 @@ export function securityPopup(p, pop, wrap, li, modes) {
   const call = svc => needsCode(svc) ? p.openPopup({ ...pop, entity: alarm.entity_id, pending: svc, code: "" }) : p.call("alarm_control_panel", svc, { entity_id: alarm.entity_id });
   const big = alarm ? (ALARM_LBL()[alarm.state] || alarm.state) : open.length ? t("{n} open", { n: open.length }) : t("Alles dicht");
   const sub = [open.length ? tn(open.length, "{n} deur of raam open", "{n} deuren of ramen open") : null, locks.length ? tn(locks.filter(e => e.state?.state !== "locked").length, "{n} slot open", "{n} sloten open") : null].filter(Boolean).join(" · ") || t("Deuren, ramen, sloten en camera's");
-  return wrap(alarm ? `${t("Beveiliging")} · ${t("Alarm")}` : t("Beveiliging"), big, alarm?.attributes.changed_by ? t("Laatst gewijzigd door {by}, {t}", { by: alarm.attributes.changed_by, t: relTime(alarm.last_changed) }) + " · " + sub : sub, html`
-    ${statusOnly ? html`<div class="prow">${t("Alleen status")}</div>` : alarm && pop.pending ? keypad(p, pop, alarm.entity_id) : alarm ? modes([{ label: t("Uit"), on: alarm.state === "disarmed", go: () => call("alarm_disarm") }, { label: t("Thuis"), on: alarm.state === "armed_home", go: () => call("alarm_arm_home") }, { label: t("Weg"), on: alarm.state === "armed_away", go: () => call("alarm_arm_away") }, { label: t("Nacht"), on: alarm.state === "armed_night", go: () => call("alarm_arm_night") }]) : nothing}
+  const history = alarm?.attributes.changed_by ? t("Laatst gewijzigd door {by}, {t}", { by: alarm.attributes.changed_by, t: relTime(alarm.last_changed) }) : "";
+  const status = statusOnly ? readOnlyAlarmStatus(alarm.state) : null;
+  const subtitle = status ? status.mode : history ? history + " · " + sub : sub;
+  return wrap(alarm ? `${t("Beveiliging")} · ${t("Alarm")}` : t("Beveiliging"), status?.title ?? big, subtitle, html`
+    ${statusOnly ? nothing : alarm && pop.pending ? keypad(p, pop, alarm.entity_id) : alarm ? modes([{ label: t("Uit"), on: alarm.state === "disarmed", go: () => call("alarm_disarm") }, { label: t("Thuis"), on: alarm.state === "armed_home", go: () => call("alarm_arm_home") }, { label: t("Weg"), on: alarm.state === "armed_away", go: () => call("alarm_arm_away") }, { label: t("Nacht"), on: alarm.state === "armed_night", go: () => call("alarm_arm_night") }]) : nothing}
     ${open.length ? html`<div class="prow"><span>${t("Open")}</span><b>${open.length}</b></div><ul style="margin-top:8px">${open.map(e => li(h.doors.includes(e) ? "mdi:door-open" : "mdi:window-open-variant", name(hass, e), t("Open"), { on: true, sub: `${e.room.name} · ${relTime(e.state?.last_changed)}`, svg: h.doors.includes(e) ? "door" : "window_open", onclick: () => p.go(e.room) }))}</ul>` : nothing}
     ${locks.length ? html`<div class="prow"><span>${t("Sloten")}</span><b>${t("tik = vergrendelen / ontgrendelen")}</b></div><ul style="margin-top:8px">${locks.map(e => { const locked = e.state?.state === "locked"; return li(locked ? "mdi:lock" : "mdi:lock-open-variant", label(p, e), locked ? t("Op slot") : t("Open"), { on: !locked, sub: `${e.room.name} · ${relTime(e.state?.last_changed)}`, svg: locked ? "lock" : "lock_open", onclick: () => p.call("lock", locked ? "unlock" : "lock", { entity_id: e.id }) }); })}</ul>` : nothing}
     ${cams.length ? html`<div class="prow"><span>${t("Camera's")}</span><b>${cams.length}</b></div><div class="camgrid">${cams.map(e => html`<div class="camt" @click=${() => p.openPopup({ type: "camera", s: e.state })}>${e.state?.attributes.entity_picture ? html`<hcn-cam-snap .src=${e.state.attributes.entity_picture} .stream=${camStream(e.state)} .live=${false}></hcn-cam-snap>` : nothing}<b>${label(p, e)}</b></div>`)}</div>` : nothing}

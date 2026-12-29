@@ -17,7 +17,7 @@ import { isLand } from "./saver-land.js";
 import { planesPopup } from "./planes-pop.js";
 import { bgTile, photoPicker } from "./photopick.js";
 import { updatePopup } from "./updatepop.js";
-import { alarmStatusOnly } from "./alarm.js";
+import { alarmStatusOnly, readOnlyAlarmStatus } from "./alarm.js";
 import { keypad, bars } from "./extras.js";
 import { eventDate, eventWhen, timeline, applianceState } from "./extras2.js";
 import { wasteWhen, condText, condIcon, condSvg, label, camStream, attFilter, ATT_FILTERS, mediaView , lightCaps, batteryOf, groupMembers, groupKind, groupCaps, cardType, anyIco, cardCfg, guardSwitch, groupCard } from "./cards.js";
@@ -487,7 +487,14 @@ export function renderPopup(p, pop) {
       const needsCode = svc => !!s.attributes.code_format && (svc === "alarm_disarm" || s.attributes.code_arm_required !== false);
       const call = svc => needsCode(svc) ? p.openPopup({ ...pop, entity: s.entity_id, pending: svc, code: "" }) : p.call("alarm_control_panel", svc, { entity_id: s.entity_id });
       const blockers = [...home.doorsOpen, ...home.windowsOpen];
-      return wrap(pop.entity ? s.attributes.friendly_name || s.entity_id : t("Alarm"), lbl[s.state] || s.state, s.attributes.changed_by ? t("Laatst gewijzigd door {by}, {t}", { by: s.attributes.changed_by, t: relTime(s.last_changed) }) : relTime(s.last_changed), statusOnly ? html`<div class="prow">${t("Alleen status")}</div>` : pop.pending ? keypad(p, pop, s.entity_id) : html`
+      const title = pop.entity ? s.attributes.friendly_name || s.entity_id : t("Alarm");
+      const history = s.attributes.changed_by ? t("Laatst gewijzigd door {by}, {t}", { by: s.attributes.changed_by, t: relTime(s.last_changed) }) : relTime(s.last_changed);
+      if (statusOnly) {
+        const status = readOnlyAlarmStatus(s.state);
+        const subtitle = status.mode === nothing ? history : html`${status.mode} · ${history}`;
+        return wrap(title, status.title, subtitle, nothing);
+      }
+      return wrap(title, lbl[s.state] || s.state, history, pop.pending ? keypad(p, pop, s.entity_id) : html`
         ${modes([{ label: t("Uit"), on: s.state === "disarmed", go: () => call("alarm_disarm") }, { label: t("Thuis"), on: s.state === "armed_home", go: () => call("alarm_arm_home") }, { label: t("Weg"), on: s.state === "armed_away", go: () => call("alarm_arm_away") }, { label: t("Nacht"), on: s.state === "armed_night", go: () => call("alarm_arm_night") }])}
         ${blockers.length ? html`<ul>${blockers.map(e => li("mdi:door-open", name(hass, e), t("Open"), { sub: e.room?.name, svg: "door" }))}</ul>` : nothing}`);
     }
