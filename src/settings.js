@@ -573,6 +573,7 @@ export function renderSettings(p) {
       ${grp(t("Opnieuw beginnen"), () => fdiv(t("Alles herstellen"), html`<button class="danger" @click=${() => { if (confirm(t("Alle HaCasa-instellingen van deze gebruiker wissen en terug naar de standaard?"))) p.resetSettings(); }}>${t("Herstellen")}</button>`, t("wist alle HaCasa-instellingen van deze gebruiker")))}`,
 
     fork: () => html`
+      ${grp(t("Herkenbaar op de startpagina"), () => field(t("Fork-teken op het huisje"), check(!d.noForkBadge, v => set("noForkBadge", v ? undefined : true)), t("klein teken op het HaCasa-logo linksboven, zodat je ziet dat dit de fork is")), { flat: true })}
       ${grp(t("Werkt anders, zonder instelling"), () => FORK_DIFF.map(([what, was, now, pr]) => fdiv(t(what), nothing, html`${t(was)}<br>${t(now)}${pr ? html`<br>${prTag(pr)}` : nothing}`)), { flat: true })}
       ${grp(t("Extra kaarten"), () => [["Planten", "bodemvocht, de dorstigste bovenaan"], ["Dagboek", "het verhaal van de dag"]].map(([l, sub]) => fdiv(t(l), nothing, t(sub))), { flat: true, foot: t("toevoegen via Bewerken → Kaart toevoegen") })}
       ${INDEX ? nothing : grp(t("Extra functies en instellingen"), () => {
@@ -660,6 +661,9 @@ export function renderSettings(p) {
 
 export const settingsStyles = `
   .fk{display:inline-block;vertical-align:2px;margin-left:8px;padding:2px 7px;border-radius:999px;font-style:normal;font-size:9px;font-weight:800;letter-spacing:1px;text-transform:uppercase;line-height:1.3;color:#1b1b1b;background:rgba(255,196,110,.9)}
+  .logo .mark{position:relative}   /* the fork's badge on the house, in the colour of the Fork tag */
+  .logo .mark .fkb{position:absolute;right:-5px;bottom:-5px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;color:#1b1b1b;background:rgb(255,196,110);box-shadow:0 1px 4px rgba(0,0,0,.35)}
+  .logo .mark .fkb svg{width:13px;height:13px;fill:currentColor}
   .f small .fk.pr{margin:6px 0 0}
   .shead h2 .fk{vertical-align:middle;margin-left:12px}
   .fks{white-space:nowrap}

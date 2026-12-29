@@ -1157,7 +1157,7 @@ class HacasaNova extends LitElement {
       ${ready && !lib && !this.idle && !isLand(raw) ? festLayer(this, isPage || lookOf(this, pk)?.bgMove !== "off") : nothing}${ready && !lib && !this.idle ? festTop(this) : nothing}
       ${!isPage && ready ? this.pageWeather(room ? room.id : "home") : nothing}
       <nav class=${classMap({ nav: true, open: this.drawer, srch: !!this.searchOpen, topnav: this.config.phoneNav === "top" })} style=${"--side:" + sideRoom(this) + "px"}>
-        <a class="logo" @click=${() => this.go(null)}><span class="mark"><img class="ico logo" src=${icon("hacasa")} alt="HaCasa">${festHat(this)}</span>${brandTitle(this.config.title || t("Thuis") + ".")}</a>
+        <a class="logo" @click=${() => this.go(null)}><span class="mark"><img class="ico logo" src=${icon("hacasa")} alt="HaCasa">${festHat(this)}${this.config.noForkBadge ? nothing : html`<span class="fkb" title=${t("Je gebruikt de fork, niet de originele HaCasa")}><svg viewBox="0 0 24 24"><path d="M13 14C9.64 14 8.54 15.35 8.18 16.24C9.25 16.7 10 17.76 10 19A3 3 0 0 1 7 22A3 3 0 0 1 4 19C4 17.69 4.83 16.58 6 16.17V7.83C4.83 7.42 4 6.31 4 5A3 3 0 0 1 7 2A3 3 0 0 1 10 5C10 6.31 9.17 7.42 8 7.83V13.12C8.88 12.47 10.16 12 12 12C14.67 12 15.56 10.66 15.85 9.77C14.77 9.32 14 8.25 14 7A3 3 0 0 1 17 4A3 3 0 0 1 20 7C20 8.34 19.12 9.5 17.91 9.86C17.65 11.29 16.68 14 13 14Z"/></svg></span>`}</span>${brandTitle(this.config.title || t("Thuis") + ".")}</a>
         ${this.renderLinks(room, isPage)}
         ${topPills(this)}
         <div class="time"><b>${this.now}</b></div>
