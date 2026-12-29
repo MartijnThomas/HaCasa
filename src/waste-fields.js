@@ -15,7 +15,11 @@ export function wasteFields(p, value, put) {
       <button class="wsbtn" @click=${() => put(found.length ? found : [{ entity: null, label: "" }])}>${t("Zelf kiezen")}</button></div></div>`;
   }
   return html`<div class="wsel">
-    ${rows.map((w, i) => html`<div class="wsrow">${select(p.hass, "sensor", w.entity, v => set(i, { entity: v }), { empty: t("kies sensor") })}${text(w.label, v => set(i, { label: v }), t("naam, bijv. GFT"))}<label class="wscol" style=${`--b:${binColor(w)}`} title=${t("Kleur van de bak")}><input type="color" .value=${binColor(w)} aria-label=${t("Kleur van de bak")} @change=${e => set(i, { color: e.target.value })}></label><button class="wsx" title=${t("Verwijderen")} @click=${() => put(rows.length > 1 ? rows.filter((_, j) => j !== i) : undefined)}><ha-icon icon="mdi:close"></ha-icon></button></div>`)}
+    ${rows.map((w, i) => html`<div class="wsrow">${select(p.hass, "sensor", w.entity, v => set(i, { entity: v, statusHelper: null }), { empty: t("kies sensor") })}${text(w.label, v => set(i, { label: v }), t("naam, bijv. GFT"))}<label class="wscol" style=${`--b:${binColor(w)}`} title=${t("Kleur van de bak")}><input type="color" .value=${binColor(w)} aria-label=${t("Kleur van de bak")} @change=${e => set(i, { color: e.target.value })}></label><button class="wsx" title=${t("Verwijderen")} @click=${() => put(rows.length > 1 ? rows.filter((_, j) => j !== i) : undefined)}><ha-icon icon="mdi:close"></ha-icon></button>
+      ${w.entity ? html`<label class="wshelper"><span>${t("Statushelper")}</span>${select(p.hass, "input_text", w.statusHelper, v => set(i, { statusHelper: v }), {
+        empty: t("Geen"), filter: s => !rows.some((other, j) => j !== i && other.statusHelper === s.entity_id)
+      })}</label>` : ""}
+    </div>`)}
     <div class="wsfoot"><button class="wsbtn" @click=${() => put([...rows, { entity: null, label: "" }])}>${t("+ afvalstroom")}</button><button class="wsbtn" @click=${() => put(undefined)}>${t("automatisch")}</button>${wasteAuto({ waste: rows }) ? html`<small>${t("nog geen sensor gekozen: de gevonden sensoren blijven staan")}</small>` : ""}</div>
   </div>`;
 }
@@ -33,6 +37,7 @@ export const wasteFieldStyles = `
   .wsel.wsel .wsrow .wsx{width:34px;height:34px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--hc-fill-3);color:var(--hc-ink);cursor:pointer;--mdc-icon-size:16px}
   .wsel.wsel.wsel .wsrow.wsrow .wscol{position:relative;width:26px;height:26px;margin:4px;padding:0;border-radius:50%;background:var(--b);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer}
   .wsel.wsel.wsel .wsrow.wsrow .wscol input{position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0;opacity:0;cursor:pointer}
+  .wshelper{grid-column:1/-1;display:grid;grid-template-columns:1fr 2fr;gap:6px;align-items:center;font-size:12px}
   .wsfoot{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
   .wsel.wsel .wsbtn{flex:none;height:32px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--hc-fill-3);color:var(--hc-ink);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
 `;

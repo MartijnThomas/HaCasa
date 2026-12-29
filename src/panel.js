@@ -35,7 +35,7 @@ import { applyGlobal } from "./card-globals.js";
 import { setupPatch } from "./setup.js";
 import { keepFresh } from "./fresh.js";
 import { topPills, topDrop, sideRoom } from "./topbar.js";
-import { wasteOut } from "./waste-card.js";
+import { pickupNear, WASTE_EVENING, wasteEntries, wasteStatus } from "./waste-status.js";
 import { keepDraft, draftOffer, forgetDraft, diffList, parkDraft, unparkDraft } from "./unsaved.js";
 import { renderPage, PAGES, PAGE_ALIAS, PAGE_URL, pageKey, LIB_PAGES, OVERVIEW_PAGES, pageMode } from "./pages.js";
 import { slidesLayer } from "./integrations/photolib.js";
@@ -1425,8 +1425,12 @@ class HacasaNova extends LitElement {
   homeItems(h, each = false) {
     const items = each ? [] : [...homeQuips(this, h)];   // Persoonlijkheid: remarks first (quips.js), not in the bell
     if (h.energy.today) items.push({ k: "energy", icon: "mdi:flash-outline", title: t("Energie"), text: t("Vandaag {n} kWh verbruikt", { n: (+h.energy.today.state).toFixed(1) }) + (h.energy.returned ? ", " + t("{n} kWh teruggeleverd", { n: (+h.energy.returned.state).toFixed(1) }) : ""), ...(each ? { tap: () => this.openPopup({ type: "energy" }) } : {}) });
-    for (const w of each ? h.waste.filter((x, i) => !i || (x.days != null && x.days === h.waste[0].days)) : h.waste.slice(0, 1)) items.push({ k: "waste", icon: "mdi:trash-can-outline", title: w.label, text: cap(wasteSentence(w).replace(w.label, "").replace(/^[:\s]+/, "")),
-      ...(each ? { now: w.days != null && w.days <= 1 && !wasteOut(w), bid: `waste:${w.label}:${w.date}`, tap: () => this.openPopup({ type: "waste" }) } : {}) });
+    const pickups = wasteEntries(this, h.waste).filter(w => wasteStatus(this, w) !== "in");
+    for (const w of each ? (pickups.some(pickupNear) ? pickups.filter(pickupNear) : pickups.slice(0, 1)) : pickups.slice(0, 1)) {
+      items.push({ k: "waste", icon: "mdi:trash-can-outline", title: w.label, text: cap(wasteSentence(w).replace(w.label, "").replace(/^[:\s]+/, "")),
+        ...(each ? { now: pickupNear(w) && wasteStatus(this, w) === "pending" && (w.days === 0 || new Date().getHours() >= WASTE_EVENING),
+          bid: `waste:${w.stream}:${w.date}`, tap: () => this.openPopup({ type: "waste" }) } : {}) });
+    }
     const tcal = new Set(tickerCalendars(this.hass, this.config.home, this.home.calendars));   // no waste calendars: pickups have their own line
     const ev = nextEvent((this.events || []).filter(x => tcal.has(x.cal))); if (ev) items.push({ k: "agenda", icon: "mdi:calendar-blank-outline", title: ev.summary, text: eventWhenShort(ev), ...(each ? { tap: () => this.openPopup({ type: "agenda" }) } : {}) });
     for (const n of this.notifications.slice(0, 2)) items.push({ k: "notifications", icon: "mdi:bell-outline", title: n.title || t("Melding"), text: (n.message || "").replace(/\s+/g, " ").slice(0, 70) });

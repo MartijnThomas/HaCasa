@@ -67,19 +67,31 @@ export function wasteList(hass, home) {
   const auto = wasteAuto(home) || !home.waste.some(w => hass.states[w.entity]), pick = auto ? findWaste(hass) : home.waste, out = [];
   for (const w of pick) {
     const s = hass.states[w.entity]; if (!s) continue;
+    const statusHelper = w.statusHelper?.startsWith("input_text.")
+      && pick.filter(x => x.statusHelper === w.statusHelper).length === 1 ? w.statusHelper : null;
     const many = listed(s);
     if (many.length > 1 || (many.length && !w.label)) {   // one sensor with every type: its next date per type
-      const seen = new Set();
-      for (const [date, types] of many.sort((a, b) => a[0].localeCompare(b[0]))) for (const label of types.split(/\s*,\s*/)) { if (!label || seen.has(label) || daysUntil(date) < 0) continue; seen.add(label); out.push({ label, state: s.state, date, days: daysUntil(date), entity: w.entity }); }
+      const seen = new Set(), seenPickup = new Set();
+      for (const [date, types] of many.sort((a, b) => a[0].localeCompare(b[0]))) {
+        const days = daysUntil(date);
+        if (days < 0) continue;
+        for (const label of types.split(/\s*,\s*/)) {
+          const stream = JSON.stringify([w.entity, label]), pickup = JSON.stringify([stream, date]);
+          if (!label || seenPickup.has(pickup) || (days > 1 && seen.has(stream))) continue;
+          seenPickup.add(pickup);
+          seen.add(stream);
+          out.push({ label, state: s.state, date, days, entity: w.entity, stream });
+        }
+      }
       continue;
     }
     const date = wasteDate(s), days = date ? daysUntil(date) : (num(s.attributes?.Days_until) ?? null);
-    out.push({ label: w.label || s.attributes.friendly_name, state: s.state, date, days, entity: w.entity, color: w.color });
+    out.push({ label: w.label || s.attributes.friendly_name, state: s.state, date, days, entity: w.entity, stream: w.entity, color: w.color, statusHelper });
   }
   // only a calendar: Home Assistant keeps its next event in the attributes
   if (!out.length && auto) for (const id of candidates(hass)) {
     const s = hass.states[id], date = domain(id) === "calendar" ? String(s?.attributes?.start_time || "").slice(0, 10) : "";
-    if (date && soon(date) && s.attributes.message) out.push({ label: s.attributes.message, state: date, date, days: Math.max(0, daysUntil(date)), entity: id });
+    if (date && soon(date) && s.attributes.message) out.push({ label: s.attributes.message, state: date, date, days: daysUntil(date), entity: id, stream: JSON.stringify([id, s.attributes.message]) });
   }
   return out.sort((a, b) => (a.days ?? 99) - (b.days ?? 99));
 }

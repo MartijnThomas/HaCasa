@@ -41,7 +41,8 @@ import { washDataButtons, washDataRows } from "./integrations/washdata.js";
 import { actionCardEditor, addPopup, hiddenPopup, canEdit, isBuiltin, TPL_ASK, groupCandidates, hoursLabel, addKey } from "./edit.js";
 import { wasteList } from "./waste.js";
 import { binColor } from "./waste-art.js";
-import { wasteOutItems } from "./waste-card.js";
+import { wastePickupControls } from "./waste-card.js";
+import { pickupNear, wasteEntries } from "./waste-status.js";
 import { homeCards, templateOf, pressDir, lightState, addedCard, climateCard, climateModeLabel, coverText } from "./cards.js";
 import { leavingPopup, coversPopup, nightDefault } from "./situation.js";
 import { GRAPH_HOURS, graphCard } from "./graph.js";
@@ -512,10 +513,13 @@ export function renderPopup(p, pop) {
         <ul>${m.map(s => li(s.attributes.icon || "mdi:" + ({ light: "lightbulb-outline", switch: "toggle-switch-outline", cover: "window-shutter", media_player: "speaker", binary_sensor: "radiobox-marked", lock: "lock-outline", climate: "thermostat", fan: "fan" }[s.entity_id.split(".")[0]] || "circle-outline"),
           s.attributes.friendly_name || s.entity_id, String(hass.formatEntityState?.(s) ?? s.state), { on: isOn(s), sub: areaOf(s.entity_id), onclick: () => open(s) }))}</ul>`);
     }
-    case "waste":
-      return wrap(t("Afval"), home.waste[0] ? `${home.waste[0].label} ${wasteWhen(home.waste[0])}` : t("Geen data"), t("Ophaaldagen"), html`
-        ${wasteOutItems(p, home.waste) ? modes(wasteOutItems(p, home.waste), "n2") : nothing}
-        <ul>${home.waste.map((w, i) => li("mdi:trash-can-outline", html`<i class="dot" style="background:${binColor(w)}"></i>${w.label}`, wasteWhen(w), { on: i === 0, sub: w.days > 7 && w.date ? localDate(w.date).toLocaleDateString(locale(), { weekday: "long" }) : "" }))}</ul>`);
+    case "waste": {
+      const entries = wasteEntries(p, home.waste), later = entries.filter(w => !pickupNear(w));
+      return wrap(t("Afval"), t("Ophaaldagen"), "", html`
+        ${wastePickupControls(p, entries)}
+        ${later.length ? html`<ul>${later.map(w => li("mdi:trash-can-outline", html`<i class="dot" style="background:${binColor(w)}"></i>${w.label}`, wasteWhen(w), { sub: w.days > 7 && w.date ? localDate(w.date).toLocaleDateString(locale(), { weekday: "long" }) : "" }))}</ul>` : nothing}
+        ${!entries.length ? t("Geen data") : nothing}`);
+    }
     case "people":
       return wrap(t("Wie is thuis"), t("{n} van {m}", { n: home.home, m: home.persons.length }), home.persons.filter(atHome).map(s => s.attributes.friendly_name).join(", ") || t("Niemand thuis"), html`
         <ul>${home.persons.map(s => li("mdi:account-outline", s.attributes.friendly_name, atHome(s) ? t("Thuis") : s.state === "not_home" ? t("Weg") : s.state, { on: atHome(s), sub: personTravel(p, s) || relTime(s.last_changed), img: s.attributes.entity_picture || null }))}</ul>`);
