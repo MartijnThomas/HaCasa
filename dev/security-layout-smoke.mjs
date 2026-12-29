@@ -107,6 +107,37 @@ for (const [label, width, height, mobile, columns] of [
   });
 }
 
+await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+await step("Connections · one selected alarm and one read-only control", async () => {
+  const error = await open("/-/settings", ".settings");
+  if (error) return error;
+  return evaluate(`(async () => {
+    const p = document.querySelector("hacasa-nova"), root = p.renderRoot;
+    const wait = async f => {
+      for (let i = 0; i < 50; i++) { const v = f(); if (v) return v; await new Promise(r => setTimeout(r, 80)); }
+    };
+    if (!await wait(() => p.draft && p.userConfig !== undefined && p.home.alarm)) return "settings not ready";
+    const original = p.home.alarm;
+    const id = "alarm_control_panel.second_test";
+    p.hass = { ...p.hass, states: { ...p.hass.states, [id]: { ...original, entity_id: id,
+      attributes: { ...original.attributes, friendly_name: "Second alarm" } } } };
+    p.draft = { ...p.draft, home: { ...p.draft.home, alarmPanel: original.entity_id, alarmReadOnly: false } };
+    p.stab = "conn"; p.sgrpOpen = "conn|Alarm"; p.sopen = true; p.requestUpdate();
+    const group = () => root.querySelector('.sgrp[data-g="Alarm"]');
+    const select = await wait(() => group()?.querySelector("select"));
+    if (!select) return "shared alarm selector missing";
+    if (group().querySelectorAll('input[type="checkbox"]').length !== 1) return "expected one read-only control";
+    select.value = id; select.dispatchEvent(new Event("change", { bubbles: true }));
+    if (!await wait(() => p.draft.home.alarmPanel === id)) return "selection not stored in draft";
+    group().querySelector('input[type="checkbox"]').click();
+    if (!await wait(() => p.draft.home.alarmReadOnly === true)) return "read-only not stored in draft";
+    if (!await p.saveSettings()) return "shared alarm settings did not save";
+    p.openPopup({ type: "alarm", entity: id });
+    const details = await wait(() => root.querySelector(".popup"));
+    return p.home.alarm.entity_id === id && !!details ? "" : "saved alarm not active";
+  })()`);
+});
+
 ws.close();
 chrome.kill();
 server.close();

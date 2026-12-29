@@ -16,11 +16,11 @@ jobs:
       - run: npm run i18n:check -- en
       - run: npm run build -- --fork
       - run: node --check dist-fork/hacasa-nova-fork.js
-      - run: cp dist-fork/hacasa-nova-fork.js dist-fork/hacasa-nova-fork-integrated.js
+      - run: cp dist-fork/hacasa-nova-fork.js dist-fork/hacasa-nova-fork-alarm-connections.js
       - uses: actions/upload-artifact@v4
         with:
-          name: hacasa-nova-fork-integrated
-          path: dist-fork/hacasa-nova-fork-integrated.js
+          name: hacasa-nova-fork-alarm-connections
+          path: dist-fork/hacasa-nova-fork-alarm-connections.js
           if-no-files-found: error
       - name: Check camera and alarm controls across screen sizes
         run: |
