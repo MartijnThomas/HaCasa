@@ -132,9 +132,13 @@ await step("Connections · one selected alarm and one read-only control", async 
     group().querySelector('input[type="checkbox"]').click();
     if (!await wait(() => p.draft.home.alarmReadOnly === true)) return "read-only not stored in draft";
     if (!await p.saveSettings()) return "shared alarm settings did not save";
+    p.leaveSettings();
+    if (!await wait(() => !p.settings)) return "settings did not close";
+    if (!await wait(() => p.home.alarm?.entity_id === id)) return "saved alarm not active: " + p.home.alarm?.entity_id;
     p.openPopup({ type: "alarm", entity: id });
-    const details = await wait(() => root.querySelector(".popup"));
-    return p.home.alarm.entity_id === id && !!details ? "" : "saved alarm not active";
+    const popup = await wait(() => root.querySelector(".popup"));
+    if (!popup) return "saved alarm popup missing";
+    return /Status only|Alleen status/.test(popup.textContent) ? "" : "saved alarm popup is not read-only";
   })()`);
 });
 
