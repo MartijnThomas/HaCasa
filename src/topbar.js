@@ -63,7 +63,7 @@ export function topbarFields(p, tbc, setTb, row) {
     ${row(t("Wie is thuis"), box(tbc.people !== false, v => setTb("people", v ? undefined : false)), t("hoeveel mensen thuis zijn; tik voor wie waar is"))}
     ${tbc.people !== false && everyone.length ? row(t("Wie telt mee"), html`<div class="chips">${everyone.map(s => { const on = !chosen || chosen.includes(s.entity_id);
       return html`<button class=${on ? "on" : ""} @click=${() => { const c = chosen || everyone.map(x => x.entity_id), l = on ? c.filter(x => x !== s.entity_id) : [...c, s.entity_id]; setTb("persons", l.length === everyone.length ? undefined : l); }}>${s.attributes.friendly_name || s.entity_id}</button>`; })}</div>`, t("standaard iedereen")) : nothing}
-    ${row(t("Alarm"), box(tbc.alarm !== false, v => setTb("alarm", v ? undefined : false)), t("de stand van het alarm; tik voor de bediening"))}
+    ${row(t("Alarm"), box(tbc.alarm !== false, v => setTb("alarm", v ? undefined : false)), t("de stand van het alarm; tik voor details"))}
     ${tbc.alarm !== false ? row(t("Welk alarm"), select(hass, "alarm_control_panel", tbc.alarmEntity, v => setTb("alarmEntity", v || undefined), { empty: t("zoals de beveiligingskaart") })) : nothing}
     ${row(t("Meldingen"), box(!!tbc.notifications, v => setTb("notifications", v || undefined)), t("de meldingen van Home Assistant, in een lijstje onder de knop. Op een telefoon staat de bel er altijd, want daar zit de meldingenregel in"))}
     ${row(t("Assist"), box(!!tbc.assist, v => setTb("assist", v || undefined)), t("praat met de assistent van Home Assistant, zoals in zijn eigen Assist-venster"))}

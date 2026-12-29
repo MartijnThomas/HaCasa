@@ -8,7 +8,7 @@
 import { t } from "./i18n.js";
 
 /** settings of the house: one value for everyone, changed by an admin */
-const HOUSE = new Set(["title", "setupDone", "importedAt", "templates", "modes", "situations", "situationEntity", "nightDim", "leavingArm", "leavingDoor", "leavingHide",
+const HOUSE = new Set(["title", "setupDone", "importedAt", "templates", "modes", "situations", "situationEntity", "nightDim", "alarmStatusOnly", "leavingArm", "leavingDoor", "leavingHide",
   "media", "music", "photos", "outUv", "outAqi"]);
 /** inside "home": the connections and the doorbell are the house's, the rest of the start page is personal */
 const HOUSE_HOME = new Set(["energy", "calendars", "waste", "wasteReminders", "doorbell", "birthdays", "planes"]);
