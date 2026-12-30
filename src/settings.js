@@ -8,6 +8,7 @@ import { saverCfg } from "./saver.js";
 import { saverSettings, saverSettingsStyles } from "./saver-settings.js";
 import { festSettings } from "./fest-settings.js";
 import { alarmReadOnly, configuredAlarmId, hacasaAlarm } from "./alarm.js";
+import { roomCarTrackers } from "./car-background.js";
 import { situationOf, SITUATION_LABEL } from "./situation.js";
 // Settings page: edits a draft of the config and stores it per user with Home Assistant's
 // frontend user-data storage (frontend/set_user_data). config.json stays the base; user data overrides it.
@@ -240,9 +241,9 @@ export const ofDomains = (hass, doms) => {
 const _stripped = new WeakMap();
 /** how many settings differ between two configs, counted per value (a list counts as one) */
 const stripped = o => { if (!o || typeof o !== "object") return JSON.stringify(o); let v = _stripped.get(o); if (v === undefined) { v = JSON.stringify(o, (k, x) => x === undefined ? undefined : x); _stripped.set(o, v); } return v; };
-export const select = (hass, dom, v, on, { empty = t("automatisch"), filter = null, none = false, resetOnChange = false, keepMissing = false } = {}) => {
+export const select = (hass, dom, v, on, { empty = t("automatisch"), filter = null, none = false, resetOnChange = false, keepMissing = false, ariaLabel } = {}) => {
   const all = ofDomains(hass, dom), opts = filter ? all.filter(filter) : all;
-  return html`<select @change=${e => {
+  return html`<select aria-label=${ariaLabel || nothing} @change=${e => {
     const value = e.currentTarget.value || null;
     if (resetOnChange) e.currentTarget.value = "";
     on(value);
@@ -342,6 +343,9 @@ export function renderSettings(p) {
   const goRow = (title, state, onclick, sub) => INDEX ? nothing : side ? html`<section class="sgrp fold" data-g=${title}><h3><button @click=${onclick}><span>${title}</span><small>${state}</small><ha-icon icon="mdi:chevron-right"></ha-icon></button></h3></section>`
     : html`<section class="sgrp" data-g=${title}><h3>${title}</h3><div class="list">${fdiv(title, html`<button @click=${onclick}>${t("Instellen")}</button>`, sub)}</div></section>`;
   const go = (label, onclick) => html`<button @click=${onclick}>${label}</button>`;
+  const forkRow = (label, sub, { pr, open, martijn = false } = {}) => html`<div class="f">
+    <span>${label}${martijn ? martijnTag() : forkTag(label)}${pr ? prTag(pr, martijn) : nothing}<small>${sub}</small></span>${open}
+  </div>`;
   const pageName = key => key === "home" ? t("Startpagina") : (p.rooms.find(r => r.id === key)?.name || key);
   const cardSummary = c => [c.hideWarn && t("waarschuwing uit"), c.hideUv && t("UV uit"), c.hideAqi && t("luchtkwaliteit uit"), c.name && t("naam: {n}", { n: c.name }), c.icon && t("icoon: {n}", { n: c.icon }), c.tap === "popup" && t("tikken opent details"), c.confirm && t("Eerst bevestigen").toLowerCase(), c.measureOnly && t("Alleen meten").toLowerCase(), c.hidden && t("verborgen"), c.showOn === "phone" && t("alleen op telefoon"), c.showOn === "desktop" && t("alleen op tablet en computer"), c.noColor && t("kleur uit"), c.noArt && t("albumhoes uit"), c.noMode && t("modusknoppen uit"), c.noPreset && t("thuis/weg uit"), c.live && t("live beeld"), c.noAppliance && t("apparaatfuncties uit"), c.threshold != null && t("drempel {n} W", { n: c.threshold })].filter(Boolean).join(" · ");
   const ename = id => id && hass.states[id] ? hass.states[id].attributes.friendly_name || id : null;
@@ -611,22 +615,48 @@ export function renderSettings(p) {
 
     fork: () => html`
       ${grp(t("Herkenbaar op de startpagina"), () => field(t("Fork-teken op het huisje"), check(!d.noForkBadge, v => set("noForkBadge", v ? undefined : true)), t("klein teken op het HaCasa-logo linksboven, zodat je ziet dat dit de fork is")), { flat: true })}
-      ${grp(t("Martijns uitbreidingen"), () => [
-        [t("Alarm voor HaCasa"), t("Kies onder Verbindingen een gedeeld alarm en toon het desgewenst zonder bediening."), 359],
-        [t("Afvalstatus en herinneringen"), t("Houd de status bij per afvalstroom en stel onder Verbindingen helpers en pushmeldingen in."), 358],
-        [t("Grotere camerabeelden"), t("Kies op de beveiligingspagina voor grotere camerabeelden met één kolom op je telefoon en twee op grotere schermen.")],
-        [t("Pollen in de weerpopup"), t("Bekijk de pollenverwachting in dezelfde indeling als wind, UV en luchtkwaliteit."), 360],
-        [t("Detectietypes"), t("Kies welke detecties in de meldingsbalk en op kamerkaarten verschijnen en stel zo nodig het type per sensor in."), 266],
-        [t("Cameradetecties"), t("Bekijk in de camerapopup de detecties van de laatste 24 uur en filter ze op type."), 335],
-        [t("Auto aanwezig"), t("Kies in de kamerinstellingen een tweede achtergrondfoto voor wanneer je auto thuis is."), 339],
-      ].map(([label, sub, pr]) => html`<div class="f"><span>${label}${martijnTag()}${pr ? prTag(pr, true) : nothing}<small>${sub}</small></span></div>`),
-      { flat: true, foot: t("Blauwe labels met Martijn herken je bij deze uitbreidingen. Gele Fork-labels horen bij Coasting.") })}
-      ${grp(t("Werkt anders, zonder instelling"), () => FORK_DIFF.map(([what, was, now, pr]) => fdiv(t(what), nothing, html`${t(was)}<br>${t(now)}${pr ? html`<br>${prTag(pr)}` : nothing}`)), { flat: true })}
+      ${grp(t("Werkt anders, zonder instelling"), () => {
+        const cams = ofDomains(hass, "camera");
+        const openCamera = s => p.openPopup({ type: "camera", s, cameraFiltersOpen: true });
+        const cameraLink = cams.length === 1 ? go(t("Openen"), () => openCamera(cams[0]))
+          : cams.length > 1 ? select(hass, "camera", null, id => { if (id && hass.states[id]) openCamera(hass.states[id]); }, { empty: t("Kies een camera"), resetOnChange: true, ariaLabel: t("Kies een camera") }) : nothing;
+        return [
+          ...FORK_DIFF.map(([what, was, now, pr]) => forkRow(t(what), html`${t(was)}<br>${t(now)}`, { pr })),
+          forkRow(t("Pollen in de weerpopup"), t("Bekijk de pollenverwachting in dezelfde indeling als wind, UV en luchtkwaliteit."), {
+            martijn: true, pr: 360, open: p.home?.weather ? go(t("Openen"), () => p.openPopup({ type: "weather", focus: "pollen" })) : nothing,
+          }),
+          forkRow(t("Cameradetecties"), t("Bekijk in de camerapopup de detecties van de laatste 24 uur en filter ze op type."), { martijn: true, pr: 335, open: cameraLink }),
+        ];
+      }, { flat: true })}
       ${grp(t("Extra kaarten"), () => [["Planten", "bodemvocht, de dorstigste bovenaan"], ["Dagboek", "het verhaal van de dag"]].map(([l, sub]) => fdiv(t(l), nothing, t(sub))), { flat: true, foot: t("toevoegen via Bewerken → Kaart toevoegen") })}
       ${INDEX ? nothing : grp(t("Extra functies en instellingen"), () => {
         const found = collect();
-        return FORK_ONLY.map(k => { const l = t(k), x = found.find(r => r.label === l); return html`<div class="f"><span>${l}${forkTag(l)}<small>${x ? pathOf(x) : k === "Tijdreis" ? t("in het menu Meer") : t("verschijnt zodra de bijbehorende instelling aan staat")}</small></span>${x ? go(t("Openen"), () => goTo(x)) : nothing}</div>`; });
-      }, { flat: true, foot: t("in de instellingen herken je ze aan het label Fork") })}`,
+        const settingsLink = (cat, grp) => cats.some(c => c.id === cat)
+          ? go(t("Openen"), () => goTo({ cat, grp })) : nothing;
+        const rooms = p.rooms.filter(r => roomCarTrackers(hass, r).length || pageMode(pageBg(ld, r.id)) === "car");
+        const openRoom = key => { p.sgrpOpen = "page|bg"; p.openPopup({ type: "page", key, tab: "bg" }); };
+        const roomLink = rooms.length === 1 ? go(t("Openen"), () => openRoom(rooms[0].id))
+          : rooms.length ? html`<select aria-label=${t("Kies een kamer")} @change=${e => { const id = e.currentTarget.value; e.currentTarget.value = ""; if (id) openRoom(id); }}>
+              <option value="">${t("Kies een kamer")}</option>${rooms.map(r => html`<option value=${r.id}>${r.name}</option>`)}
+            </select>`
+          : settingsLink("bg", t("Per pagina"));
+        const openCameraLayout = () => {
+          if (dirty && !confirm(t("Wijzigingen niet opgeslagen. Toch sluiten?"))) return;
+          p.pageFilter = { ...p.pageFilter, secPick: true };
+          p.goPath("__beveiliging__");
+        };
+        return [
+          ...FORK_ONLY.map(k => {
+            const label = t(k), x = found.find(r => r.label === label);
+            return forkRow(label, x ? pathOf(x) : k === "Tijdreis" ? t("in het menu Meer") : t("verschijnt zodra de bijbehorende instelling aan staat"), { open: x ? go(t("Openen"), () => goTo(x)) : nothing });
+          }),
+          forkRow(t("Alarm voor HaCasa"), t("Kies onder Verbindingen een gedeeld alarm en toon het desgewenst zonder bediening."), { martijn: true, pr: 359, open: hass.user?.is_admin ? settingsLink("conn", t("Alarm")) : nothing }),
+          forkRow(t("Afvalstatus en herinneringen"), t("Houd de status bij per afvalstroom en stel onder Verbindingen helpers en pushmeldingen in."), { martijn: true, pr: 358, open: settingsLink("conn", t("Afval")) }),
+          forkRow(t("Grotere camerabeelden"), t("Kies op de beveiligingspagina voor grotere camerabeelden met één kolom op je telefoon en twee op grotere schermen."), { martijn: true, open: ofDomains(hass, "camera").length ? go(t("Openen"), openCameraLayout) : nothing }),
+          forkRow(t("Detectietypes"), t("Kies welke detecties in de meldingsbalk en op kamerkaarten verschijnen en stel zo nodig het type per sensor in."), { martijn: true, pr: 266, open: settingsLink("dev", t("Detectietypes")) }),
+          forkRow(t("Auto aanwezig"), t("Kies in de kamerinstellingen een tweede achtergrondfoto voor wanneer je auto thuis is."), { martijn: true, pr: 339, open: roomLink }),
+        ];
+      }, { flat: true, foot: t("Blauwe labels met Martijn herken je bij deze uitbreidingen. Gele Fork-labels horen bij Coasting.") })}`,
   };
 
   /** every row of the settings, by building each category once */

@@ -2,7 +2,7 @@
 export const meta = { name: "English", locale: "en-GB" };
 export default {
   "toegevoegd in Martijns fork": "added in Martijn’s fork",
-  "Martijns uitbreidingen": "Martijn’s additions",
+  "Kies een camera": "Choose a camera",
   "Kies onder Verbindingen een gedeeld alarm en toon het desgewenst zonder bediening.": "Select a shared alarm under Connections and optionally display it without controls.",
   "Afvalstatus en herinneringen": "Waste status and reminders",
   "Houd de status bij per afvalstroom en stel onder Verbindingen helpers en pushmeldingen in.": "Track each waste stream and configure helpers and push notifications under Connections.",
