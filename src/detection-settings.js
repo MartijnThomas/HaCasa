@@ -1,7 +1,7 @@
 import { html, nothing } from "lit";
 import { t } from "./i18n.js";
 import { DETECTION_TYPES, detectionMappingEntries } from "./detections.js";
-import { field, check } from "./settings.js";
+import { field, check, forkTag } from "./settings.js";
 
 export const detectionName = type => ({ motion: t("Beweging"), presence: t("Aanwezigheid"), person: t("Personen"), vehicle: t("Voertuigen"), animal: t("Dieren") })[type] || t("Beweging");
 export const detectionIcon = type => ({ motion: "mdi:motion-sensor", presence: "mdi:home-account", person: "mdi:account", vehicle: "mdi:car", animal: "mdi:paw" })[type] || "mdi:motion-sensor";
@@ -23,7 +23,7 @@ export function detectionSensorFields(panel, config, update) {
   const setType = (id, type) => update({ ...(config.home?.detectionKinds || {}), [id]: type || undefined });
   const label = entry => entry.state?.attributes?.friendly_name || entry.id;
   return html`<details class="detection-mapping">
-    <summary class="f"><span>${t("Detectietypes per sensor")} <small>${t("{n} sensoren", { n: mapped.length })}</small></span><ha-icon icon="mdi:chevron-down"></ha-icon></summary>
+    <summary class="f"><span>${t("Detectietypes per sensor")}${forkTag(t("Detectietypes per sensor"))}<small>${t("{n} sensoren", { n: mapped.length })}</small></span><ha-icon icon="mdi:chevron-down"></ha-icon></summary>
     <div class="detection-map-rows">
       ${mapped.length ? mapped.map(entry => field(label(entry), html`<select aria-label=${label(entry)} title=${entry.id} @change=${event => setType(entry.id, event.target.value)}>
         <option value="" ?selected=${!entry.override}>${t("Automatisch")}</option>

@@ -1,5 +1,6 @@
 import { html, nothing } from "lit";
 import { t } from "./i18n.js";
+import { martijnTag } from "./settings.js";
 import { reminderStreams, wasteContainerLabel, wasteReminderPayload, wasteTargets } from "./waste-reminders.js";
 
 const tests = new WeakMap();
@@ -82,7 +83,7 @@ export function wasteReminderFields(p, home, setHome, field, fdiv) {
       ${field(t("Weer binnenzetten"), toggle(config.in !== false, on => set("in", on)))}
       ${config.in !== false ? clock("inTime", t("Tijd op de ophaaldag")) : nothing}
       ${targets.length ? targets.map(id => field(hass.services.notify[id]?.name || id.slice("mobile_app_".length).replaceAll("_", " "),
-        toggle(devices.includes(id), on => set("devices", on ? [...devices, id] : devices.filter(d => d !== id)))))
+        toggle(devices.includes(id), on => set("devices", on ? [...devices, id] : devices.filter(d => d !== id))), undefined, martijnTag()))
         : field(t("Meldingsapparaten"), html`<span>${t("Geen apparaten met de Home Assistant-app gevonden.")}</span>`)}
       ${fdiv(t("Testmelding"), html`
         <button type="button" ?disabled=${!testStream || !testTargets.length || !kinds.length || test?.busy}
@@ -93,7 +94,7 @@ export function wasteReminderFields(p, home, setHome, field, fdiv) {
       `, t("Je ontvangt direct een pushmelding via de Home Assistant-app op de geselecteerde apparaten. Houd de ontvangen melding ingedrukt voor de acties."))}
       ${streams.map(w => field(w.label || hass.states[w.entity]?.attributes?.friendly_name || w.entity,
         toggle(w.reminders !== false, on => setHome("waste", home.waste.map(row => row === w ? { ...w, reminders: on } : row))),
-        t("Herinneringen voor deze afvalstroom")))}
+        t("Herinneringen voor deze afvalstroom"), martijnTag()))}
     ` : nothing}
   `;
 }

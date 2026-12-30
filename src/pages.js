@@ -4,6 +4,7 @@ import { t, tn, locale, timeOpts } from "./i18n.js";
 import { html, nothing } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { alarmStatusOnly } from "./alarm.js";
+import { forkTag } from "./settings.js";
 import { domain, num, isOn, unavailable, isDown, relTime, vpSmall } from "./util.js";
 
 import { pressDir, label, cardCfg, camStream, ico, anyIco, energyOf } from "./cards.js";
@@ -415,7 +416,7 @@ function security(p) {
     tools: html`<div class="seg pseg security-pick-toggle">
       <button class=${pick ? "on" : ""} @click=${() => { p.pageFilter = { ...(p.pageFilter || {}), secPick: !pick }; }}>${pick ? t("Klaar") : t("Kiezen")}</button>
       ${pick && cams.length ? html`<button type="button" class=${largeCameras ? "on" : ""} aria-pressed=${largeCameras ? "true" : "false"}
-        @click=${() => p.saveUser({ security: { ...(p.userConfig?.security || {}), largeCameras: !largeCameras } })}>${t("Grotere camerabeelden")}</button>` : nothing}
+        @click=${() => p.saveUser({ security: { ...(p.userConfig?.security || {}), largeCameras: !largeCameras } })}>${t("Grotere camerabeelden")}${forkTag(t("Grotere camerabeelden"))}</button>` : nothing}
     </div>`,
     body: html`
       ${pick ? html`<div class="secpick"><ha-icon icon="mdi:eye-outline"></ha-icon><span>${t("Tik op een camera of sensor om hem te verbergen of weer te tonen.")}</span><b>${t("{n} verborgen", { n: hide.size })}</b></div>` : nothing}

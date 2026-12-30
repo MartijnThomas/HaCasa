@@ -11,6 +11,7 @@ import { t, locale, timeOpts } from "./i18n.js";
 import { cardCfg } from "./cards.js";
 import { labelClick, atHome } from "./util.js";
 import { carTrackerState } from "./car-background.js";
+import { forkTag } from "./settings.js";
 import { photoField, imageSrc } from "./photopick.js";
 import { isAbstract } from "./abstract.js";
 import { landOf, landId } from "./saver-land.js";
@@ -93,17 +94,17 @@ export function bgEditor(p, { d, upd, pick, mode, modes, setMode = k => upd({ bg
   return html`
     <div class="form"><div class="f"><span>${t("Soort achtergrond")}<small>${sub}</small></span>
       <div class="seg">${modes.map(k => { const off = k === "live" && abs && mode !== "live";   // lights and effects need a real photo of the room
-        return html`<button class=${mode === k ? "on" : ""} ?disabled=${off} title=${off ? t("niet bij een achtergrond van HaCasa: kies eerst een eigen foto") : ""} @click=${() => { if (k !== mode) setMode(k); }}>${names[k]}</button>`; })}</div></div>
+        return html`<button class=${mode === k ? "on" : ""} ?disabled=${off} title=${off ? t("niet bij een achtergrond van HaCasa: kies eerst een eigen foto") : ""} @click=${() => { if (k !== mode) setMode(k); }}>${names[k]}${k === "car" ? forkTag(names[k]) : nothing}</button>`; })}</div></div>
       ${mode === "default" ? html`<div class="f"><span>${t("Nu te zien")}</span>${def}</div>` : nothing}
       ${mode === "one" || mode === "live" ? html`<div class="f"><span>${t("Foto")}${mode === "live" && abs ? html`<small>${t("licht en effecten werken niet op een achtergrond van HaCasa; kies een eigen foto van de kamer")}</small>` : nothing}</span>${ph("image", placeholder, mode === "one" ? clear : undefined)}</div>` : nothing}
-      ${mode === "car" ? html`<label class="f" @click=${labelClick}><span>${t("Locatie van de auto")}<small>${t("kies de locatie-entiteit van de auto die aan deze kamer is toegewezen")}</small></span>
+      ${mode === "car" ? html`<label class="f" @click=${labelClick}><span>${t("Locatie van de auto")}${forkTag(t("Locatie van de auto"))}<small>${t("kies de locatie-entiteit van de auto die aan deze kamer is toegewezen")}</small></span>
           <select @change=${e => upd({ carTracker: e.target.value || undefined })}>
             <option value="" ?selected=${!d.carTracker}>${t("kies")}</option>
             ${d.carTracker && !carTrackers.includes(d.carTracker) ? html`<option value=${d.carTracker} selected>${d.carTracker} · ${t("niet in deze kamer")}</option>` : nothing}
             ${carTrackers.map(id => html`<option value=${id} ?selected=${id === d.carTracker}>${p.hass.states[id]?.attributes?.friendly_name || p.hass.entities?.[id]?.name || id}</option>`)}
           </select></label>
-        <div class="f"><span>${t("Foto zonder auto")}</span>${ph("image")}</div>
-        <div class="f"><span>${t("Foto met auto")}<small>${t("dezelfde foto met de auto; vervaagt erin zolang de auto thuis is")}</small></span>${ph("imageCar")}</div>` : nothing}
+        <div class="f"><span>${t("Foto zonder auto")}${forkTag(t("Foto zonder auto"))}</span>${ph("image")}</div>
+        <div class="f"><span>${t("Foto met auto")}${forkTag(t("Foto met auto"))}<small>${t("dezelfde foto met de auto; vervaagt erin zolang de auto thuis is")}</small></span>${ph("imageCar")}</div>` : nothing}
       ${mode === "land" ? landFields(p, landOf(d.image), x => upd({ image: landId({ ...landOf(d.image), ...x }) }), { where: tryAt }) : nothing}
       ${mode === "daynight" ? (() => { const dk = d.nightBy === "dark", dark = p.isDark;
         return html`<div class="f"><span>${t("Wisselen bij")}<small>${dk ? t("de donkere modus van Classic of van Home Assistant; nu: {now}", { now: dark ? t("donker") : t("licht") })

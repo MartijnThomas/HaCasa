@@ -2,7 +2,7 @@
 import { html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { t } from "./i18n.js";
-import { ofDomains, select, text } from "./settings.js";
+import { forkTag, ofDomains, select, text } from "./settings.js";
 import { findWaste, supportsWasteHelper, wasteAuto, wasteList } from "./waste.js";
 import { binColor } from "./waste-art.js";
 import { CAN_STORE_WASTE, provisionWasteHelpers } from "./waste-helpers.js";
@@ -74,7 +74,7 @@ export function wasteFields(p, value, save, isCurrent) {
     <div class="wsfoot">
       <button type="button" class="wsbtn" @click=${() => put([...sources, { entity: null, label: "" }])}>${t("+ afvalstroom")}</button>
       <button type="button" class="wsbtn" ?disabled=${!rows.length} @click=${() => put(undefined)}>${t("automatisch")}</button>
-      ${admin ? html`<button type="button" class="wsbtn" ?disabled=${!missing.length} @click=${generate}>${busy ? t("Statushelpers genereren…") : t("Genereer statushelpers")}</button>` : nothing}
+      ${admin ? html`<button type="button" class="wsbtn" ?disabled=${!missing.length} @click=${generate}>${busy ? t("Statushelpers genereren…") : t("Genereer statushelpers")}${forkTag(t("Genereer statushelpers"))}</button>` : nothing}
     </div>
 
     <div class="wsfeedback" role="status" aria-atomic="true">
@@ -84,7 +84,7 @@ export function wasteFields(p, value, save, isCurrent) {
     </div>
 
     ${eligible.length ? html`<section class="wsstatus" aria-label=${t("Statushelpers")}>
-      <b>${t("Statushelpers")}</b>
+      <b>${t("Statushelpers")}${forkTag(t("Statushelpers"))}</b>
       <small>${t("Wijs per afvalstroom een teksthelper toe of wijzig een bestaande koppeling.")}</small>
       ${repeat(eligible, w => w.entity, w => {
         const current = w.statusHelper;

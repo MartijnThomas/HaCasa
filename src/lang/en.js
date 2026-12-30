@@ -1,6 +1,19 @@
 // English. Keys are the Dutch text used in the source; see src/i18n.js for how to add a language.
 export const meta = { name: "English", locale: "en-GB" };
 export default {
+  "toegevoegd in Martijns fork": "added in Martijn’s fork",
+  "Martijns uitbreidingen": "Martijn’s additions",
+  "Kies onder Verbindingen een gedeeld alarm en toon het desgewenst zonder bediening.": "Select a shared alarm under Connections and optionally display it without controls.",
+  "Afvalstatus en herinneringen": "Waste status and reminders",
+  "Houd de status bij per afvalstroom en stel onder Verbindingen helpers en pushmeldingen in.": "Track each waste stream and configure helpers and push notifications under Connections.",
+  "Kies op de beveiligingspagina voor grotere camerabeelden met één kolom op je telefoon en twee op grotere schermen.": "Show larger camera previews on the Security page, with one column on phones and two on larger screens.",
+  "Pollen in de weerpopup": "Pollen in the weather popup",
+  "Bekijk de pollenverwachting in dezelfde indeling als wind, UV en luchtkwaliteit.": "See pollen forecasts in the same layout as wind, UV and air quality.",
+  "Kies welke detecties in de meldingsbalk en op kamerkaarten verschijnen en stel zo nodig het type per sensor in.": "Choose which detections appear in the banner and on room cards, and assign sensor types when needed.",
+  "Cameradetecties": "Camera detections",
+  "Bekijk in de camerapopup de detecties van de laatste 24 uur en filter ze op type.": "View the last 24 hours of detections in the camera popup and filter them by type.",
+  "Kies in de kamerinstellingen een tweede achtergrondfoto voor wanneer je auto thuis is.": "Choose a second room background photo for when your car is home.",
+  "Blauwe labels met Martijn herken je bij deze uitbreidingen. Gele Fork-labels horen bij Coasting.": "Blue Martijn labels identify these additions. Yellow Fork labels identify Coasting’s additions.",
   "Auto aanwezig": "Car present",
   "een andere foto wanneer de auto thuis is": "a different photo when the car is at home",
   "Locatie van de auto": "Car location",

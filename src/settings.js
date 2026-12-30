@@ -12,7 +12,7 @@ import { situationOf, SITUATION_LABEL } from "./situation.js";
 // Settings page: edits a draft of the config and stores it per user with Home Assistant's
 // frontend user-data storage (frontend/set_user_data). config.json stays the base; user data overrides it.
 // The page is split into eight categories (left) so each topic stays small.
-import { t, locale, LANGUAGES, timeOpts } from "./i18n.js";
+import { t, getLang, locale, LANGUAGES, timeOpts } from "./i18n.js";
 import { attentionSettings } from "./attention-settings.js";
 import { selectedDetectionTypes, detectionType } from "./detections.js";
 import { detectionTypeFields, detectionSensorFields } from "./detection-settings.js";
@@ -181,11 +181,27 @@ const FORK_DIFF = [
   ["Kaarten schuiven", "origineel: het wiel en slepen bewegen de rij elk op hun eigen manier", "deze fork: wiel, zijwaarts scrollen en slepen zijn één vloeiende beweging, die op een hele kaart stopt"],
   ["Hoeken van de tegels op een groepskaart", "origineel: een thema met ronde knoppen maakt er ovalen van", "deze fork: hooguit licht afgerond, zodat ze bij de kaart passen"],
 ];
-let forkSet = null, forkPr = null, forkLang = null;
-const prTag = pr => html`<a class="fk pr" href=${`https://github.com/damianeickhoff/HaCasa/pull/${pr}`} target="_blank" rel="noopener" title=${t("als pull request voorgesteld aan de originele HaCasa, nog niet overgenomen")} @click=${e => e.stopPropagation()}>PR #${pr}</a>`;
-const forkOnly = label => { const l = t("Weerkaart"); if (forkLang !== l) { forkLang = l; forkSet = new Set([...FORK_ONLY, "Deze fork", "Planten", "Dagboek", ...FORK_DIFF.map(x => x[0])].map(k => t(k))); forkPr = new Map(Object.entries(UPSTREAM_PR).map(([k, n]) => [t(k), n])); } return typeof label === "string" && forkSet.has(label); };
+const MARTIJN_OPTIONS = [
+  "Alarm voor HaCasa", "Alleen status tonen in HaCasa", "Statushelpers", "Genereer statushelpers",
+  "Afvalherinneringen inschakelen", "Buitenzetten", "Weer binnenzetten", "Tijd op de avond vóór de ophaling",
+  "Tijd op de ophaaldag", "Meldingsapparaten", "Testmelding", "Grotere camerabeelden",
+  "Detectietypes", "Afzonderlijke detectietypes", "Detectietypes per sensor",
+  "Auto aanwezig", "Locatie van de auto", "Foto zonder auto", "Foto met auto",
+];
+let forkSet, forkPr, martijnSet, forkLang;
+const prTag = (pr, martijn = false) => html`<a class=${martijn ? "fk pr martijn" : "fk pr"} href=${`https://github.com/damianeickhoff/HaCasa/pull/${pr}`} target="_blank" rel="noopener" title=${t("als pull request voorgesteld aan de originele HaCasa, nog niet overgenomen")} @click=${e => e.stopPropagation()}>PR #${pr}</a>`;
+export const martijnTag = () => html`<em class="fk martijn" title=${t("toegevoegd in Martijns fork")}>Martijn</em>`;
 export const forkTag = label => {
-  if (!forkOnly(label)) return nothing;
+  if (typeof label !== "string") return nothing;
+  const lang = getLang();
+  if (forkLang !== lang) {
+    forkLang = lang;
+    forkSet = new Set([...FORK_ONLY, "Deze fork", "Planten", "Dagboek", ...FORK_DIFF.map(x => x[0])].map(k => t(k)));
+    forkPr = new Map(Object.entries(UPSTREAM_PR).map(([k, n]) => [t(k), n]));
+    martijnSet = new Set(MARTIJN_OPTIONS.map(k => t(k)));
+  }
+  if (martijnSet.has(label)) return martijnTag();
+  if (!forkSet.has(label)) return nothing;
   const pr = forkPr.get(label);
   const tag = html`<em class="fk" title=${t("alleen in deze fork, niet in de originele HaCasa")}>${t("Fork")}</em>`;
   return !pr ? tag : html`<span class="fks">${tag}${prTag(pr)}</span>`;
@@ -595,6 +611,16 @@ export function renderSettings(p) {
 
     fork: () => html`
       ${grp(t("Herkenbaar op de startpagina"), () => field(t("Fork-teken op het huisje"), check(!d.noForkBadge, v => set("noForkBadge", v ? undefined : true)), t("klein teken op het HaCasa-logo linksboven, zodat je ziet dat dit de fork is")), { flat: true })}
+      ${grp(t("Martijns uitbreidingen"), () => [
+        [t("Alarm voor HaCasa"), t("Kies onder Verbindingen een gedeeld alarm en toon het desgewenst zonder bediening."), 359],
+        [t("Afvalstatus en herinneringen"), t("Houd de status bij per afvalstroom en stel onder Verbindingen helpers en pushmeldingen in."), 358],
+        [t("Grotere camerabeelden"), t("Kies op de beveiligingspagina voor grotere camerabeelden met één kolom op je telefoon en twee op grotere schermen.")],
+        [t("Pollen in de weerpopup"), t("Bekijk de pollenverwachting in dezelfde indeling als wind, UV en luchtkwaliteit."), 360],
+        [t("Detectietypes"), t("Kies welke detecties in de meldingsbalk en op kamerkaarten verschijnen en stel zo nodig het type per sensor in."), 266],
+        [t("Cameradetecties"), t("Bekijk in de camerapopup de detecties van de laatste 24 uur en filter ze op type."), 335],
+        [t("Auto aanwezig"), t("Kies in de kamerinstellingen een tweede achtergrondfoto voor wanneer je auto thuis is."), 339],
+      ].map(([label, sub, pr]) => html`<div class="f"><span>${label}${martijnTag()}${pr ? prTag(pr, true) : nothing}<small>${sub}</small></span></div>`),
+      { flat: true, foot: t("Blauwe labels met Martijn herken je bij deze uitbreidingen. Gele Fork-labels horen bij Coasting.") })}
       ${grp(t("Werkt anders, zonder instelling"), () => FORK_DIFF.map(([what, was, now, pr]) => fdiv(t(what), nothing, html`${t(was)}<br>${t(now)}${pr ? html`<br>${prTag(pr)}` : nothing}`)), { flat: true })}
       ${grp(t("Extra kaarten"), () => [["Planten", "bodemvocht, de dorstigste bovenaan"], ["Dagboek", "het verhaal van de dag"]].map(([l, sub]) => fdiv(t(l), nothing, t(sub))), { flat: true, foot: t("toevoegen via Bewerken → Kaart toevoegen") })}
       ${INDEX ? nothing : grp(t("Extra functies en instellingen"), () => {
@@ -693,6 +719,8 @@ export const settingsStyles = `
   .shead h2 .fk{vertical-align:middle;margin-left:12px}
   .fks{white-space:nowrap}
   a.fk.pr{margin-left:4px;text-decoration:none;color:inherit;background:transparent;box-shadow:inset 0 0 0 1px rgba(255,196,110,.9)}
+  .fk.martijn{background:color-mix(in srgb,var(--hc-open) 68%,white)}
+  a.fk.pr.martijn{background:transparent;box-shadow:inset 0 0 0 1px var(--hc-open)}
   :host .settings .popup.pinline :is(.plist .btns button,.lrow>button,.ltrow>button,.lfxrow>button:last-child,.phf .phx,.hb button){padding:0;display:inline-grid;place-items:center}
   :host .settings .popup.pinline :is(.plist .btns button,.lrow>button,.ltrow>button,.lfxrow>button:last-child,.phf .phx,.hb button) ha-icon{display:block}
   :host .settings .popup.pinline .ptab>.addbtn{width:calc(100% - 32px);display:block}
