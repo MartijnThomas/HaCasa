@@ -187,7 +187,7 @@ const MARTIJN_OPTIONS = [
   "Afvalherinneringen inschakelen", "Buitenzetten", "Weer binnenzetten", "Tijd op de avond vóór de ophaling",
   "Tijd op de ophaaldag", "Meldingsapparaten", "Testmelding", "Grotere camerabeelden",
   "Detectietypes", "Afzonderlijke detectietypes", "Detectietypes per sensor",
-  "Auto aanwezig", "Locatie van de auto", "Foto zonder auto", "Foto met auto",
+  "Auto aanwezig", "Locatie van de auto", "Foto zonder auto", "Foto met auto", "Regenradar",
 ];
 let forkSet, forkPr, martijnSet, forkLang;
 const prTag = (pr, martijn = false) => html`<a class=${martijn ? "fk pr martijn" : "fk pr"} href=${`https://github.com/damianeickhoff/HaCasa/pull/${pr}`} target="_blank" rel="noopener" title=${t("als pull request voorgesteld aan de originele HaCasa, nog niet overgenomen")} @click=${e => e.stopPropagation()}>PR #${pr}</a>`;
@@ -655,6 +655,7 @@ export function renderSettings(p) {
           forkRow(t("Grotere camerabeelden"), t("Kies op de beveiligingspagina voor grotere camerabeelden met één kolom op je telefoon en twee op grotere schermen."), { martijn: true, open: ofDomains(hass, "camera").length ? go(t("Openen"), openCameraLayout) : nothing }),
           forkRow(t("Detectietypes"), t("Kies welke detecties in de meldingsbalk en op kamerkaarten verschijnen en stel zo nodig het type per sensor in."), { martijn: true, pr: 266, open: settingsLink("dev", t("Detectietypes")) }),
           forkRow(t("Auto aanwezig"), t("Kies in de kamerinstellingen een tweede achtergrondfoto voor wanneer je auto thuis is."), { martijn: true, pr: 339, open: roomLink }),
+          forkRow(t("Regenradar"), t("kies een camera voor de regenradar in de weerpopup"), { martijn: true, open: go(t("Openen"), () => p.openCardForm("weather")) }),
         ];
       }, { flat: true, foot: t("Blauwe labels met Martijn herken je bij deze uitbreidingen. Gele Fork-labels horen bij Coasting.") })}`,
   };
