@@ -3,6 +3,7 @@ import { roomCarTrackers } from "./car-background.js";
 import { detectionTypeFields } from "./detection-settings.js";
 import { detectionType } from "./detections.js";
 import { cameraEventSources, cameraEventFilterCounts } from "./camera-events.js";
+import { cameraView } from "./camera-view.js";
 import { setupPopup } from "./setup.js";
 import { airflowControls } from "./climate-airflow.js";
 import { t, locale, timeOpts } from "./i18n.js";
@@ -24,7 +25,7 @@ import { updatePopup } from "./updatepop.js";
 import { alarmStatusOnly, readOnlyAlarmStatus } from "./alarm.js";
 import { keypad, bars } from "./extras.js";
 import { eventDate, eventWhen, timeline, applianceState } from "./extras2.js";
-import { wasteWhen, condText, condIcon, condSvg, label, camStream, attFilter, ATT_FILTERS, mediaView , lightCaps, batteryOf, groupMembers, groupKind, groupCaps, cardType, anyIco, cardCfg, guardSwitch, groupCard } from "./cards.js";
+import { wasteWhen, condText, condIcon, condSvg, label, attFilter, ATT_FILTERS, mediaView , lightCaps, batteryOf, groupMembers, groupKind, groupCaps, cardType, anyIco, cardCfg, guardSwitch, groupCard } from "./cards.js";
 import { roomPresets, snapshot, applyPreset, presetMatches, installUpdate, pendingUpdates } from "./features.js";
 import { modeList, toggleMode } from "./extras3.js";
 import { field, text, select, check, condFields, forkTag, lookFor, lookScope, kindName } from "./settings.js";
@@ -345,14 +346,6 @@ function cardForm(p, pop) {
   </div>${addWhy ? html`<div class="fnote">${addWhy}</div>` : nothing}</div>`}`;
 }
 
-/** Home Assistant's <ha-camera-stream>, true once it is there. HA loads it with its picture cards, so ask for one and render again when it arrives. */
-let camAsk = null;
-function haCamPlayer(p) {
-  if (customElements.get("ha-camera-stream")) return true;
-  if (!camAsk && window.loadCardHelpers) camAsk = window.loadCardHelpers().then(h => { h.createCardElement({ type: "picture-entity", entity: "camera.hacasa", camera_view: "live" }); return Promise.race([customElements.whenDefined("ha-camera-stream"), new Promise((_, no) => setTimeout(no, 8000))]); }).then(() => p.requestUpdate()).catch(() => {});
-  return false;
-}
-
 /** what the More menu offers: edit this page, the overview pages, the user's own links, Home Assistant and settings (popup and phone drawer) */
 export const moreItems = p => [
   ...(canEdit(p) && p.page === "sensoren" ? [{ label: t("Sensoren bewerken"), sub: t("sensoren toevoegen of verbergen"), icon: "mdi:pencil-outline", wide: true, action: () => p.openPopup({ type: "sensorPageSettings" }) }] : []),
@@ -623,12 +616,6 @@ export function renderPopup(p, pop) {
     case "timeline": return timelinePopup(p, pop, UI());
     case "camera": {
       const s = hass.states[pop.s.entity_id] || pop.s;
-      // the MJPEG stream through <hcn-cam-snap>, as on the cards: it renews the stream every minute (Home Assistant ends it after
-      // 5 and a picture does not notice) and closes it when the popup goes, also in WebKit, where an <img> never lets go of it.
-      // The box takes the camera's proportions from its first frame.
-      const live = camStream(s);
-      // a camera that streams (HLS/WebRTC) plays in Home Assistant's own player, like its details dialog: some have no usable MJPEG stream (#189)
-      const haPlayer = ((s.attributes.supported_features & 2) || pop.imgErr) && !unavailable(s) && haCamPlayer(p);
       const camRoom = p.rooms.find(r => r.ents.cameras.some(c => c.id === s.entity_id)), bell = p.config.home?.doorbell;
       const sources = cameraEventSources(hass, s.entity_id, camRoom, bell);
       if (sources.length && pop.events === undefined && !pop.menu && !pop.form) p.loadCamEvents(pop, sources);
@@ -644,7 +631,7 @@ export function renderPopup(p, pop) {
           ${li("mdi:tune", t("Kaart instellen"), "", { sub: t("naam, live beeld, verbergen"), onclick: () => p.openCardForm(pop) })}
           ${li("mdi:open-in-new", t("Openen in Home Assistant"), "", { sub: s.entity_id, onclick: () => { p.popup = null; p.moreInfo(s.entity_id); } })}</ul>`
         : pop.form ? cardForm(p, pop)
-        : html`${haPlayer ? html`<ha-camera-stream class="stream" .hass=${hass} .stateObj=${s} controls muted></ha-camera-stream>` : live ? html`<div class="stream camlive"><hcn-cam-snap .live=${true} .stream=${live} @hcn-frame=${e => { const { w, h } = e.detail; if (w && h) e.currentTarget.parentElement.style.aspectRatio = `${w} / ${h}`; }} @hcn-stream-error=${() => { if (!pop.imgErr && p.popup === pop) p.popup = { ...pop, imgErr: true }; }}></hcn-cam-snap></div>` : html`<div class="sub">${t("Geen beeld beschikbaar")}</div>`}
+        : html`${cameraView(p, s, { liveFailed: pop.imgErr, onError: () => { if (!pop.imgErr && p.popup === pop) p.popup = { ...pop, imgErr: true }; } })}
           <div class="sub" style="margin-top:10px">${s.state === "recording" ? t("Neemt op") : s.state === "streaming" ? t("Live") : t("Inactief")} · ${relTime(s.last_changed)}${pop.by ? " · " + t("geopend door {by}", { by: pop.by }) : ""}</div>
           ${sources.length ? html`<div class="prow camera-event-heading" style="margin-top:18px"><span>${t("Detecties laatste 24 uur")}</span><div class="camera-event-actions">
               ${filters.length ? html`<button class="camera-filter-toggle ${selected || pop.cameraFiltersOpen ? "on" : ""}" aria-expanded=${String(!!pop.cameraFiltersOpen)} @click=${() => p.openPopup({ ...p.popup, cameraFiltersOpen: !pop.cameraFiltersOpen })}><ha-icon icon="mdi:filter-variant"></ha-icon>${t("Filter")}${selected ? " (" + selected.length + ")" : ""}</button>` : nothing}

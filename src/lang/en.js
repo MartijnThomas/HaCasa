@@ -1,6 +1,8 @@
 // English. Keys are the Dutch text used in the source; see src/i18n.js for how to add a language.
 export const meta = { name: "English", locale: "en-GB" };
 export default {
+  "Regenradar": "Rain radar",
+  "kies een camera voor de regenradar in de weerpopup": "choose a camera for the rain radar in the weather popup",
   "toegevoegd in Martijns fork": "added in Martijn’s fork",
   "Kies een camera": "Choose a camera",
   "Kies onder Verbindingen een gedeeld alarm en toon het desgewenst zonder bediening.": "Select a shared alarm under Connections and optionally display it without controls.",
